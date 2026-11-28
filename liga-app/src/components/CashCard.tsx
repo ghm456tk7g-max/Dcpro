@@ -51,7 +51,7 @@ export default function CashCard({ day, compact = false }: { day: Matchday; comp
           </div>
           {c.bets !== 0 && (
             <div className="flex justify-between gap-3">
-              <span className="text-muted">Wettbüro · Einsätze, verfallene Töpfe, Münzwurf</span>
+              <span className="text-muted">Wettbüro · Einsätze und verfallene Töpfe</span>
               <span className="font-semibold tabular-nums">{euro(c.bets)}</span>
             </div>
           )}

@@ -83,16 +83,6 @@ export interface DayEvents {
   first180?: string | null;
 }
 
-export interface CoinFlip {
-  player: string;
-  /** Gewinn vor dem Münzwurf */
-  amount: number;
-  result: 'double' | 'nothing';
-  at: string;
-  /** gewählte Variante: Münze oder „Doppel oder Draußen“ */
-  mode?: 'coin' | 'dart';
-}
-
 export interface Matchday {
   number: number;
   /** gestartet = Anwesenheit wird erfasst, Startgeld läuft in die Kasse */
@@ -111,7 +101,6 @@ export interface Matchday {
   /** Wettannahme manuell geschlossen */
   betsClosed?: boolean;
   events?: DayEvents;
-  coinflip?: CoinFlip | null;
 }
 
 /* ----------------------------- Turnier ----------------------------- */
@@ -262,7 +251,6 @@ export function normalizeState(raw: unknown): LeagueState {
           bets: d.bets ?? [],
           betsClosed: d.betsClosed,
           events: d.events ?? {},
-          coinflip: d.coinflip ?? null,
         }))
       : [],
     tournament: (() => {

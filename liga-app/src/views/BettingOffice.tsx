@@ -14,9 +14,7 @@ import {
 } from '../lib/bets';
 import { euro } from '../lib/tournament';
 import { Matchday, uid } from '../lib/types';
-import CoinFlip from '../components/CoinFlip';
-import DartFlip from '../components/DartFlip';
-import { Btn, Card, CardTitle, Segmented } from '../components/ui';
+import { Btn, Card, CardTitle } from '../components/ui';
 
 const STAKES = [0.5, 1, 2, 5];
 
@@ -34,7 +32,6 @@ export default function BettingOffice({ day }: { day: Matchday }) {
   const [market, setMarket] = useState<string | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [stake, setStake] = useState<number>(1);
-  const [game, setGame] = useState<'coin' | 'dart'>('coin');
 
   if (!day.started)
     return (
@@ -430,9 +427,9 @@ export default function BettingOffice({ day }: { day: Matchday }) {
               <Crown size={15} /> Tippkönig des Abends
             </div>
             {!db.settled ? (
-              <p className="text-sm text-muted">Steht fest, sobald alle Wetten entschieden sind. Dann darf er per Münzwurf auf „Doppelt oder nichts“ gehen.</p>
+              <p className="text-sm text-muted">Steht fest, sobald alle Wetten entschieden sind: wer an diesem Abend den höchsten Gewinn gemacht hat.</p>
             ) : !db.king ? (
-              <p className="text-sm text-muted">Heute hat niemand Gewinn gemacht – kein Tippkönig, kein Münzwurf.</p>
+              <p className="text-sm text-muted">Heute hat niemand Gewinn gemacht – kein Tippkönig.</p>
             ) : (
               <div className="flex flex-col items-center gap-3">
                 <div className="text-center">
@@ -441,47 +438,7 @@ export default function BettingOffice({ day }: { day: Matchday }) {
                     gewinnt {euro(db.king.payout)} (+{euro(db.king.net)})
                   </div>
                 </div>
-                {db.coinStake <= 0 && !day.coinflip ? (
-                  <p className="text-center text-sm text-muted">
-                    Heute sind weniger als 0,50 € Wetteinsatz verfallen ({euro(db.forfeited)}) – zu wenig, um eine Verdopplung zu bezahlen. Darum gibt es heute keinen Münzwurf, {name(db.king.player)} bekommt die {euro(db.king.payout)} sicher.
-                  </p>
-                ) : (
-                  (() => {
-                    const mode = day.coinflip?.mode ?? (day.coinflip ? 'coin' : game);
-                    const props = {
-                      name: name(db.king.player),
-                      amount: db.king.payout,
-                      stake: day.coinflip ? Math.min(day.coinflip.amount, db.king.payout) : db.coinStake,
-                      done: day.coinflip?.result ?? null,
-                      canFlip: canEdit,
-                      onResult: (r: 'double' | 'nothing') =>
-                        upd(
-                          (d) => void (d.coinflip = { player: db.king!.player, amount: db.coinStake, result: r, mode, at: new Date().toISOString() }),
-                          r === 'double' ? `${name(db.king!.player)} gewinnt den Wurf!` : `${name(db.king!.player)} verliert den Wurf – ab in den Pot`,
-                        ),
-                    };
-                    return (
-                      <>
-                        {!day.coinflip && canEdit && (
-                          <Segmented<'coin' | 'dart'>
-                            value={game}
-                            onChange={setGame}
-                            options={[
-                              { value: 'coin', label: '🪙 Münze' },
-                              { value: 'dart', label: '🎯 Doppel oder Draußen' },
-                            ]}
-                          />
-                        )}
-                        {mode === 'dart' ? <DartFlip key="dart" {...props} /> : <CoinFlip key="coin" {...props} />}
-                      </>
-                    );
-                  })()
-                )}
-                {!day.coinflip && db.coinStake > 0 && (
-                  <p className="text-center text-[11px] text-muted">
-                    Freiwillig – wer nicht riskieren will, wirft nicht. Bezahlt wird nur aus den heute verfallenen Wetteinsätzen ({euro(db.forfeited)}), darum geht es um höchstens {euro(db.coinStake)}. Niemand zahlt etwas nach.
-                  </p>
-                )}
+                <p className="text-center text-[11px] text-muted">Gewonnen wird nur aus den Einsätzen der anderen – niemand zahlt nach.</p>
               </div>
             )}
           </Card>
