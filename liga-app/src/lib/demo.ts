@@ -60,14 +60,14 @@ export function buildDemoState(opts: { names?: string[]; guests?: boolean } = {}
     }
     // Wettbüro: jeder setzt seine 5 € in 1-€-Tipps (nie auf sich selbst)
     const markets = state.settings.defaultMarkets;
-    day.events = { nineDarter: false };
+    day.events = {};
     const bets: Bet[] = [];
     day.attendees.forEach((id) => {
       day.specials[id] = { ...day.specials[id], s26: Math.floor(rand() * 4) };
       for (let k = 0; k < 5; k++) {
         const market = markets[Math.floor(rand() * markets.length)];
         const others = day.attendees.filter((x) => x !== id);
-        const pick = market === 'nineDarter' ? 'yes' : others[Math.floor(rand() * others.length)];
+        const pick = others[Math.floor(rand() * others.length)];
         bets.push({ id: uid(), bettor: id, market, pick, stake: 1, at: new Date(`${date}T19:00:00`).toISOString() });
       }
     });

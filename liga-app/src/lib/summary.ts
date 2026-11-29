@@ -69,11 +69,9 @@ export function daySummary(state: LeagueState, d: Matchday): DaySummary {
     title: m.def.title,
     winners: !m.resolution.decided
       ? 'offen'
-      : m.def.jackpot && m.carryOut
-        ? `kein Treffer – Jackpot wandert weiter (${euro(m.carryOut)})`
-        : m.resolution.winners.map(pick).join(', ') || 'niemand',
+      : m.resolution.winners.map(pick).join(', ') || 'niemand',
     pool: m.pool,
-    note: !m.resolution.decided ? 'läuft noch' : m.carryOut ? 'niemand ausgezahlt' : m.payouts.size ? `${m.payouts.size} ${m.payouts.size === 1 ? 'Gewinn' : 'Gewinne'}` : m.pool ? 'keiner richtig → Pot' : 'keine Einsätze',
+    note: !m.resolution.decided ? 'läuft noch' : m.payouts.size ? `${m.payouts.size} ${m.payouts.size === 1 ? 'Gewinn' : 'Gewinne'}` : m.pool ? 'keiner richtig → Pot' : 'keine Einsätze',
   }));
 
   const c = dayCash(d, state.settings, state);

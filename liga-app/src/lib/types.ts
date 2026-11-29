@@ -80,7 +80,6 @@ export interface Bet {
 export interface DayEvents {
   bullFinish?: boolean;
   madhouse?: boolean;
-  nineDarter?: boolean;
   /** wer hat die erste 180 des Abends geworfen */
   first180?: string | null;
 }
@@ -214,7 +213,7 @@ export interface LeagueState {
 
 export const emptyState = (): LeagueState => ({
   version: 1,
-  settings: { seasonName: '2026', leagueLegs: 2, koLegs: 2, dayFee: 15, fee180: 5, throwerPays180: true, clubFee: 10, minAttendance: 6, betBudget: 5, betUnit: 1, defaultMarkets: ['dayWinner', 'highFinish', 'most180', 'most26', 'nineDarter'] },
+  settings: { seasonName: '2026', leagueLegs: 2, koLegs: 2, dayFee: 15, fee180: 5, throwerPays180: true, clubFee: 10, minAttendance: 6, betBudget: 5, betUnit: 1, defaultMarkets: ['dayWinner', 'highFinish', 'most180', 'most26', 'redLantern'] },
   players: [],
   seasonStarted: false,
   matchdays: [],
@@ -229,6 +228,9 @@ export const uid = () =>
     : Math.random().toString(36).slice(2) + Date.now().toString(36)
   ).slice(0, 12);
 
+/** abgeschaffte Wette: Tipps darauf werden entfernt, der Einsatz bleibt im Pot */
+const REMOVED_MARKET = 'nineDarter';
+
 /** Fehlende Felder älterer/fremder Stände auffüllen */
 export function normalizeState(raw: unknown): LeagueState {
   const base = emptyState();
@@ -238,7 +240,12 @@ export function normalizeState(raw: unknown): LeagueState {
     ...base,
     ...s,
     version: 1,
-    settings: { ...base.settings, ...(s.settings ?? {}) },
+    settings: (() => {
+      const st = { ...base.settings, ...(s.settings ?? {}) };
+      // 9-Darter-Wette gibt es nicht mehr
+      st.defaultMarkets = (st.defaultMarkets ?? []).filter((m) => m !== REMOVED_MARKET);
+      return st;
+    })(),
     players: Array.isArray(s.players) ? s.players : [],
     matchdays: Array.isArray(s.matchdays)
       ? s.matchdays.map((d) => ({
@@ -251,8 +258,8 @@ export function normalizeState(raw: unknown): LeagueState {
           winnerOverride: d.winnerOverride ?? null,
           koResults: d.koResults ?? {},
           specials: d.specials ?? {},
-          betMarkets: d.betMarkets ?? null,
-          bets: d.bets ?? [],
+          betMarkets: d.betMarkets ? d.betMarkets.filter((m) => m !== REMOVED_MARKET) : null,
+          bets: (d.bets ?? []).filter((b) => b.market !== REMOVED_MARKET),
           betsClosed: d.betsClosed,
           events: d.events ?? {},
           bullOff: d.bullOff ?? null,

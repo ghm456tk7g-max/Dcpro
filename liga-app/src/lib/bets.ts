@@ -17,8 +17,6 @@ export interface MarketDef {
   kind: MarketKind;
   /** Daten kommen automatisch (true) oder per Zähler/Schalter im Wettbüro (false) */
   auto: boolean;
-  /** Topf läuft weiter, wenn niemand richtig liegt */
-  jackpot?: boolean;
 }
 
 export const MARKETS: MarketDef[] = [
@@ -38,7 +36,6 @@ export const MARKETS: MarketDef[] = [
   { id: 'bullFinish', title: 'Bull-Finish?', hint: 'Checkt heute jemand über das Bull aus?', emoji: '🐂', kind: 'yesno', auto: false },
   { id: 'madhouse', title: 'Madhouse?', hint: 'Muss heute jemand auf Doppel 1 auschecken?', emoji: '🏚️', kind: 'yesno', auto: false },
   { id: 'first180', title: 'Erste 180 des Abends', hint: 'Wer wirft die erste 180?', emoji: '⚡', kind: 'player', auto: false },
-  { id: 'nineDarter', title: 'Jackpot: 9-Darter', hint: 'Setze auf „Ja“: Fällt heute ein 9-Darter? Sonst wandert der Topf weiter, bis es passiert.', emoji: '💎', kind: 'yesno', auto: false, jackpot: true },
 ];
 
 export const marketById = (id: string) => MARKETS.find((m) => m.id === id);
@@ -132,8 +129,6 @@ export function resolveMarket(state: LeagueState, d: Matchday, marketId: string)
       return { decided: complete, winners: yn(!!d.events?.bullFinish) };
     case 'madhouse':
       return { decided: complete, winners: yn(!!d.events?.madhouse) };
-    case 'nineDarter':
-      return { decided: complete, winners: yn(!!d.events?.nineDarter) };
     case 'first180': {
       const f = d.events?.first180 ?? null;
       return { decided: !!f || complete, winners: f ? [f] : [] };
@@ -149,18 +144,14 @@ export function resolveMarket(state: LeagueState, d: Matchday, marketId: string)
 
 export interface MarketResult {
   def: MarketDef;
-  /** gesetzt auf diese Wette (inkl. Jackpot aus Vorwochen) */
+  /** gesetzt auf diese Wette */
   pool: number;
-  /** aus Vorwochen übernommener Jackpot */
-  carryIn: number;
   resolution: Resolution;
   bets: Bet[];
-  /** Rückzahlung je Wette: Treffer = Einsatz zurück (beim Jackpot: der ganze Jackpot) */
+  /** Rückzahlung je Wette: Treffer = Einsatz zurück */
   payouts: Map<string, number>;
   /** verlorene Einsätze -> Pot */
   toPot: number;
-  /** wandert zum nächsten Spieltag (Jackpot) */
-  carryOut: number;
 }
 
 export interface BettorResult {
@@ -198,27 +189,10 @@ export interface DayBets {
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-/** auf volle Cent abrunden – Rest-Cents gehen in den Pot */
-const floor2 = (v: number) => Math.floor(v * 100 + 1e-9) / 100;
-
-/** Jackpot, der bei Spieltag d ankommt (verlorene Jackpot-Tipps der Vorwochen) */
-function jackpotCarry(state: LeagueState, upTo: number, marketId: string): number {
-  let carry = 0;
-  for (const d of state.matchdays) {
-    if (d.number >= upTo) break;
-    if (!d.started || !dayMarkets(state, d).includes(marketId)) continue;
-    const pool = carry + (d.bets ?? []).filter((b) => b.market === marketId).reduce((s, b) => s + b.stake, 0);
-    const res = resolveMarket(state, d, marketId);
-    const won = res.decided && (d.bets ?? []).some((b) => b.market === marketId && res.winners.includes(b.pick));
-    carry = res.decided && won ? 0 : pool;
-  }
-  return carry;
-}
 
 /**
  * Regeln:
  *  - Treffer: Einsatz zurück. Daneben: Einsatz in den Pot.
- *  - Jackpot (9-Darter): verlorene Tipps sammeln sich; wer richtig liegt, teilt sich den ganzen Jackpot.
  *  - Ausbullen: wer etwas zurückbekommen hat, kann alles setzen – der Sieger am Bull bekommt die Summe.
  */
 export function computeDayBets(state: LeagueState, d: Matchday): DayBets {
@@ -226,26 +200,15 @@ export function computeDayBets(state: LeagueState, d: Matchday): DayBets {
   const markets: MarketResult[] = dayMarkets(state, d).map((id) => {
     const def = marketById(id)!;
     const mBets = bets.filter((b) => b.market === id);
-    const carryIn = def.jackpot ? jackpotCarry(state, d.number, id) : 0;
-    const pool = r2(carryIn + mBets.reduce((s, b) => s + b.stake, 0));
+    const pool = r2(mBets.reduce((s, b) => s + b.stake, 0));
     const resolution = resolveMarket(state, d, id);
     const payouts = new Map<string, number>();
     let toPot = 0;
-    let carryOut = 0;
     if (resolution.decided) {
-      const winning = mBets.filter((b) => resolution.winners.includes(b.pick));
-      if (def.jackpot) {
-        if (winning.length) {
-          const wStake = winning.reduce((s, b) => s + b.stake, 0);
-          winning.forEach((b) => payouts.set(b.id, floor2((pool * b.stake) / wStake)));
-          toPot = r2(pool - [...payouts.values()].reduce((a, v) => a + v, 0));
-        } else carryOut = pool;
-      } else {
-        winning.forEach((b) => payouts.set(b.id, b.stake));
-        toPot = r2(mBets.filter((b) => !resolution.winners.includes(b.pick)).reduce((s, b) => s + b.stake, 0));
-      }
+      mBets.filter((b) => resolution.winners.includes(b.pick)).forEach((b) => payouts.set(b.id, b.stake));
+      toPot = r2(mBets.filter((b) => !resolution.winners.includes(b.pick)).reduce((s, b) => s + b.stake, 0));
     }
-    return { def, pool, carryIn, resolution, bets: mBets, payouts, toPot, carryOut };
+    return { def, pool, resolution, bets: mBets, payouts, toPot };
   });
   const settled = markets.length > 0 && markets.every((m) => m.resolution.decided);
 
@@ -311,7 +274,6 @@ export function validateBet(state: LeagueState, d: Matchday, bettor: string, mar
     if (!d.attendees.includes(pick)) return 'Bitte einen anwesenden Spieler wählen';
     if (pick === bettor) return 'Auf sich selbst wetten ist nicht erlaubt';
   } else if (pick !== 'yes' && pick !== 'no') return 'Bitte Ja oder Nein wählen';
-  if (def.jackpot && pick !== 'yes') return 'Beim Jackpot kann man nur auf „Ja“ setzen';
   if ((d.bets ?? []).some((b) => b.bettor === bettor && b.market === marketId && b.pick === pick)) return 'Diesen Tipp hat er schon abgegeben';
   return null;
 }

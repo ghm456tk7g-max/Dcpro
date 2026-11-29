@@ -116,20 +116,19 @@ zurückbekommt, Ergebnis jeder Wette, Ausbullen) und Kasse (heute in den Pot, Un
 
 - Von den 15 € Startgeld sind **5 € Wettguthaben** pro Anwesendem und Spieltag (Admin → Liga-Kasse). Nicht gesetztes
   Guthaben bleibt im Pot.
-- **Wettmenü:** Der Admin wählt pro Spieltag aus 17 Wetten aus (Tagessieger, höchstes Finish, Finish über 100?,
+- **Wettmenü:** Der Admin wählt pro Spieltag aus 16 Wetten aus (Tagessieger, höchstes Finish, Finish über 100?,
   meiste 180er, mehr als 2,5 180er?, bester Average, Rote Laterne, meiste 2:0-Siege, Überraschung des Abends,
-  K.O.-Sieger oben/unten, meiste 26er, meiste Busts, Bull-Finish?, Madhouse?, erste 180, Jackpot 9-Darter) und kann
+  K.O.-Sieger oben/unten, meiste 26er, meiste Busts, Bull-Finish?, Madhouse?, erste 180) und kann
   die Auswahl als Standard speichern.
 - **Wettschein:** Wer wettet → welche Wette → Tipp. **Jede Wette kostet 1 €**, also bis zu 5 Wetten pro Abend.
   Auf sich selbst wetten ist nicht möglich. Die Annahme schließt automatisch mit dem ersten eingetragenen Ergebnis
   (Admin kann öffnen/schließen).
 - **Abrechnung:** Treffer = **Einsatz zurück**, daneben = **Einsatz in den Pot**.
   Beispiel: 5 Wetten à 1 €, 2 Treffer → 2 € zurück, 3 € in den Pot.
-  **Jackpot 9-Darter** (nur „Ja“): Einsätze wandern weiter, bis es passiert – dann teilen die Richtigen den Jackpot.
 - **Ausbullen:** Wer etwas zurückbekommt, kann seinen ganzen Gewinn ins Ausbullen setzen („macht mit“ / „behält“).
   Alle Teilnehmer werfen aufs Bull, der Admin tippt an, wer am nächsten dran war – der bekommt den ganzen Topf,
   die anderen Teilnehmer gehen leer aus. Wer nicht mitmacht, behält seinen Gewinn. Der Pot bleibt davon unberührt.
-- **Ereignisse des Abends:** Zähler für 26er/Busts, Schalter für Bull-Finish, Madhouse, 9-Darter, Auswahl erste 180.
+- **Ereignisse des Abends:** Zähler für 26er/Busts, Schalter für Bull-Finish, Madhouse, Auswahl erste 180.
 - **Geschlossener Kreislauf:** Gesetzt wird nur aus dem Wettguthaben, niemand zahlt etwas nach, der Pot schießt
   nichts zu. Wird ein Spieler nachträglich abwesend gesetzt, werden seine Wetten und Tipps auf ihn zurückgenommen.
 - **Saison-Tabelle:** Treffer, Trefferquote, gewonnene Ausbullen und Bilanz pro Spieler.

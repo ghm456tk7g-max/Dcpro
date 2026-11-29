@@ -196,7 +196,7 @@ export default function BettingOffice({ day }: { day: Matchday }) {
               <>
                 <div className="mb-1.5 mt-4 text-[11px] font-semibold uppercase tracking-wider text-muted">3 · Tipp – {def.hint}</div>
                 <div className="flex flex-wrap gap-1.5">
-                  {(def.kind === 'yesno' ? (def.jackpot ? ['yes'] : ['yes', 'no']) : day.attendees.filter((id) => id !== bettor)).map((p) => (
+                  {(def.kind === 'yesno' ? ['yes', 'no'] : day.attendees.filter((id) => id !== bettor)).map((p) => (
                     <button
                       key={p}
                       onClick={() => setPick(p)}
@@ -239,7 +239,6 @@ export default function BettingOffice({ day }: { day: Matchday }) {
                   </div>
                   <div className="text-right">
                     <span className="font-display text-lg font-bold tabular-nums text-gold">{euro(m.pool)}</span>
-                    {m.carryIn > 0 && <span className="ml-1.5 text-[11px] text-gold/80">inkl. {euro(m.carryIn)} Jackpot</span>}
                   </div>
                 </div>
                 <div className="px-4 pb-3 text-xs sm:px-5">
@@ -247,7 +246,6 @@ export default function BettingOffice({ day }: { day: Matchday }) {
                     <span className="text-accent-light">
                       Ergebnis: <b>{m.resolution.winners.map(pickLabel).join(', ') || 'niemand'}</b>
                       {m.toPot > 0 && <span className="text-muted"> · {euro(m.toPot)} verlorene Einsätze → Pot</span>}
-                      {m.carryOut > 0 && <span className="text-gold"> · Jackpot wandert weiter: {euro(m.carryOut)}</span>}
                     </span>
                   ) : (
                     <span className="text-muted">läuft …</span>
@@ -265,7 +263,7 @@ export default function BettingOffice({ day }: { day: Matchday }) {
                           </span>
                           <span className="tabular-nums text-muted">{euro(b.stake)}</span>
                           <span className={`w-20 text-right font-semibold tabular-nums ${pay ? 'text-accent-light' : 'text-muted'}`}>
-                            {pay ? `${m.def.jackpot ? '💎 ' : ''}${euro(pay)} zurück` : lost ? '→ Pot' : m.def.jackpot ? `bis ${euro(m.pool)}` : 'offen'}
+                            {pay ? `${euro(pay)} zurück` : lost ? '→ Pot' : 'offen'}
                           </span>
                           {canEdit && open && (
                             <button onClick={() => upd((d) => void (d.bets = (d.bets ?? []).filter((x) => x.id !== b.id)), 'Wette gelöscht')} className="rounded p-1 text-muted hover:text-red-300" aria-label="Wette löschen">
@@ -285,7 +283,7 @@ export default function BettingOffice({ day }: { day: Matchday }) {
       </div>
 
       {/* Ereignisse des Abends */}
-      {canEdit && ['most26', 'mostBusts', 'bullFinish', 'madhouse', 'nineDarter', 'first180'].some(needs) && (
+      {canEdit && ['most26', 'mostBusts', 'bullFinish', 'madhouse', 'first180'].some(needs) && (
         <Card>
           <CardTitle>Ereignisse des Abends</CardTitle>
           <div className="flex flex-col gap-4 px-4 pb-4 sm:px-5">
@@ -320,7 +318,6 @@ export default function BettingOffice({ day }: { day: Matchday }) {
                 [
                   ['bullFinish', 'Bull-Finish passiert'],
                   ['madhouse', 'Madhouse (Doppel 1)'],
-                  ['nineDarter', '9-Darter geworfen'],
                 ] as const
               )
                 .filter(([k]) => needs(k))

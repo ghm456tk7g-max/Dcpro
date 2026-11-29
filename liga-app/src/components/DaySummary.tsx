@@ -198,7 +198,7 @@ export default function DaySummaryCard({ day }: { day: Matchday }) {
               {[
                 ['Startgeld', s.cash.fees],
                 ['180er-Runden', s.cash.bonus180],
-                ['Wettbüro (zurück & Jackpot)', s.cash.bets],
+                ['Wettbüro (Treffer zurück)', s.cash.bets],
                 ['Heute in den Pot', s.cash.toPot],
               ].map(([l, v]) => (
                 <div key={l as string} className="rounded-lg border border-line bg-panel2 px-3 py-2">
