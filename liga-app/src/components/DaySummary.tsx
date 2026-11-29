@@ -151,13 +151,13 @@ export default function DaySummaryCard({ day }: { day: Matchday }) {
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <div className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
-                    <Ticket size={15} className="text-gold" /> An der Kasse auszahlen
+                    <Ticket size={15} className="text-gold" /> Bekommt zurück (an der Kasse)
                   </div>
                   {winners.length ? (
                     <ul className="space-y-1 text-sm">
                       {winners.map((p) => (
                         <li key={p.player} className="flex items-center gap-2">
-                          {s.king?.player === p.player && <Crown size={14} className="text-gold" />}
+                          {s.bull?.winner === p.player && <span>🎯</span>}
                           <span className="flex-1 font-medium">{name(p.player)}</span>
                           <span className="text-xs text-muted">Einsatz {euro(p.staked)}</span>
                           <span className="w-20 text-right font-display font-bold tabular-nums text-accent-light">{euro(p.payout)}</span>
@@ -167,9 +167,9 @@ export default function DaySummaryCard({ day }: { day: Matchday }) {
                   ) : (
                     <p className="text-sm text-muted">Heute keine Auszahlung.</p>
                   )}
-                  {s.king && (
+                  {s.bull?.winner && (
                     <p className="mt-2 text-xs text-muted">
-                      Tippkönig: <b className="text-gold">{name(s.king.player)}</b> (+{euro(s.king.net)})
+                      🎯 Ausbullen: <b className="text-gold">{name(s.bull.winner)}</b> gewinnt {euro(s.bull.pot)} gegen {s.bull.participants.filter((p) => p !== s.bull!.winner).map(name).join(', ')}
                     </p>
                   )}
                 </div>
@@ -198,7 +198,7 @@ export default function DaySummaryCard({ day }: { day: Matchday }) {
               {[
                 ['Startgeld', s.cash.fees],
                 ['180er-Runden', s.cash.bonus180],
-                ['Ans Wettbüro (Gewinne & Jackpot)', s.cash.bets],
+                ['Wettbüro (zurück & Jackpot)', s.cash.bets],
                 ['Heute in den Pot', s.cash.toPot],
               ].map(([l, v]) => (
                 <div key={l as string} className="rounded-lg border border-line bg-panel2 px-3 py-2">

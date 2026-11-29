@@ -29,7 +29,7 @@ export interface DaySummary {
   hasBets: boolean;
   betsSettled: boolean;
   payouts: Payout[];
-  king: { player: string; payout: number; net: number } | null;
+  bull: { winner: string | null; pot: number; participants: string[] } | null;
   marketResults: { emoji: string; title: string; winners: string; pool: number; note: string }[];
   cash: { fees: number; bonus180: number; bets: number; toPot: number; club: number; potTotal: number };
 }
@@ -88,7 +88,7 @@ export function daySummary(state: LeagueState, d: Matchday): DaySummary {
     hasBets: (d.bets ?? []).length > 0,
     betsSettled: db.settled,
     payouts,
-    king: db.king,
+    bull: db.bullOff && db.bullOff.participants.length >= 2 ? { winner: db.bullOff.winner, pot: db.bullOff.pot, participants: db.bullOff.participants } : null,
     marketResults,
     cash: { fees: c.fees, bonus180: c.bonus, bets: c.bets, toPot: c.total, club: clubCash(d, state).amount, potTotal: potLedger(state).total },
   };
@@ -115,10 +115,10 @@ export function summaryText(state: LeagueState, d: Matchday, s: DaySummary): str
     s.marketResults.forEach((m) => L.push(`${m.emoji} ${m.title}: ${m.winners}`));
     const winners = s.payouts.filter((p) => p.payout > 0);
     if (winners.length) {
-      L.push('💶 Auszahlung:');
+      L.push('💶 Bekommt zurück:');
       winners.forEach((p) => L.push(`   • ${name(p.player)}: ${euro(p.payout)}`));
     } else L.push('💶 Heute keine Auszahlung.');
-    if (s.king) L.push(`🤴 Tippkönig: ${name(s.king.player)} (+${euro(s.king.net)})`);
+    if (s.bull?.winner) L.push(`🎯 Ausbullen: *${name(s.bull.winner)}* gewinnt ${euro(s.bull.pot)} (gegen ${s.bull.participants.filter((p) => p !== s.bull!.winner).map(name).join(', ')})`);
   }
   L.push('');
   L.push(`💰 Heute in den Pot: ${euro(s.cash.toPot)} · Unternehmenskasse: +${euro(s.cash.club)}`);

@@ -25,6 +25,8 @@ export interface Settings {
   minAttendance: number;
   /** Wettbüro: Teil des Startgelds, den jeder Anwesende pro Spieltag verwetten kann (€) */
   betBudget: number;
+  /** Wettbüro: Einsatz pro Wette (€) */
+  betUnit: number;
   /** Wettbüro: standardmäßig angebotene Wetten */
   defaultMarkets: string[];
 }
@@ -101,6 +103,8 @@ export interface Matchday {
   /** Wettannahme manuell geschlossen */
   betsClosed?: boolean;
   events?: DayEvents;
+  /** Ausbullen am Ende des Abends: wer setzt seinen Gewinn, wer war am nächsten am Bull */
+  bullOff?: { participants: string[]; winner: string | null; at: string } | null;
 }
 
 /* ----------------------------- Turnier ----------------------------- */
@@ -210,7 +214,7 @@ export interface LeagueState {
 
 export const emptyState = (): LeagueState => ({
   version: 1,
-  settings: { seasonName: '2026', leagueLegs: 2, koLegs: 2, dayFee: 15, fee180: 5, throwerPays180: true, clubFee: 10, minAttendance: 6, betBudget: 5, defaultMarkets: ['dayWinner', 'highFinish', 'most180', 'most26', 'nineDarter'] },
+  settings: { seasonName: '2026', leagueLegs: 2, koLegs: 2, dayFee: 15, fee180: 5, throwerPays180: true, clubFee: 10, minAttendance: 6, betBudget: 5, betUnit: 1, defaultMarkets: ['dayWinner', 'highFinish', 'most180', 'most26', 'nineDarter'] },
   players: [],
   seasonStarted: false,
   matchdays: [],
@@ -251,6 +255,7 @@ export function normalizeState(raw: unknown): LeagueState {
           bets: d.bets ?? [],
           betsClosed: d.betsClosed,
           events: d.events ?? {},
+          bullOff: d.bullOff ?? null,
         }))
       : [],
     tournament: (() => {

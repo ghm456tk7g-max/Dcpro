@@ -109,7 +109,7 @@ Ohne diese Werte läuft die App im lokalen Testmodus **ohne Login** (Daten nur i
 
 Sobald alle Ligaspiele eines Spieltags eingetragen sind, erscheint im Spieltag die **Abendbilanz**: Tagessieger,
 Top 3, K.O.-Sieger, Highlights (180er, höchstes Finish, Average, 26er), Wettbüro (wer an der Kasse wie viel
-ausgezahlt bekommt, Ergebnis jeder Wette, Tippkönig) und Kasse (heute in den Pot, Unternehmenskasse, Pot gesamt).
+zurückbekommt, Ergebnis jeder Wette, Ausbullen) und Kasse (heute in den Pot, Unternehmenskasse, Pot gesamt).
 „Als Text kopieren“ erzeugt eine fertige Nachricht für die WhatsApp-Gruppe.
 
 ## Wettbüro (Reiter „Specials“ → „Wettbüro“)
@@ -120,15 +120,19 @@ ausgezahlt bekommt, Ergebnis jeder Wette, Tippkönig) und Kasse (heute in den Po
   meiste 180er, mehr als 2,5 180er?, bester Average, Rote Laterne, meiste 2:0-Siege, Überraschung des Abends,
   K.O.-Sieger oben/unten, meiste 26er, meiste Busts, Bull-Finish?, Madhouse?, erste 180, Jackpot 9-Darter) und kann
   die Auswahl als Standard speichern.
-- **Wettschein:** Wer wettet → welche Wette → Tipp → Einsatz. Auf sich selbst wetten ist nicht möglich.
-  Die Annahme schließt automatisch mit dem ersten eingetragenen Ergebnis (Admin kann öffnen/schließen).
-- **Töpfe:** Jede Wette hat einen eigenen Topf, die richtigen Tipper teilen ihn nach Einsatz (Gleichstand = alle
-  richtig). Liegt niemand richtig, geht der Topf in den Pot. **Jackpot 9-Darter** (nur „Ja“): wandert weiter, bis es passiert.
+- **Wettschein:** Wer wettet → welche Wette → Tipp. **Jede Wette kostet 1 €**, also bis zu 5 Wetten pro Abend.
+  Auf sich selbst wetten ist nicht möglich. Die Annahme schließt automatisch mit dem ersten eingetragenen Ergebnis
+  (Admin kann öffnen/schließen).
+- **Abrechnung:** Treffer = **Einsatz zurück**, daneben = **Einsatz in den Pot**.
+  Beispiel: 5 Wetten à 1 €, 2 Treffer → 2 € zurück, 3 € in den Pot.
+  **Jackpot 9-Darter** (nur „Ja“): Einsätze wandern weiter, bis es passiert – dann teilen die Richtigen den Jackpot.
+- **Ausbullen:** Wer etwas zurückbekommt, kann seinen ganzen Gewinn ins Ausbullen setzen („macht mit“ / „behält“).
+  Alle Teilnehmer werfen aufs Bull, der Admin tippt an, wer am nächsten dran war – der bekommt den ganzen Topf,
+  die anderen Teilnehmer gehen leer aus. Wer nicht mitmacht, behält seinen Gewinn. Der Pot bleibt davon unberührt.
 - **Ereignisse des Abends:** Zähler für 26er/Busts, Schalter für Bull-Finish, Madhouse, 9-Darter, Auswahl erste 180.
-- **Geschlossener Kreislauf:** Jeder setzt höchstens sein Wettguthaben, ausgezahlt wird nur, was eingesetzt wurde
-  (Töpfe werden auf Cent abgerundet, Rest-Cents gehen in den Pot). Niemand zahlt etwas nach, der Pot schießt nichts zu.
-  Wird ein Spieler nachträglich abwesend gesetzt, werden seine Wetten und Tipps auf ihn zurückgenommen.
-- **Tippkönig des Abends** = höchster Gewinn des Abends, dazu eine Tippkönig-Rangliste der Saison.
+- **Geschlossener Kreislauf:** Gesetzt wird nur aus dem Wettguthaben, niemand zahlt etwas nach, der Pot schießt
+  nichts zu. Wird ein Spieler nachträglich abwesend gesetzt, werden seine Wetten und Tipps auf ihn zurückgenommen.
+- **Saison-Tabelle:** Treffer, Trefferquote, gewonnene Ausbullen und Bilanz pro Spieler.
 
 ## Turnier-Modus (1 Board)
 

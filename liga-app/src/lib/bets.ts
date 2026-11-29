@@ -149,17 +149,34 @@ export function resolveMarket(state: LeagueState, d: Matchday, marketId: string)
 
 export interface MarketResult {
   def: MarketDef;
+  /** gesetzt auf diese Wette (inkl. Jackpot aus Vorwochen) */
   pool: number;
   /** aus Vorwochen übernommener Jackpot */
   carryIn: number;
   resolution: Resolution;
   bets: Bet[];
-  /** Auszahlung je Wette (inkl. Einsatz) */
+  /** Rückzahlung je Wette: Treffer = Einsatz zurück (beim Jackpot: der ganze Jackpot) */
   payouts: Map<string, number>;
-  /** geht in den Pot (niemand richtig) */
+  /** verlorene Einsätze -> Pot */
   toPot: number;
   /** wandert zum nächsten Spieltag (Jackpot) */
   carryOut: number;
+}
+
+export interface BettorResult {
+  staked: number;
+  /** zurück aus Treffern (vor dem Ausbullen) */
+  payout: number;
+  hits: number;
+  bets: number;
+}
+
+export interface BullOffResult {
+  /** wer seinen Gewinn ins Ausbullen setzt */
+  participants: string[];
+  /** Summe der gesetzten Gewinne */
+  pot: number;
+  winner: string | null;
 }
 
 export interface DayBets {
@@ -167,24 +184,24 @@ export interface DayBets {
   /** alle Wetten entschieden? */
   settled: boolean;
   staked: number;
-  /** Einsatz und Auszahlung je Wetter */
-  perBettor: Map<string, { staked: number; payout: number }>;
-  /** Tippkönig: höchster Gewinn (Auszahlung − Einsatz) > 0 */
-  king: { player: string; payout: number; net: number } | null;
-  /** Auszahlung je Spieler */
+  perBettor: Map<string, BettorResult>;
+  /** wer darf ausbullen (hat etwas zurückbekommen) */
+  eligible: string[];
+  bullOff: BullOffResult | null;
+  /** Auszahlung je Spieler nach dem Ausbullen */
   finalPayout: Map<string, number>;
-  /** Wirkung auf den Pot (negativ = Geld ist im Wettbüro / wurde ausgezahlt) */
+  /** Wirkung auf den Pot (negativ = Geld ist im Wettbüro / wurde zurückgezahlt) */
   potEffect: number;
   budget: number;
-  /** verfallene Wetteinsätze des Abends (gehen in den Pot) */
+  /** verlorene Einsätze des Abends (gehen in den Pot) */
   forfeited: number;
 }
 
 const r2 = (v: number) => Math.round(v * 100) / 100;
-/** auf volle Cent abrunden – Rest-Cents bleiben im Topf und gehen in den Pot */
+/** auf volle Cent abrunden – Rest-Cents gehen in den Pot */
 const floor2 = (v: number) => Math.floor(v * 100 + 1e-9) / 100;
 
-/** Jackpot-Topf, der bei Spieltag d ankommt (Summe ungewonnener Jackpot-Töpfe der Vorwochen) */
+/** Jackpot, der bei Spieltag d ankommt (verlorene Jackpot-Tipps der Vorwochen) */
 function jackpotCarry(state: LeagueState, upTo: number, marketId: string): number {
   let carry = 0;
   for (const d of state.matchdays) {
@@ -198,6 +215,12 @@ function jackpotCarry(state: LeagueState, upTo: number, marketId: string): numbe
   return carry;
 }
 
+/**
+ * Regeln:
+ *  - Treffer: Einsatz zurück. Daneben: Einsatz in den Pot.
+ *  - Jackpot (9-Darter): verlorene Tipps sammeln sich; wer richtig liegt, teilt sich den ganzen Jackpot.
+ *  - Ausbullen: wer etwas zurückbekommen hat, kann alles setzen – der Sieger am Bull bekommt die Summe.
+ */
 export function computeDayBets(state: LeagueState, d: Matchday): DayBets {
   const bets = d.bets ?? [];
   const markets: MarketResult[] = dayMarkets(state, d).map((id) => {
@@ -211,49 +234,63 @@ export function computeDayBets(state: LeagueState, d: Matchday): DayBets {
     let carryOut = 0;
     if (resolution.decided) {
       const winning = mBets.filter((b) => resolution.winners.includes(b.pick));
-      const wStake = winning.reduce((s, b) => s + b.stake, 0);
-      if (winning.length) {
-        winning.forEach((b) => payouts.set(b.id, floor2((pool * b.stake) / wStake)));
-        const paid = [...payouts.values()].reduce((a, v) => a + v, 0);
-        toPot = r2(pool - paid); // Rest-Cents
-      } else if (def.jackpot) carryOut = pool;
-      else toPot = pool;
+      if (def.jackpot) {
+        if (winning.length) {
+          const wStake = winning.reduce((s, b) => s + b.stake, 0);
+          winning.forEach((b) => payouts.set(b.id, floor2((pool * b.stake) / wStake)));
+          toPot = r2(pool - [...payouts.values()].reduce((a, v) => a + v, 0));
+        } else carryOut = pool;
+      } else {
+        winning.forEach((b) => payouts.set(b.id, b.stake));
+        toPot = r2(mBets.filter((b) => !resolution.winners.includes(b.pick)).reduce((s, b) => s + b.stake, 0));
+      }
     }
     return { def, pool, carryIn, resolution, bets: mBets, payouts, toPot, carryOut };
   });
   const settled = markets.length > 0 && markets.every((m) => m.resolution.decided);
 
-  const perBettor = new Map<string, { staked: number; payout: number }>();
+  const perBettor = new Map<string, BettorResult>();
   for (const b of bets) {
-    const e = perBettor.get(b.bettor) ?? { staked: 0, payout: 0 };
+    const e = perBettor.get(b.bettor) ?? { staked: 0, payout: 0, hits: 0, bets: 0 };
     e.staked += b.stake;
+    e.bets++;
     perBettor.set(b.bettor, e);
   }
   for (const m of markets)
     for (const b of m.bets) {
       const p = m.payouts.get(b.id) ?? 0;
-      if (p) perBettor.get(b.bettor)!.payout += p;
+      if (p) {
+        const e = perBettor.get(b.bettor)!;
+        e.payout += p;
+        e.hits++;
+      }
     }
   perBettor.forEach((e) => {
     e.staked = r2(e.staked);
     e.payout = r2(e.payout);
   });
 
-  let king: DayBets['king'] = null;
-  if (settled) {
-    perBettor.forEach((e, player) => {
-      const net = r2(e.payout - e.staked);
-      if (net > 0 && (!king || net > king.net || (net === king.net && e.payout > king.payout))) king = { player, payout: e.payout, net };
-    });
+  const eligible = settled ? [...perBettor.entries()].filter(([, e]) => e.payout > 0).map(([p]) => p) : [];
+  const finalPayout = new Map<string, number>();
+  perBettor.forEach((e, p) => finalPayout.set(p, e.payout));
+
+  // Ausbullen: Gewinne der Teilnehmer wandern zum Sieger (der Pot bleibt unberührt)
+  let bullOff: BullOffResult | null = null;
+  if (settled && d.bullOff) {
+    const participants = d.bullOff.participants.filter((p) => eligible.includes(p));
+    const pot = r2(participants.reduce((s, p) => s + (finalPayout.get(p) ?? 0), 0));
+    const winner = d.bullOff.winner && participants.includes(d.bullOff.winner) ? d.bullOff.winner : null;
+    bullOff = { participants, pot, winner };
+    if (winner && participants.length >= 2) {
+      participants.forEach((p) => finalPayout.set(p, 0));
+      finalPayout.set(winner, pot);
+    }
   }
 
   const staked = r2(bets.reduce((s, b) => s + b.stake, 0));
   const toPot = r2(markets.reduce((s, m) => s + m.toPot, 0));
-  const finalPayout = new Map<string, number>();
-  perBettor.forEach((e, p) => finalPayout.set(p, e.payout));
-
   const potEffect = r2(-staked + toPot);
-  return { markets, settled, staked, perBettor, king, finalPayout, potEffect, budget: state.settings.betBudget, forfeited: toPot };
+  return { markets, settled, staked, perBettor, eligible, bullOff, finalPayout, potEffect, budget: state.settings.betBudget, forfeited: toPot };
 }
 
 /** Freies Wettguthaben eines Spielers an diesem Spieltag */
@@ -269,30 +306,33 @@ export function validateBet(state: LeagueState, d: Matchday, bettor: string, mar
   if (!betsOpen(d)) return 'Die Wettannahme ist geschlossen';
   if (!d.attendees.includes(bettor)) return 'Nur Anwesende können wetten';
   if (!(stake > 0)) return 'Einsatz fehlt';
-  if (stake > remainingBudget(state, d, bettor) + 1e-9) return `Nicht genug Guthaben (frei: ${remainingBudget(state, d, bettor).toFixed(2).replace('.', ',')} €)`;
+  if (stake > remainingBudget(state, d, bettor) + 1e-9) return 'Kein Wettguthaben mehr frei';
   if (def.kind === 'player') {
     if (!d.attendees.includes(pick)) return 'Bitte einen anwesenden Spieler wählen';
     if (pick === bettor) return 'Auf sich selbst wetten ist nicht erlaubt';
   } else if (pick !== 'yes' && pick !== 'no') return 'Bitte Ja oder Nein wählen';
   if (def.jackpot && pick !== 'yes') return 'Beim Jackpot kann man nur auf „Ja“ setzen';
+  if ((d.bets ?? []).some((b) => b.bettor === bettor && b.market === marketId && b.pick === pick)) return 'Diesen Tipp hat er schon abgegeben';
   return null;
 }
 
-/** Saison-Bilanz im Wettbüro je Spieler (für Tippkönig-Rangliste) */
+/** Saison-Bilanz im Wettbüro je Spieler */
 export function seasonBetStats(state: LeagueState) {
-  const map = new Map<string, { staked: number; payout: number; kings: number }>();
+  const map = new Map<string, { staked: number; payout: number; hits: number; bets: number; bullWins: number }>();
   for (const d of state.matchdays) {
     if (!d.started || !(d.bets ?? []).length) continue;
     const db = computeDayBets(state, d);
     db.perBettor.forEach((e, p) => {
-      const x = map.get(p) ?? { staked: 0, payout: 0, kings: 0 };
+      const x = map.get(p) ?? { staked: 0, payout: 0, hits: 0, bets: 0, bullWins: 0 };
       x.staked += e.staked;
       x.payout += db.finalPayout.get(p) ?? 0;
+      x.hits += e.hits;
+      x.bets += e.bets;
       map.set(p, x);
     });
-    if (db.king) map.get(db.king.player)!.kings++;
+    if (db.bullOff?.winner && db.bullOff.participants.length >= 2) map.get(db.bullOff.winner)!.bullWins++;
   }
   return [...map.entries()]
-    .map(([player, x]) => ({ player, staked: r2(x.staked), payout: r2(x.payout), net: r2(x.payout - x.staked), kings: x.kings }))
-    .sort((a, b) => b.net - a.net);
+    .map(([player, x]) => ({ player, staked: r2(x.staked), payout: r2(x.payout), net: r2(x.payout - x.staked), hits: x.hits, bets: x.bets, bullWins: x.bullWins }))
+    .sort((a, b) => b.hits / Math.max(1, b.bets) - a.hits / Math.max(1, a.bets) || b.hits - a.hits || b.net - a.net);
 }
