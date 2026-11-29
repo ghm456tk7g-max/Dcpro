@@ -7,6 +7,7 @@ import { LeagueMatch } from '../lib/types';
 import ResultModal, { ResultTarget } from '../components/ResultModal';
 import SeasonProgress from '../components/SeasonProgress';
 import CashCard from '../components/CashCard';
+import DaySummaryCard from '../components/DaySummary';
 import OddsModal from '../components/OddsModal';
 import { buildOddsModel, fmtOdds, matchOdds, Odds } from '../lib/stats';
 import { euro } from '../lib/tournament';
@@ -184,6 +185,9 @@ export default function MatchdayView({ day: dayNo, setDay, goAdmin }: { day: num
           <ProgressBar pct={day.matches.length ? (played / day.matches.length) * 100 : 0} />
         </div>
       </div>
+
+      {/* Abendbilanz, sobald alle Spiele eingetragen sind */}
+      {day.started && res.complete && <DaySummaryCard day={day} />}
 
       {/* Spieltag noch nicht gestartet */}
       {!day.started && (

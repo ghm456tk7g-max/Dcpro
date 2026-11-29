@@ -105,6 +105,13 @@ Ohne diese Werte läuft die App im lokalen Testmodus **ohne Login** (Daten nur i
   Punkte pro Spiel, direkter Vergleich und Average. Bei wenigen Spielen werden die Unterschiede gedämpft,
   die Siegchance bleibt zwischen 10 und 90 %. Antippen zeigt, wie die Quote entsteht.
 
+## Abendbilanz
+
+Sobald alle Ligaspiele eines Spieltags eingetragen sind, erscheint im Spieltag die **Abendbilanz**: Tagessieger,
+Top 3, K.O.-Sieger, Highlights (180er, höchstes Finish, Average, 26er), Wettbüro (wer an der Kasse wie viel
+ausgezahlt bekommt, Ergebnis jeder Wette, Tippkönig) und Kasse (heute in den Pot, Unternehmenskasse, Pot gesamt).
+„Als Text kopieren“ erzeugt eine fertige Nachricht für die WhatsApp-Gruppe.
+
 ## Wettbüro (Reiter „Specials“ → „Wettbüro“)
 
 - Von den 15 € Startgeld sind **5 € Wettguthaben** pro Anwesendem und Spieltag (Admin → Liga-Kasse). Nicht gesetztes
