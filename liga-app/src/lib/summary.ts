@@ -31,7 +31,7 @@ export interface DaySummary {
   payouts: Payout[];
   bull: { winner: string | null; pot: number; participants: string[] } | null;
   marketResults: { emoji: string; title: string; winners: string; pool: number; note: string }[];
-  cash: { fees: number; bonus180: number; bets: number; toPot: number; club: number; potTotal: number };
+  cash: { fees: number; bonus180: number; betPot: number; betMoney: number; betReturned: number; betOpen: number; toPot: number; club: number; potTotal: number };
 }
 
 const f1 = (v: number) => v.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -88,7 +88,7 @@ export function daySummary(state: LeagueState, d: Matchday): DaySummary {
     payouts,
     bull: db.bullOff && db.bullOff.participants.length >= 2 ? { winner: db.bullOff.winner, pot: db.bullOff.pot, participants: db.bullOff.participants } : null,
     marketResults,
-    cash: { fees: c.fees, bonus180: c.bonus, bets: c.bets, toPot: c.total, club: clubCash(d, state).amount, potTotal: potLedger(state).total },
+    cash: { fees: c.baseFees, bonus180: c.bonus, betPot: c.bet.toPot, betMoney: c.bet.money, betReturned: c.bet.returned, betOpen: c.bet.open, toPot: c.total, club: clubCash(d, state).amount, potTotal: potLedger(state).total },
   };
 }
 
@@ -119,7 +119,8 @@ export function summaryText(state: LeagueState, d: Matchday, s: DaySummary): str
     if (s.bull?.winner) L.push(`🎯 Ausbullen: *${name(s.bull.winner)}* gewinnt ${euro(s.bull.pot)} (gegen ${s.bull.participants.filter((p) => p !== s.bull!.winner).map(name).join(', ')})`);
   }
   L.push('');
-  L.push(`💰 Heute in den Pot: ${euro(s.cash.toPot)} · Unternehmenskasse: +${euro(s.cash.club)}`);
+  if (s.cash.betMoney) L.push(`🎟️ Wett-Pot Spieltag ${d.number}: ${euro(s.cash.betMoney)} Wettgeld${s.cash.betReturned ? ` − ${euro(s.cash.betReturned)} zurück` : ''}${s.cash.betOpen ? ` − ${euro(s.cash.betOpen)} offen` : ''} = *${euro(s.cash.betPot)}* in den Pot`);
+  L.push(`💰 Heute in den Pot: ${euro(s.cash.toPot)} (Startgeld ${euro(s.cash.fees)} + 180er ${euro(s.cash.bonus180)} + Wett-Pot ${euro(s.cash.betPot)}) · Unternehmenskasse: +${euro(s.cash.club)}`);
   L.push(`🏦 Aktueller Pot: *${euro(s.cash.potTotal)}*`);
   return L.join('\n');
 }

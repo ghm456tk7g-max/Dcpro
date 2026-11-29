@@ -35,9 +35,10 @@ export default function CashCard({ day, compact = false }: { day: Matchday; comp
         <div className="mt-3 space-y-1 text-sm">
           <div className="flex justify-between gap-3">
             <span className="text-muted">
-              Startgeld · {c.attendees} Anwesende × {euro(s.dayFee)}
+              Startgeld · {c.attendees} × {euro(c.baseFees / Math.max(1, c.attendees))}
+              {c.bet.money > 0 && <span className="hidden sm:inline"> ({euro(s.dayFee)} − {euro(c.bet.money / Math.max(1, c.attendees))} Wettgeld)</span>}
             </span>
-            <span className="font-semibold tabular-nums">{euro(c.fees)}</span>
+            <span className="font-semibold tabular-nums">{euro(c.baseFees)}</span>
           </div>
           <div className="flex justify-between gap-3">
             <span className="text-muted">
@@ -49,10 +50,36 @@ export default function CashCard({ day, compact = false }: { day: Matchday; comp
             </span>
             <span className="font-semibold tabular-nums">{euro(c.bonus)}</span>
           </div>
-          {c.bets !== 0 && (
-            <div className="flex justify-between gap-3">
-              <span className="text-muted">Wettbüro · Einsätze und verfallene Töpfe</span>
-              <span className="font-semibold tabular-nums">{euro(c.bets)}</span>
+          {c.bet.money > 0 && (
+            <div className="mt-2 rounded-xl border border-gold/30 bg-gold/5 px-3 py-2">
+              <div className="flex justify-between gap-3">
+                <span className="font-semibold text-gold">Wett-Pot Spieltag {day.number}</span>
+                <span className="font-display font-bold tabular-nums text-gold">{euro(c.bet.toPot)}</span>
+              </div>
+              <div className="mt-1 space-y-0.5 text-xs text-muted">
+                <div className="flex justify-between gap-3">
+                  <span>Wettgeld · {c.attendees} × {euro(c.bet.money / Math.max(1, c.attendees))}</span>
+                  <span className="tabular-nums">{euro(c.bet.money)}</span>
+                </div>
+                {c.bet.returned > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <span>zurück an die Spieler (Treffer)</span>
+                    <span className="tabular-nums">−{euro(c.bet.returned)}</span>
+                  </div>
+                )}
+                {c.bet.open > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <span>noch in offenen Wetten</span>
+                    <span className="tabular-nums">−{euro(c.bet.open)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between gap-3 text-white/70">
+                  <span>
+                    = in den Pot{c.bet.lost > 0 || c.bet.unused > 0 ? ` (${[c.bet.lost > 0 ? `${euro(c.bet.lost)} verloren` : '', c.bet.unused > 0 ? `${euro(c.bet.unused)} nicht gesetzt` : ''].filter(Boolean).join(' + ')})` : ''}
+                    {!c.bet.settled && c.bet.staked > 0 ? ' · vorläufig' : ''}
+                  </span>
+                </div>
+              </div>
             </div>
           )}
         </div>

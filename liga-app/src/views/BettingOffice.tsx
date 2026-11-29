@@ -13,6 +13,7 @@ import {
   validateBet,
 } from '../lib/bets';
 import { euro } from '../lib/tournament';
+import { dayBetPot } from '../lib/cash';
 import { Matchday, uid } from '../lib/types';
 import { Btn, Card, CardTitle } from '../components/ui';
 
@@ -44,6 +45,7 @@ export default function BettingOffice({ day }: { day: Matchday }) {
   const def = market ? marketById(market) : null;
 
   const stake = state.settings.betUnit || 1;
+  const betPot = dayBetPot(day, state.settings, state);
   const place = () => {
     if (!bettor || !market || !pick) return;
     const err = validateBet(state, day, bettor, market, pick, stake);
@@ -392,6 +394,17 @@ export default function BettingOffice({ day }: { day: Matchday }) {
                     ))}
                 </tbody>
               </table>
+            </div>
+            <div className="mx-4 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gold/30 bg-gold/5 px-3 py-2 text-sm sm:mx-5">
+              <span>
+                <b className="text-gold">Wett-Pot Spieltag {day.number}</b>
+                <span className="block text-xs text-muted">
+                  Wettgeld {euro(betPot.money)}
+                  {betPot.returned > 0 && <> − zurück {euro(betPot.returned)}</>}
+                  {betPot.open > 0 && <> − offen {euro(betPot.open)}</>} · geht in den Pot dieses Spieltags
+                </span>
+              </span>
+              <span className="font-display text-xl font-extrabold tabular-nums text-gold">{euro(betPot.toPot)}</span>
             </div>
             <p className="px-4 pb-3 pt-2 text-[11px] text-muted sm:px-5">
               Je Wette {euro(stake)}: Treffer = Einsatz zurück, daneben = Pot. Gesetzt werden nur die {euro(state.settings.betBudget)} Wettguthaben aus dem Startgeld – niemand zahlt nach.

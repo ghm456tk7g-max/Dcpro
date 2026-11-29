@@ -18,7 +18,45 @@ export interface DayCash {
   bonus: number;
   /** Wirkung des Wettbüros auf den Pot (meist negativ: Einsätze/Auszahlungen) */
   bets: number;
+  /** Startgeld ohne Wettgeld: Anwesende × (Startgeld − Wettguthaben) */
+  baseFees: number;
+  /** Wett-Pot des Spieltags, separat gerechnet */
+  bet: DayBetPot;
   total: number;
+}
+
+/** Wett-Pot eines Spieltags: Wettgeld − zurück an Spieler − noch offen = in den Pot */
+export interface DayBetPot {
+  /** Anwesende × Wettguthaben (Teil des Startgelds) */
+  money: number;
+  /** davon gesetzt */
+  staked: number;
+  /** davon gerade noch in offenen (unentschiedenen) Wetten */
+  open: number;
+  /** an die Spieler zurückgezahlt (Treffer, nach dem Ausbullen) */
+  returned: number;
+  /** verlorene Einsätze */
+  lost: number;
+  /** nicht gesetztes Wettguthaben */
+  unused: number;
+  /** geht in den Pot dieses Spieltags = money − open − returned */
+  toPot: number;
+  settled: boolean;
+}
+
+const EMPTY_BET: DayBetPot = { money: 0, staked: 0, open: 0, returned: 0, lost: 0, unused: 0, toPot: 0, settled: false };
+const r2 = (v: number) => Math.round(v * 100) / 100;
+
+/** Wett-Pot eines Spieltags separat rechnen */
+export function dayBetPot(d: Matchday, s: Settings, state?: LeagueState): DayBetPot {
+  if (!d.started) return EMPTY_BET;
+  const money = d.attendees.length * Math.min(s.betBudget, s.dayFee);
+  if (!state || !(d.bets ?? []).length) return { ...EMPTY_BET, money, unused: money, toPot: money };
+  const db = computeDayBets(state, d);
+  const returned = r2([...db.finalPayout.values()].reduce((a, v) => a + v, 0));
+  const open = r2(db.markets.filter((m) => !m.resolution.decided).reduce((a, m) => a + m.pool, 0));
+  const unused = r2(money - db.staked);
+  return { money, staked: db.staked, open, returned, lost: db.forfeited, unused, toPot: r2(money + db.potEffect), settled: db.settled };
 }
 
 /**
@@ -27,13 +65,15 @@ export interface DayCash {
  * und Restguthaben fließen in den Pot zurück, Auszahlungen gehen an die Gewinner.
  */
 export function dayCash(d: Matchday, s: Settings, state?: LeagueState): DayCash {
-  if (!d.started) return { attendees: 0, fees: 0, count180: 0, per180: 0, bonus: 0, bets: 0, total: 0 };
+  if (!d.started) return { attendees: 0, fees: 0, count180: 0, per180: 0, bonus: 0, bets: 0, baseFees: 0, bet: EMPTY_BET, total: 0 };
   const fees = d.attendees.length * s.dayFee;
   const count180 = day180s(d);
   const per180 = payersPer180(d, s) * s.fee180;
   const bonus = count180 * per180;
-  const bets = state && (d.bets ?? []).length ? computeDayBets(state, d).potEffect : 0;
-  return { attendees: d.attendees.length, fees, count180, per180, bonus, bets, total: fees + bonus + bets };
+  const bet = dayBetPot(d, s, state);
+  const bets = r2(bet.toPot - bet.money);
+  const baseFees = fees - bet.money;
+  return { attendees: d.attendees.length, fees, count180, per180, bonus, bets, baseFees, bet, total: r2(baseFees + bonus + bet.toPot) };
 }
 
 /** Liga-Kasse über alle gestarteten Spieltage der Saison */
@@ -41,9 +81,9 @@ export function seasonCash(state: LeagueState) {
   return state.matchdays.reduce(
     (acc, d) => {
       const c = dayCash(d, state.settings, state);
-      return { total: acc.total + c.total, fees: acc.fees + c.fees, bonus: acc.bonus + c.bonus, count180: acc.count180 + c.count180, days: acc.days + (d.started ? 1 : 0) };
+      return { total: acc.total + c.total, fees: acc.fees + c.fees, baseFees: acc.baseFees + c.baseFees, betPot: r2(acc.betPot + c.bet.toPot), bonus: acc.bonus + c.bonus, count180: acc.count180 + c.count180, days: acc.days + (d.started ? 1 : 0) };
     },
-    { total: 0, fees: 0, bonus: 0, count180: 0, days: 0 },
+    { total: 0, fees: 0, baseFees: 0, betPot: 0, bonus: 0, count180: 0, days: 0 },
   );
 }
 
@@ -79,18 +119,16 @@ export function potLedger(state: LeagueState): { groups: LedgerGroup[]; total: n
     if (!d.started) continue;
     const c = dayCash(d, s, state);
     const lines: LedgerLine[] = [
-      { key: `${d.number}-fee`, kind: 'fee', label: 'Startgeld', detail: `${c.attendees} Anwesende × ${eur(s.dayFee)}`, amount: c.fees },
+      { key: `${d.number}-fee`, kind: 'fee', label: 'Startgeld (ohne Wettgeld)', detail: `${c.attendees} Anwesende × ${eur(s.dayFee - c.bet.money / Math.max(1, c.attendees))}`, amount: c.baseFees },
     ];
-    if (c.bets) {
-      const db = computeDayBets(state, d);
+    if (c.bet.money) {
+      const b = c.bet;
       lines.push({
         key: `${d.number}-bets`,
         kind: 'fee',
-        label: 'Wettbüro',
-        detail: db.settled
-          ? `Einsätze ${eur(db.staked)} · Gewinne ausgezahlt, Verfallenes zurück in den Pot`
-          : `Einsätze ${eur(db.staked)} liegen in den Wett-Töpfen`,
-        amount: c.bets,
+        label: `Wett-Pot Spieltag ${d.number}`,
+        detail: `Wettgeld ${eur(b.money)}${b.returned ? ` − zurück an Spieler ${eur(b.returned)}` : ''}${b.open ? ` − noch in offenen Wetten ${eur(b.open)}` : ''}`,
+        amount: b.toPot,
       });
     }
     for (const id of d.attendees) {

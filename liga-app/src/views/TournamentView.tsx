@@ -385,8 +385,14 @@ export default function TournamentView({ goHallOfFame }: { goHallOfFame(): void 
           <div className="mt-3 space-y-1 text-sm">
             <div className="flex justify-between gap-3">
               <span className="text-muted">Liga-Startgeld · {season.days} Spieltage</span>
-              <span className="font-semibold tabular-nums">{euro(season.fees)}</span>
+              <span className="font-semibold tabular-nums">{euro(season.baseFees)}</span>
             </div>
+            {season.betPot !== 0 && (
+              <div className="flex justify-between gap-3">
+                <span className="text-muted">Liga-Wett-Pots · {season.days} Spieltage</span>
+                <span className="font-semibold tabular-nums">{euro(season.betPot)}</span>
+              </div>
+            )}
             <div className="flex justify-between gap-3">
               <span className="text-muted">Liga-180er · {season.count180}×</span>
               <span className="font-semibold tabular-nums">{euro(season.bonus)}</span>
