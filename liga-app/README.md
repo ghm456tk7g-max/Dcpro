@@ -137,6 +137,16 @@ zurückbekommt, Ergebnis jeder Wette, Ausbullen) und Kasse (heute in den Pot, Un
   nichts zu. Wird ein Spieler nachträglich abwesend gesetzt, werden seine Wetten und Tipps auf ihn zurückgenommen.
 - **Saison-Tabelle:** Treffer, Trefferquote, gewonnene Ausbullen und Bilanz pro Spieler.
 
+## Saisonabschluss (Rangliste → „Saisonabschluss“)
+
+- **Wettgewinne werden gesammelt:** Was jemand an einem Abend aus den Wetten zurückbekommt (Treffer, Ausbullen),
+  wird gutgeschrieben und **beim Saisonabschluss ausgezahlt**. Die Tabelle zeigt pro Spieler Treffer, Einsatz,
+  gewonnene Ausbullen und den Betrag, den er bekommt (auf Wunsch pro Spieltag aufgeschlüsselt).
+- **Pot → Turniersieger:** Der ganze Pot geht an den Turniersieger, der Rest bleibt im Pot.
+- **Kasse:** „Muss in der Kasse liegen“ = Pot + gesammelte Wettgewinne (die Unternehmenskasse ist getrennt).
+- Bis alle 12 Spieltage gespielt sind, ist die Übersicht als „vorläufig“ markiert. „Als Text kopieren“ erzeugt die
+  Nachricht für die WhatsApp-Gruppe.
+
 ## Turnier-Modus (1 Board)
 
 - **Auslosung:** zufällig in 2 Gruppen (Größenunterschied max. 1). Die Board-Reihenfolge wird aus 400 zufälligen

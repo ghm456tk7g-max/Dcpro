@@ -151,7 +151,7 @@ export default function DaySummaryCard({ day }: { day: Matchday }) {
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <div className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold">
-                    <Ticket size={15} className="text-gold" /> Bekommt zurück (an der Kasse)
+                    <Ticket size={15} className="text-gold" /> Wettgewinne (Auszahlung beim Saisonabschluss)
                   </div>
                   {winners.length ? (
                     <ul className="space-y-1 text-sm">
@@ -165,7 +165,7 @@ export default function DaySummaryCard({ day }: { day: Matchday }) {
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-sm text-muted">Heute keine Auszahlung.</p>
+                    <p className="text-sm text-muted">Heute keine Wettgewinne.</p>
                   )}
                   {s.bull?.winner && (
                     <p className="mt-2 text-xs text-muted">

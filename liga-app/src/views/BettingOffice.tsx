@@ -503,7 +503,7 @@ export default function BettingOffice({ day }: { day: Matchday }) {
       {/* Saison */}
       {season.length > 0 && (
         <Card>
-          <CardTitle>Wettbüro – Saison</CardTitle>
+          <CardTitle right={<span className="text-xs text-muted">Auszahlung: Rangliste → Saisonabschluss</span>}>Wettbüro – Saison</CardTitle>
           <div className="overflow-x-auto">
             <table className="w-full whitespace-nowrap text-sm">
               <thead>

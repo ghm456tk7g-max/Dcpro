@@ -63,7 +63,7 @@ export default function CashCard({ day, compact = false }: { day: Matchday; comp
                 </div>
                 {c.bet.returned > 0 && (
                   <div className="flex justify-between gap-3">
-                    <span>zurück an die Spieler (Treffer)</span>
+                    <span>Wettgewinne der Spieler (Auszahlung zum Saisonende)</span>
                     <span className="tabular-nums">−{euro(c.bet.returned)}</span>
                   </div>
                 )}

@@ -113,9 +113,9 @@ export function summaryText(state: LeagueState, d: Matchday, s: DaySummary): str
     s.marketResults.forEach((m) => L.push(`${m.emoji} ${m.title}: ${m.winners}`));
     const winners = s.payouts.filter((p) => p.payout > 0);
     if (winners.length) {
-      L.push('💶 Bekommt zurück:');
+      L.push('💶 Wettgewinne (werden gesammelt, Auszahlung beim Saisonabschluss):');
       winners.forEach((p) => L.push(`   • ${name(p.player)}: ${euro(p.payout)}`));
-    } else L.push('💶 Heute keine Auszahlung.');
+    } else L.push('💶 Heute keine Wettgewinne.');
     if (s.bull?.winner) L.push(`🎯 Ausbullen: *${name(s.bull.winner)}* gewinnt ${euro(s.bull.pot)} (gegen ${s.bull.participants.filter((p) => p !== s.bull!.winner).map(name).join(', ')})`);
   }
   L.push('');

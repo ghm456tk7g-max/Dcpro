@@ -5,11 +5,12 @@ import { computeDay, computeOverall } from '../lib/logic';
 import { RANKS, rangeLabel } from '../lib/ranks';
 import StandingsTable from '../components/StandingsTable';
 import RankBadge from '../components/RankBadge';
+import SeasonCloseCard from '../components/SeasonCloseCard';
 import { Card, EmptyState, MatchdayPicker, Segmented } from '../components/ui';
 
 export default function RankingView({ day, setDay }: { day: number; setDay(n: number): void }) {
   const { state } = useLeague();
-  const [mode, setMode] = useState<'total' | 'day'>('total');
+  const [mode, setMode] = useState<'total' | 'day' | 'close'>('total');
 
   if (!state.players.length)
     return <EmptyState icon={<ListOrdered size={30} />} title="Noch keine Spieler" text="Sobald Spieler angelegt sind, erscheint hier die Rangliste." />;
@@ -23,12 +24,13 @@ export default function RankingView({ day, setDay }: { day: number; setDay(n: nu
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-2xl font-extrabold tablet:text-4xl">Rangliste</h1>
-        <Segmented<"total" | "day">
+        <Segmented<"total" | "day" | "close">
           value={mode}
           onChange={setMode}
           options={[
             { value: 'total', label: <><span className="sm:hidden">Gesamt</span><span className="hidden sm:inline">Gesamttabelle (12 Spieltage)</span></> },
             { value: 'day', label: <><span className="sm:hidden">Spieltag {day}</span><span className="hidden sm:inline">Tages-Tabelle (Spieltag {day})</span></> },
+            { value: 'close', label: <><span className="sm:hidden">Abschluss</span><span className="hidden sm:inline">Saisonabschluss</span></> },
           ]}
         />
       </div>
@@ -39,6 +41,10 @@ export default function RankingView({ day, setDay }: { day: number; setDay(n: nu
         </Card>
       )}
 
+      {mode === 'close' ? (
+        <SeasonCloseCard />
+      ) : (
+      <>
       <Card>
         {mode === 'total' ? (
           <StandingsTable rows={overall} rankPoints={rankPoints} />
@@ -72,6 +78,8 @@ export default function RankingView({ day, setDay }: { day: number; setDay(n: nu
           </div>
         </Card>
       </div>
+      </>
+      )}
     </div>
   );
 }
