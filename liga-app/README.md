@@ -20,6 +20,28 @@ Zum Ausprobieren: **Admin → PIN `1800` → „Demo-Daten laden“** (8 Spieler
 Ziel: `https://deine-domain.de` → Login-Seite → nur Liga-Mitglieder sehen Tabellen & Co.,
 Ergebnisse eintragen zusätzlich nur mit Admin-PIN.
 
+### Einrichtung auf Knopfdruck (empfohlen)
+
+Ein Programm richtet alles selbst ein: Supabase-Projekt (Frankfurt), Datenbank, Sicherheitsregeln, Admin-PIN,
+Logins für alle Spieler, Spielerliste der Liga, Netlify-Website, Upload der App und auf Wunsch die eigene Domain.
+
+1. **Node.js** (LTS) von <https://nodejs.org> installieren (einmalig).
+2. Kostenlose Konten bei <https://supabase.com> und <https://netlify.com> anlegen (Anmeldung z. B. mit GitHub).
+3. Im Ordner `liga-app` doppelklicken: **`EINRICHTEN-Windows.bat`** bzw. **`EINRICHTEN-Mac.command`**
+   (Mac: beim ersten Mal Rechtsklick → „Öffnen“) – oder im Terminal `npm run setup`.
+4. Das Programm fragt nach zwei Zugangsschlüsseln und zeigt, wo man sie bekommt:
+   - Supabase: <https://supabase.com/dashboard/account/tokens> → „Generate new token“
+   - Netlify: <https://app.netlify.com/user/applications#personal-access-tokens> → „New access token“
+5. Danach nur noch: Projektname, Admin-PIN, Spielerliste, Wunsch-Adresse und optional die Domain bestätigen.
+
+Am Ende stehen Adresse, Benutzernamen und Passwörter in **`zugangsdaten.txt`**, fertig zum Weiterschicken.
+Die Schlüssel werden nicht gespeichert. Das Programm kann gefahrlos erneut gestartet werden.
+
+- Neue Version der App hochladen: `npm run deploy` (bzw. die Startdatei mit `deploy` starten)
+- Weitere Logins anlegen: `npm run spieler`
+
+Die Schritte unten sind die Handarbeit-Variante, falls man es lieber selbst klickt.
+
 ### 1. Supabase (Datenbank + Logins, kostenlos)
 
 1. Auf <https://supabase.com> ein Projekt anlegen (Region z. B. Frankfurt).
