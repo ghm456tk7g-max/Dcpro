@@ -22,6 +22,12 @@ insert into public.league_admin (id, pin) values (1, '1800') on conflict (id) do
 alter table public.league_state enable row level security;
 alter table public.league_admin enable row level security;
 
+-- neuere Supabase-Projekte vergeben keine Tabellenrechte mehr automatisch
+grant usage on schema public to authenticated;
+grant select on public.league_state to authenticated;
+revoke all on public.league_state from anon;
+revoke all on public.league_admin from anon, authenticated;
+
 drop policy if exists "league_state lesen" on public.league_state;
 create policy "league_state lesen" on public.league_state for select to authenticated using (true);
 -- (keine Policies auf league_admin -> PIN ist für die App nicht auslesbar)
