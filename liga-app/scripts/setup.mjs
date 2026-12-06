@@ -373,6 +373,23 @@ async function setupNetlify(cfg, token) {
   }
   build(cfg);
   await deploy(cfg, token);
+  await checkVisitorAccess(cfg, token);
+}
+
+/** Netlify schützt neue Seiten teils mit „Netlify team login“ – dann sehen Mitspieler nur die Netlify-Anmeldung */
+async function checkVisitorAccess(cfg, token) {
+  try {
+    const { data } = await api(NETLIFY_API, token, 'GET', `/api/v1/sites/${cfg.netlify.siteId}`);
+    if ((data?.sso_login && data?.sso_login_context === 'all') || data?.has_password) {
+      console.log(`
+  ${red('!')} ${bold('Netlify sperrt die Website gerade für alle, die nicht in deinem Netlify-Team sind.')}
+    Bitte einmal abschalten: app.netlify.com → Website „${cfg.netlify.name}“ → Site configuration →
+    Access & security → Visitor access → Site protection → „Netlify team login“ aus
+    (oder nur für „Non-production deploys“). Der Liga-Login schützt die Daten weiterhin.`);
+    }
+  } catch {
+    /* nur ein Hinweis */
+  }
 }
 
 async function setupDomain(cfg, token) {
