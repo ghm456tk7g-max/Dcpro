@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Flame, Minus, Plus, Target, Ticket } from 'lucide-react';
+import { Flame, Minus, Plus, Ticket } from 'lucide-react';
 import { useLeague } from '../lib/league';
 import { SpecialEntry } from '../lib/types';
 import { Card, CardTitle, EmptyState, MatchdayPicker, PlayerLink, Segmented } from '../components/ui';
 import BettingOffice from './BettingOffice';
 import CashCard from '../components/CashCard';
+import SeasonStatsCard from '../components/SeasonStatsCard';
 import { dayCash } from '../lib/cash';
 import { euro } from '../lib/tournament';
-import { avgSeries } from '../lib/stats';
 
 const empty: SpecialEntry = { s180: 0, hf: 0, bestFinish: 0 };
 
@@ -67,21 +67,6 @@ export default function SpecialsView({ day: dayNo, setDay }: { day: number; setD
     );
   };
 
-  const totals = state.players
-    .map((p) => {
-      let s180 = 0;
-      let hf = 0;
-      let best = 0;
-      for (const d of state.matchdays) {
-        const e = d.specials[p.id];
-        if (!e) continue;
-        s180 += e.s180;
-        hf += e.hf;
-        best = Math.max(best, e.bestFinish);
-      }
-      return { id: p.id, s180, hf, best };
-    })
-    .sort((a, b) => b.s180 - a.s180 || b.hf - a.hf || b.best - a.best);
 
   return (
     <div className="flex flex-col gap-4">
@@ -109,7 +94,7 @@ export default function SpecialsView({ day: dayNo, setDay }: { day: number; setD
       <CashCard day={day} compact />
       {!day.started && <Card className="p-4 text-sm text-muted">Spieltag {dayNo} ist noch nicht gestartet. 180er können erst gezählt werden, wenn unter „Spieltag“ die Anwesenden eingetragen sind.</Card>}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+      <div className="flex flex-col gap-4">
         <Card>
           <CardTitle>Spieltag {dayNo}</CardTitle>
           <div className="hidden grid-cols-[1fr_auto_auto_auto_auto] gap-4 px-5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted sm:grid">
@@ -182,46 +167,8 @@ export default function SpecialsView({ day: dayNo, setDay }: { day: number; setD
           </ul>
         </Card>
 
-        <Card>
-          <CardTitle>Saison-Bestenliste</CardTitle>
-          <table className="w-full text-sm tablet:text-lg">
-            <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wider text-muted">
-                <th className="px-4 py-2 text-left font-semibold">Spieler</th>
-                <th className="px-2 py-2 text-right font-semibold">
-                  <Flame size={13} className="mr-1 inline" />
-                  180er
-                </th>
-                <th className="px-2 py-2 text-right font-semibold">
-                  <Target size={13} className="mr-1 inline" />
-                  HF
-                </th>
-                <th className="px-2 py-2 text-right font-semibold">Höchstes</th>
-                <th className="px-4 py-2 text-right font-semibold text-accent-light">Ø Avg</th>
-              </tr>
-            </thead>
-            <tbody>
-              {totals.map((t, i) => (
-                <tr key={t.id} className="border-b border-line/60 last:border-0">
-                  <td className="px-4 py-2.5">
-                    <span className="mr-2 text-xs text-muted">{i + 1}.</span>
-                    <PlayerLink id={t.id} className="font-semibold" />
-                  </td>
-                  <td className="px-2 py-2.5 text-right font-display font-bold tabular-nums text-accent-light">{t.s180}</td>
-                  <td className="px-2 py-2.5 text-right font-display font-bold tabular-nums">{t.hf}</td>
-                  <td className="px-2 py-2.5 text-right font-display font-bold tabular-nums text-gold">{t.best || '–'}</td>
-                  <td className="px-4 py-2.5 text-right font-display font-bold tabular-nums text-accent-light">
-                    {(() => {
-                      const m = avgSeries(state, t.id).mean;
-                      return m !== null ? m.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '–';
-                    })()}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
       </div>
+      <SeasonStatsCard />
       </>
       )}
     </div>
