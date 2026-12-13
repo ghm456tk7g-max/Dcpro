@@ -323,6 +323,38 @@ export default function AdminView() {
                 </label>
               ))}
             </div>
+            <div className="mt-3 text-xs text-muted">
+              Pot-Auszahlung an Platz 1 / 2 / 3 des Abschlussturniers (%)
+              <div className="mt-1 grid grid-cols-3 gap-2">
+                {[0, 1, 2].map((i) => (
+                  <input
+                    key={`${i}-${state.settings.payoutShares[i] ?? 0}`}
+                    id={`set-share-${i}`}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={100}
+                    defaultValue={state.settings.payoutShares[i] ?? 0}
+                    onBlur={(e) => {
+                      const v = Math.min(100, Math.max(0, parseFloat(e.target.value.replace(',', '.')) || 0));
+                      if (v === (state.settings.payoutShares[i] ?? 0)) return;
+                      update((s) => {
+                        const sh = [0, 1, 2].map((j) => s.settings.payoutShares[j] ?? 0);
+                        sh[i] = v;
+                        s.settings.payoutShares = sh;
+                      }, 'Auszahlung gespeichert');
+                    }}
+                    className={input}
+                    aria-label={`Platz ${i + 1} in Prozent`}
+                  />
+                ))}
+              </div>
+              {state.settings.payoutShares.reduce((a, b) => a + b, 0) !== 100 && (
+                <div className="mt-1 text-amber-300">
+                  Summe {state.settings.payoutShares.reduce((a, b) => a + b, 0)} % – der Rest bleibt im Pot.
+                </div>
+              )}
+            </div>
             <label className="mt-3 flex items-center gap-2 text-sm">
               <input
                 id="set-throwerPays"

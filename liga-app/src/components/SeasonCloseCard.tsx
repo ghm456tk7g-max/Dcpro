@@ -6,7 +6,7 @@ import { euro } from '../lib/tournament';
 import { MATCHDAY_COUNT } from '../lib/types';
 import { Btn, Card, CardTitle, PlayerLink } from './ui';
 
-/** Saisonabschluss: Wettgewinne pro Spieler + Pot für den Turniersieger */
+/** Saisonabschluss: Wettgewinne pro Spieler + Pot für Platz 1–3 des Abschlussturniers */
 export default function SeasonCloseCard() {
   const { state, toast } = useLeague();
   const s = useMemo(() => seasonClose(state), [state]);
@@ -41,10 +41,10 @@ export default function SeasonCloseCard() {
             <div className="font-display text-2xl font-extrabold tabular-nums text-accent-light">{euro(s.betTotal)}</div>
           </div>
           <div className="rounded-xl border border-gold/40 bg-gold/10 px-3 py-2">
-            <div className="text-[11px] text-muted">Pot → Turniersieger</div>
+            <div className="text-[11px] text-muted">Pot → Platz 1–3 Abschlussturnier</div>
             <div className="font-display text-2xl font-extrabold tabular-nums text-gold">{euro(s.pot)}</div>
             <div className="flex items-center gap-1 text-xs text-white/80">
-              <Trophy size={13} className="text-gold" /> {s.champion ?? 'steht noch nicht fest'}
+              <Trophy size={13} className="text-gold" /> {s.prizes.map((p) => `${p.pct} %`).join(' / ')}
             </div>
           </div>
           <div className="rounded-xl border border-line bg-panel2 px-3 py-2">
@@ -54,6 +54,34 @@ export default function SeasonCloseCard() {
           </div>
         </div>
       </section>
+
+      <Card>
+        <CardTitle>
+          <span className="flex items-center gap-2">
+            <Trophy size={16} className="text-gold" /> Wer bekommt was aus dem Pot?
+          </span>
+        </CardTitle>
+        <ul className="divide-y divide-line">
+          {s.prizes.map((p) => (
+            <li key={p.place} className="flex items-center gap-3 px-4 py-3 sm:px-5">
+              <span className="w-7 text-xl">{['🥇', '🥈', '🥉'][p.place - 1] ?? `${p.place}.`}</span>
+              <div className="min-w-0 flex-1">
+                <div className={`truncate font-semibold ${p.name ? '' : 'italic text-muted'}`}>{p.name ?? 'steht noch nicht fest'}</div>
+                <div className="text-xs text-muted">
+                  {p.place}. Platz Abschlussturnier · {p.pct} %
+                  {p.name && !p.eligible && (
+                    <span className="text-red-300"> · nur {p.attended} von {state.settings.minAttendance} Spieltagen → Anteil bleibt im Pot</span>
+                  )}
+                </div>
+              </div>
+              <span className={`font-display text-lg font-bold tabular-nums ${p.name && !p.eligible ? 'text-muted line-through' : 'text-gold'}`}>{euro(p.amount)}</span>
+            </li>
+          ))}
+        </ul>
+        {s.prizes.every((p) => p.name) && s.potRest > 0 && (
+          <div className="border-t border-line px-4 py-2.5 text-xs text-muted sm:px-5">Bleibt im Pot: {euro(s.potRest)}</div>
+        )}
+      </Card>
 
       <Card>
         <CardTitle

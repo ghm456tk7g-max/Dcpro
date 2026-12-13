@@ -23,6 +23,8 @@ export interface Settings {
   clubFee: number;
   /** Mindestanzahl Spieltags-Teilnahmen für eine Auszahlung */
   minAttendance: number;
+  /** Aufteilung des Pots auf Platz 1, 2, 3 des Abschlussturniers (in %) */
+  payoutShares: number[];
   /** Wettbüro: Teil des Startgelds, den jeder Anwesende pro Spieltag verwetten kann (€) */
   betBudget: number;
   /** Wettbüro: Einsatz pro Wette (€) */
@@ -213,7 +215,7 @@ export interface LeagueState {
 
 export const emptyState = (): LeagueState => ({
   version: 2,
-  settings: { seasonName: '2026', leagueLegs: 2, koLegs: 2, dayFee: 15, fee180: 5, throwerPays180: true, clubFee: 10, minAttendance: 6, betBudget: 5, betUnit: 1, defaultMarkets: ['dayWinner', 'highFinish', 'most180', 'most26', 'redLantern'] },
+  settings: { seasonName: '2026', leagueLegs: 2, koLegs: 2, dayFee: 15, fee180: 5, throwerPays180: true, clubFee: 10, minAttendance: 6, payoutShares: [50, 30, 20], betBudget: 5, betUnit: 1, defaultMarkets: ['dayWinner', 'highFinish', 'most180', 'most26', 'redLantern'] },
   players: [],
   seasonStarted: false,
   matchdays: [],

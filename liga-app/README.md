@@ -164,7 +164,9 @@ zurückbekommt, Ergebnis jeder Wette, Ausbullen) und Kasse (heute in den Pot, Un
 - **Wettgewinne werden gesammelt:** Was jemand an einem Abend aus den Wetten zurückbekommt (Treffer, Ausbullen),
   wird gutgeschrieben und **beim Saisonabschluss ausgezahlt**. Die Tabelle zeigt pro Spieler Treffer, Einsatz,
   gewonnene Ausbullen und den Betrag, den er bekommt (auf Wunsch pro Spieltag aufgeschlüsselt).
-- **Pot → Turniersieger:** Der ganze Pot geht an den Turniersieger, der Rest bleibt im Pot.
+- **Pot → Platz 1–3 des Abschlussturniers:** 50 % an den Sieger, 30 % an den Zweiten (Finalverlierer), 20 % an den Dritten
+  (Verlierer des Losers-Bracket-Finales). Wer die Mindestteilnahme (6 Spieltage) nicht erfüllt, bekommt nichts, sein Anteil bleibt im Pot.
+  Aufteilung unter Admin → Liga-Kasse.
 - **Kasse:** „Muss in der Kasse liegen“ = Pot + gesammelte Wettgewinne (die Unternehmenskasse ist getrennt).
 - Bis alle 12 Spieltage gespielt sind, ist die Übersicht als „vorläufig“ markiert. „Als Text kopieren“ erzeugt die
   Nachricht für die WhatsApp-Gruppe.
