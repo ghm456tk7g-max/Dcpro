@@ -89,7 +89,7 @@ Ohne diese Werte läuft die App im lokalen Testmodus **ohne Login** (Daten nur i
 |---|---|
 | **Übersicht / Spieltag** | Saison-Fortschritt, Spieltag 1–12, Anwesenheit, Ergebnis-Eingabe per Antippen, Tages-Tabelle, automatischer Tagessieg (+2) mit Override fürs Stechen |
 | **Rangliste** | Gesamt- oder Tages-Tabelle, Klick auf einen Spieler öffnet das Oche-Profil |
-| **K.O.-Phase** | Double Elimination, entsteht automatisch, sobald alle Ligaspiele des Spieltags eingetragen sind: obere Hälfte der Tages-Tabelle startet im Winners Bracket (2 Leben, wer verliert, fällt ins Losers Bracket), untere Hälfte im Losers Bracket (1 Leben). Im Finale spielt der Sieger des Winners Brackets gegen den Sieger des Losers Brackets, ein Spiel entscheidet (kein Reset-Finale). Freilose an die Bestplatzierten, „Jetzt am Board“ schlägt die nächste Partie vor. Spieltage aus dem alten Modus bleiben unverändert erhalten. Bringt keine Tabellenpunkte |
+| **K.O.-Phase** | Double Elimination, entsteht automatisch, sobald alle Ligaspiele des Spieltags eingetragen sind: obere Hälfte der Tages-Tabelle startet im Winners Bracket (2 Leben, wer verliert, fällt ins Losers Bracket), untere Hälfte im Losers Bracket (1 Leben). Im Finale spielt der Sieger des Winners Brackets gegen den Sieger des Losers Brackets, ein Spiel entscheidet (kein Reset-Finale). Der K.O.-Sieger bekommt **+1 Bonuspunkt** in der Gesamttabelle. Freilose an die Bestplatzierten, „Jetzt am Board“ schlägt die nächste Partie vor. Spieltage aus dem alten Modus bleiben unverändert erhalten. Die Tages-Tabelle (und damit die Setzliste) bleibt davon unberührt |
 | **Turnier** | Eigenständiges Steeldart-Turnier: Teilnehmer & Kasse (Gebühr, Bezahlt Ja/Nein, aktueller Pot), Auslosung in 2 Gruppen mit optimierter Board-Reihenfolge, Gruppenphase (Jeder gegen Jeden), danach Double Elimination |
 | **Hall of Fame** | Titelverteidiger groß (mit Siegerfoto), Chronik aller Sieger mit Pot; Turniersieger per Klick übernehmen. Fotos lädt der Admin beim Bearbeiten eines Eintrags hoch (werden automatisch verkleinert) |
 | **Specials** | Zähler für 180er, High-Finishes (100+) und das höchste Finish pro Spieltag |
@@ -191,7 +191,7 @@ zurückbekommt, Ergebnis jeder Wette, Ausbullen) und Kasse (heute in den Pot, Un
 
 ## Regeln (in der App umgesetzt)
 
-- Sieg = 1 Punkt, Niederlage = 0 Punkte, Tagessieg = +2 Bonuspunkte
+- Sieg = 1 Punkt, Niederlage = 0 Punkte, Tagessieg = +2 Bonuspunkte, K.O.-Sieg am Spieltag = +1 Bonuspunkt (nur Gesamttabelle)
 - Sortierung: Punkte → Leg-Differenz → gewonnene Legs → direkter Vergleich
 - Ränge: Kneipen-Rookie (0–5), Single-Shooter (6–12), Double-Hunter (13–20), Treble-Striker (21–30),
   Checkout-Artist (31–42), Dart-Legende (43+)

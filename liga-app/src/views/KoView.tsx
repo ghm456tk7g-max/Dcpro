@@ -114,7 +114,7 @@ export default function KoView({ day: dayNo, setDay }: { day: number; setDay(n: 
               <div>
                 <div className="text-xs uppercase tracking-wider text-muted">K.O.-Sieger Spieltag {dayNo}</div>
                 <div className="font-display text-xl font-bold">{names.get(ko.champion)}</div>
-                {ko.second && <div className="text-xs text-muted">Finale gegen {names.get(ko.second)}</div>}
+                <div className="text-xs text-muted">+1 Bonuspunkt in der Gesamttabelle{ko.second ? ` · Finale gegen ${names.get(ko.second)}` : ''}</div>
               </div>
             </Card>
           ) : (
@@ -137,7 +137,7 @@ export default function KoView({ day: dayNo, setDay }: { day: number; setDay(n: 
           <DoubleElim de={ko.de!} names={names} tags={ko.tags} currentId={ko.champion ? null : next?.id ?? null} onClick={canEdit ? onDEMatch : undefined} />
           <p className="px-1 text-xs text-muted">
             Die Zahl vor dem Namen ist der Platz in der Tages-Tabelle. Wer im Winners Bracket verliert, bekommt im Losers Bracket eine zweite Chance; im
-            Losers Bracket ist man nach einer Niederlage raus. Das Finale entscheidet ein einziges Spiel. Die nächste Partie wählt die App so, dass
+            Losers Bracket ist man nach einer Niederlage raus. Das Finale entscheidet ein einziges Spiel; der K.O.-Sieger bekommt +1 Bonuspunkt in der Gesamttabelle (nicht in der Tages-Tabelle). Die nächste Partie wählt die App so, dass
             möglichst niemand zweimal direkt hintereinander ans Board muss.
           </p>
         </>

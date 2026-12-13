@@ -24,18 +24,21 @@ const placeStyle = (i: number) =>
         : 'bg-white/5 text-muted';
 
 /**
- * Spalten exakt: Platz | Spieler | Spiele | Siege | Niederlagen | Legs | Leg-Diff | Tagessiege | Punkte
+ * Spalten exakt: Platz | Spieler | Spiele | Siege | Niederlagen | Legs | Leg-Diff | Tagessiege | (K.O.-Siege) | Punkte
  * rankPoints: Gesamtpunkte je Spieler für das Rang-Icon (auch in der Tages-Tabelle)
  */
 export default function StandingsTable({
   rows,
   rankPoints,
   compact = false,
+  showKo = false,
   winnerId,
 }: {
   rows: StatRow[];
   rankPoints: Map<string, number>;
   compact?: boolean;
+  /** Spalte K.O.-Siege (Gesamttabelle) */
+  showKo?: boolean;
   winnerId?: string | null;
 }) {
   const { state, openProfile } = useLeague();
@@ -62,6 +65,11 @@ export default function StandingsTable({
             <th className={th}>
               <Label long="Tagessiege" short="TS" compact={compact} />
             </th>
+            {showKo && (
+              <th className={th}>
+                <Label long="K.O.-Siege" short="KO" compact={compact} />
+              </th>
+            )}
             <th className={`${th} pr-4 text-white`}>Punkte</th>
           </tr>
         </thead>
@@ -99,6 +107,7 @@ export default function StandingsTable({
                   {formatDiff(r.diff)}
                 </td>
                 <td className={`${td} text-gold`}>{r.dayWins || <span className="text-muted">0</span>}</td>
+                {showKo && <td className={`${td} text-accent-light`}>{r.koWins || <span className="text-muted">0</span>}</td>}
                 <td className={`${td} pr-4`}>
                   <span className="font-display text-base font-extrabold text-white tablet:text-2xl">{r.points}</span>
                 </td>

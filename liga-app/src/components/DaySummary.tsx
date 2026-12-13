@@ -114,7 +114,7 @@ export default function DaySummaryCard({ day }: { day: Matchday }) {
                 <div className="mt-3 space-y-1 border-t border-line pt-2 text-sm">
                   {s.koChampion && (
                     <div>
-                      🏆 K.O.-Sieger: <b>{name(s.koChampion)}</b>
+                      🏆 K.O.-Sieger: <b>{name(s.koChampion)}</b> <span className="text-muted">· +1 Bonuspunkt</span>
                       {s.koSecond && <span className="text-muted"> · Finale gegen {name(s.koSecond)}</span>}
                     </div>
                   )}

@@ -1,3 +1,4 @@
+import { computeDayKo } from './dayko';
 import {
   LeagueMatch,
   LeagueState,
@@ -103,6 +104,10 @@ export function currentDayNumber(state: LeagueState): number {
 /* Tabellen                                                             */
 /* ------------------------------------------------------------------ */
 
+/** Bonuspunkte für die Gesamttabelle */
+export const DAY_WIN_BONUS = 2;
+export const KO_WIN_BONUS = 1;
+
 export interface StatRow {
   playerId: string;
   played: number;
@@ -112,6 +117,8 @@ export interface StatRow {
   legsAgainst: number;
   diff: number;
   dayWins: number;
+  /** K.O.-Siege am Spieltag (+1 Punkt, nur Gesamttabelle) */
+  koWins: number;
   points: number;
 }
 
@@ -124,6 +131,7 @@ export const emptyRow = (playerId: string): StatRow => ({
   legsAgainst: 0,
   diff: 0,
   dayWins: 0,
+  koWins: 0,
   points: 0,
 });
 
@@ -148,7 +156,7 @@ export function accumulate(rows: Map<string, StatRow>, matches: Scored[], winPoi
   }
   rows.forEach((r) => {
     r.diff = r.legsFor - r.legsAgainst;
-    r.points = r.wins * winPoints + r.dayWins * 2;
+    r.points = r.wins * winPoints + r.dayWins * DAY_WIN_BONUS + r.koWins * KO_WIN_BONUS;
   });
 }
 
@@ -239,7 +247,7 @@ export function computeDay(day: Matchday, players: Player[]): DayResult {
   if (winnerId) {
     const r = rows.get(winnerId)!;
     r.dayWins = 1;
-    r.points += 2;
+    r.points += DAY_WIN_BONUS;
   }
   // Tagessieger steht immer oben, der Rest bleibt in der sportlichen Reihenfolge
   const display = winnerId
@@ -256,6 +264,8 @@ export function computeOverall(state: LeagueState): StatRow[] {
     all.push(...d.matches);
     const { winnerId } = computeDay(d, state.players);
     if (winnerId && rows.has(winnerId)) rows.get(winnerId)!.dayWins++;
+    const { champion } = computeDayKo(d, state.players);
+    if (champion && rows.has(champion)) rows.get(champion)!.koWins++;
   }
   accumulate(rows, all);
   return sortRows([...rows.values()], all, names);

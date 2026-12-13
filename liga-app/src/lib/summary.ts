@@ -108,7 +108,7 @@ export function summaryText(state: LeagueState, d: Matchday, s: DaySummary): str
   L.push('');
   if (s.dayWinner) L.push(`👑 Tagessieger: *${name(s.dayWinner)}* (+2 Punkte)${s.manualWinner ? ' – nach Stechen' : ''}`);
   if (s.top3.length) L.push(`🏆 Top 3: ${s.top3.map((r, i) => `${i + 1}. ${name(r.player)} (${r.wins} Siege, ${r.diff > 0 ? '+' : ''}${r.diff})`).join(' · ')}`);
-  if (s.koChampion) L.push(`🏆 K.O.-Sieger: *${name(s.koChampion)}*${s.koSecond ? ` (Finale gegen ${name(s.koSecond)})` : ''}`);
+  if (s.koChampion) L.push(`🏆 K.O.-Sieger: *${name(s.koChampion)}* (+1 Punkt)${s.koSecond ? ` – Finale gegen ${name(s.koSecond)}` : ''}`);
   if (s.koUpper) L.push(`🥇 Sieger Winners Bracket: ${name(s.koUpper)}`);
   if (s.koLower) L.push(`🥈 Sieger Losers Bracket: ${name(s.koLower)}`);
   if (s.highlights.length) {

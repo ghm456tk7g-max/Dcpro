@@ -97,7 +97,7 @@ export default function PlayerProfile() {
           time: g.playedAt ? new Date(g.playedAt).getTime() : dayTs,
           date: formatDate(g.playedAt, true),
           text: `K.O. ${g.label}: ${my > opp ? 'Sieg' : 'Niederlage'} ${my}:${opp} gegen ${name(me ? g.p2 : g.p1)}`,
-          badge: g.title && g.winner === profileId ? 'Titel' : 'K.O.',
+          badge: g.title && g.winner === profileId ? (ko.legacy ? 'Titel' : '+1 Pkt.') : 'K.O.',
           tone: 'ko',
         });
       }
@@ -118,7 +118,7 @@ export default function PlayerProfile() {
     { value: String(row.losses), label: 'Niederlagen' },
     { value: `${winrate} %`, label: 'Winrate' },
     { value: formatDiff(row.diff), label: 'Leg-Differenz', tone: row.diff > 0 ? 'text-accent-light' : row.diff < 0 ? 'text-red-300' : '' },
-    { value: String(row.dayWins), label: 'Tagessiege', tone: 'text-gold' },
+    { value: `${row.dayWins} / ${row.koWins}`, label: 'Tagessiege / K.O.-Siege', tone: 'text-gold' },
     { value: `${data.s180} / ${data.hf}`, label: '180er / High-Finishes' },
   ];
 

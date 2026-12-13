@@ -47,7 +47,7 @@ export default function RankingView({ day, setDay }: { day: number; setDay(n: nu
       <>
       <Card>
         {mode === 'total' ? (
-          <StandingsTable rows={overall} rankPoints={rankPoints} />
+          <StandingsTable rows={overall} rankPoints={rankPoints} showKo />
         ) : dayRes ? (
           <StandingsTable rows={dayRes.rows} rankPoints={rankPoints} winnerId={dayRes.winnerId} />
         ) : (
@@ -61,6 +61,7 @@ export default function RankingView({ day, setDay }: { day: number; setDay(n: nu
           <ul className="space-y-1">
             <li>Sieg im Ligaspiel = <b className="text-accent-light">1 Punkt</b>, Niederlage = 0 Punkte</li>
             <li>Tagessieg (1. Platz Tages-Tabelle) = <b className="text-gold">+2 Bonuspunkte</b></li>
+            <li>K.O.-Sieg am Spieltag (Finale gewonnen) = <b className="text-accent-light">+1 Bonuspunkt</b> (nur Gesamttabelle)</li>
             <li>Sortierung: Punkte → Leg-Differenz → gewonnene Legs → direkter Vergleich</li>
             <li>Spieler antippen öffnet das Oche-Profil</li>
           </ul>
