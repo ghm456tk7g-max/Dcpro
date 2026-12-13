@@ -1,7 +1,7 @@
 # 🎯 Darts & Durstig Liga
 
 Liga-, K.O.-Turnier- und Statistik-Plattform (Web-App + PWA) für 12 Spieltage mit
-Jeder-gegen-Jeden-Ligaphase und anschließender K.O.-Phase (Gewinner- & Loser-Bracket) an jedem Spieltag.
+Jeder-gegen-Jeden-Ligaphase und anschließender K.O.-Phase als Double Elimination (Winners & Losers Bracket, Finale Sieger gegen Sieger) an jedem Spieltag.
 Die Darts selbst zählt Scolia. Hier werden nur die fertigen Leg-Ergebnisse (z. B. 2:1 bei Best of 3) eingetragen.
 
 ## Schnellstart (lokal, ohne Supabase)
@@ -89,7 +89,7 @@ Ohne diese Werte läuft die App im lokalen Testmodus **ohne Login** (Daten nur i
 |---|---|
 | **Übersicht / Spieltag** | Saison-Fortschritt, Spieltag 1–12, Anwesenheit, Ergebnis-Eingabe per Antippen, Tages-Tabelle, automatischer Tagessieg (+2) mit Override fürs Stechen |
 | **Rangliste** | Gesamt- oder Tages-Tabelle, Klick auf einen Spieler öffnet das Oche-Profil |
-| **K.O.-Phase** | Brackets entstehen automatisch, sobald alle Ligaspiele des Spieltags eingetragen sind (obere Hälfte ins Gewinner-, untere Hälfte ins Loser-Bracket, Freilose an die Bestplatzierten) |
+| **K.O.-Phase** | Double Elimination, entsteht automatisch, sobald alle Ligaspiele des Spieltags eingetragen sind: obere Hälfte der Tages-Tabelle startet im Winners Bracket (2 Leben, wer verliert, fällt ins Losers Bracket), untere Hälfte im Losers Bracket (1 Leben). Im Finale spielt der Sieger des Winners Brackets gegen den Sieger des Losers Brackets, ein Spiel entscheidet (kein Reset-Finale). Freilose an die Bestplatzierten, „Jetzt am Board“ schlägt die nächste Partie vor. Spieltage aus dem alten Modus bleiben unverändert erhalten. Bringt keine Tabellenpunkte |
 | **Turnier** | Eigenständiges Steeldart-Turnier: Teilnehmer & Kasse (Gebühr, Bezahlt Ja/Nein, aktueller Pot), Auslosung in 2 Gruppen mit optimierter Board-Reihenfolge, Gruppenphase (Jeder gegen Jeden), danach Double Elimination |
 | **Hall of Fame** | Titelverteidiger groß (mit Siegerfoto), Chronik aller Sieger mit Pot; Turniersieger per Klick übernehmen. Fotos lädt der Admin beim Bearbeiten eines Eintrags hoch (werden automatisch verkleinert) |
 | **Specials** | Zähler für 180er, High-Finishes (100+) und das höchste Finish pro Spieltag |
@@ -142,9 +142,9 @@ zurückbekommt, Ergebnis jeder Wette, Ausbullen) und Kasse (heute in den Pot, Un
 
 - Von den 15 € Startgeld sind **5 € Wettguthaben** pro Anwesendem und Spieltag (Admin → Liga-Kasse). Nicht gesetztes
   Guthaben bleibt im Pot.
-- **Wettmenü:** Der Admin wählt pro Spieltag aus 16 Wetten aus (Tagessieger, höchstes Finish, Finish über 100?,
+- **Wettmenü:** Der Admin wählt pro Spieltag aus 17 Wetten aus (Tagessieger, höchstes Finish, Finish über 100?,
   meiste 180er, mehr als 2,5 180er?, bester Average, Rote Laterne, meiste 2:0-Siege, Überraschung des Abends,
-  K.O.-Sieger oben/unten, meiste 26er, meiste Busts, Bull-Finish?, Madhouse?, erste 180) und kann
+  K.O.-Sieger, Sieger Winners/Losers Bracket, meiste 26er, meiste Busts, Bull-Finish?, Madhouse?, erste 180) und kann
   die Auswahl als Standard speichern.
 - **Wettschein:** Wer wettet → welche Wette → Tipp. **Jede Wette kostet 1 €**, also bis zu 5 Wetten pro Abend.
   Auf sich selbst wetten ist nicht möglich. Die Annahme schließt automatisch mit dem ersten eingetragenen Ergebnis
@@ -178,7 +178,7 @@ zurückbekommt, Ergebnis jeder Wette, Ausbullen) und Kasse (heute in den Pot, Un
   (Punkte → Leg-Differenz → gewonnene Legs → direkter Vergleich).
 - **Double Elimination:** obere Hälfte jeder Gruppe ins Winners Bracket (2 Leben), untere Hälfte ins Losers
   Bracket (1 Leben), Gruppen über Kreuz gesetzt (A1, B1, A2, B2 …), Freilose an die Bestplatzierten.
-  Finale Winners- gegen Losers-Sieger, optional Reset-Finale. „Jetzt am Board“ wählt das nächste Spiel mit
+  Finale Winners- gegen Losers-Sieger (ein Spiel; Reset-Finale nur, wenn man es in den Turnier-Einstellungen einschaltet). „Jetzt am Board“ wählt das nächste Spiel mit
   Vorausschau so, dass möglichst niemand direkt hintereinander spielt. Nur am Ende, wenn nur noch ein Spiel offen ist,
   lässt sich das nicht immer vermeiden.
 - **Zufallsgenerator:** In der Gruppenphase „Reihenfolge neu mischen“ (Gruppen und gespielte Partien bleiben,

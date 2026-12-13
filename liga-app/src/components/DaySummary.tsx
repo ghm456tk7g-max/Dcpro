@@ -110,16 +110,22 @@ export default function DaySummaryCard({ day }: { day: Matchday }) {
                   </li>
                 ))}
               </ol>
-              {(s.koUpper || s.koLower) && (
+              {(s.koChampion || s.koUpper || s.koLower) && (
                 <div className="mt-3 space-y-1 border-t border-line pt-2 text-sm">
+                  {s.koChampion && (
+                    <div>
+                      🏆 K.O.-Sieger: <b>{name(s.koChampion)}</b>
+                      {s.koSecond && <span className="text-muted"> · Finale gegen {name(s.koSecond)}</span>}
+                    </div>
+                  )}
                   {s.koUpper && (
                     <div>
-                      🥇 Gewinner-Bracket: <b>{name(s.koUpper)}</b>
+                      🥇 Winners Bracket: <b>{name(s.koUpper)}</b>
                     </div>
                   )}
                   {s.koLower && (
                     <div>
-                      🥈 Loser-Bracket: <b>{name(s.koLower)}</b>
+                      🥈 Losers Bracket: <b>{name(s.koLower)}</b>
                     </div>
                   )}
                 </div>

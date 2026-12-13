@@ -1,6 +1,7 @@
 import { computeDayBets } from './bets';
 import { clubCash, dayCash, potLedger } from './cash';
-import { computeDay, computeKo, formatDate, isDayComplete } from './logic';
+import { computeDay, formatDate, isDayComplete } from './logic';
+import { computeDayKo } from './dayko';
 import { euro } from './tournament';
 import { LeagueState, Matchday } from './types';
 
@@ -23,6 +24,10 @@ export interface DaySummary {
   dayWinner: string | null;
   manualWinner: boolean;
   top3: { player: string; wins: number; played: number; diff: number }[];
+  /** K.O.-Sieger des Abends und Finalgegner */
+  koChampion: string | null;
+  koSecond: string | null;
+  /** Sieger Winners / Losers Bracket (solange kein K.O.-Sieger feststeht, bzw. alter Modus) */
   koUpper: string | null;
   koLower: string | null;
   highlights: Highlight[];
@@ -40,7 +45,7 @@ const f1 = (v: number) => v.toLocaleString('de-DE', { minimumFractionDigits: 1, 
 export function daySummary(state: LeagueState, d: Matchday): DaySummary {
   const name = (id: string) => state.players.find((p) => p.id === id)?.name ?? '—';
   const res = computeDay(d, state.players);
-  const ko = computeKo(d, state.players);
+  const ko = computeDayKo(d, state.players);
   const sp = (id: string) => d.specials[id];
   const top = (val: (id: string) => number) => {
     const best = Math.max(0, ...d.attendees.map(val));
@@ -80,8 +85,10 @@ export function daySummary(state: LeagueState, d: Matchday): DaySummary {
     dayWinner: res.winnerId,
     manualWinner: res.manual,
     top3: res.rows.slice(0, 3).map((r) => ({ player: r.playerId, wins: r.wins, played: r.played, diff: r.diff })),
-    koUpper: ko.upper.rounds.length ? ko.upper.champion : null,
-    koLower: ko.lower.rounds.length ? ko.lower.champion : null,
+    koChampion: ko.champion,
+    koSecond: ko.second,
+    koUpper: ko.champion ? null : ko.wbWinner,
+    koLower: ko.champion ? null : ko.lbWinner,
     highlights,
     hasBets: (d.bets ?? []).length > 0,
     betsSettled: db.settled,
@@ -101,8 +108,9 @@ export function summaryText(state: LeagueState, d: Matchday, s: DaySummary): str
   L.push('');
   if (s.dayWinner) L.push(`👑 Tagessieger: *${name(s.dayWinner)}* (+2 Punkte)${s.manualWinner ? ' – nach Stechen' : ''}`);
   if (s.top3.length) L.push(`🏆 Top 3: ${s.top3.map((r, i) => `${i + 1}. ${name(r.player)} (${r.wins} Siege, ${r.diff > 0 ? '+' : ''}${r.diff})`).join(' · ')}`);
-  if (s.koUpper) L.push(`🥇 Sieger Gewinner-Bracket: ${name(s.koUpper)}`);
-  if (s.koLower) L.push(`🥈 Sieger Loser-Bracket: ${name(s.koLower)}`);
+  if (s.koChampion) L.push(`🏆 K.O.-Sieger: *${name(s.koChampion)}*${s.koSecond ? ` (Finale gegen ${name(s.koSecond)})` : ''}`);
+  if (s.koUpper) L.push(`🥇 Sieger Winners Bracket: ${name(s.koUpper)}`);
+  if (s.koLower) L.push(`🥈 Sieger Losers Bracket: ${name(s.koLower)}`);
   if (s.highlights.length) {
     L.push('');
     s.highlights.forEach((h) => L.push(`${h.emoji} ${h.label}: ${h.who.length ? `${h.who.map(name).join(', ')} – ` : ''}${h.value}`));

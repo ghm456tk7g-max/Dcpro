@@ -535,9 +535,14 @@ export function boardQueue(t: Tournament, de: DEView): QueueItem[] {
       .map((m) => ({ kind: 'group' as const, id: m.id, a: m.a, b: m.b, label: `Gruppe ${m.group}` }));
   }
   const { last, prev } = lastPlayers(t);
+  return deQueue(de, t.koResults, last, prev);
+}
+
+/** Spielbare K.O.-Matches in Board-Reihenfolge: wer gerade gespielt hat, rückt nach hinten. */
+export function deQueue(de: Pick<DEView, 'plan' | 'matches' | 'order'>, results: Record<string, TResult>, last: string[], prev: string[]): QueueItem[] {
   const pos = new Map(de.order.map((id, i) => [id, i]));
   const ready = de.matches.filter((m) => m.active && m.p1 && m.p2 && !m.winner);
-  const cost = new Map(ready.map((m) => [m.id, lookahead(de.plan, t.koResults, m, last, LOOKAHEAD_DEPTH)]));
+  const cost = new Map(ready.map((m) => [m.id, lookahead(de.plan, results, m, last, LOOKAHEAD_DEPTH)]));
   const penalty = (m: DEMatchView) =>
     cost.get(m.id)! * 1000 + (prev.includes(m.p1!) || prev.includes(m.p2!) ? 10 : 0) + pos.get(m.id)!;
   return ready

@@ -4,13 +4,12 @@ import { useLeague } from '../lib/league';
 import {
   completedDays,
   computeDay,
-  computeKo,
   computeOverall,
   formatDate,
   formatDiff,
   isPlayed,
-  roundName,
 } from '../lib/logic';
+import { computeDayKo } from '../lib/dayko';
 import { RANKS, rangeLabel, rankProgress } from '../lib/ranks';
 import { MATCHDAY_COUNT } from '../lib/types';
 import RankBadge from './RankBadge';
@@ -84,26 +83,23 @@ export default function PlayerProfile() {
           tone: 'gold',
         });
       }
-      const ko = computeKo(day, state.players);
-      for (const b of [ko.upper, ko.lower]) {
-        if (b.champion === profileId && b.rounds.length) koTitles++;
-        b.rounds.forEach((round) =>
-          round.forEach((m) => {
-            if (m.s1 === null || (m.p1 !== profileId && m.p2 !== profileId)) return;
-            const me = m.p1 === profileId;
-            const my = me ? m.s1 : m.s2!;
-            const opp = me ? m.s2! : m.s1;
-            const r = day.koResults[m.id];
-            history.push({
-              key: m.id + day.number,
-              time: r ? new Date(r.playedAt).getTime() : dayTs,
-              date: formatDate(r?.playedAt ?? null, true),
-              text: `K.O. ${roundName(m.round, b.rounds.length)} (${b.key === 'U' ? 'Gewinner' : 'Loser'}-Bracket): ${my > opp ? 'Sieg' : 'Niederlage'} ${my}:${opp} gegen ${name(me ? m.p2! : m.p1!)}`,
-              badge: b.champion === profileId && m.round === b.rounds.length - 1 ? 'Titel' : 'K.O.',
-              tone: 'ko',
-            });
-          }),
-        );
+      const ko = computeDayKo(day, state.players);
+      if (ko.legacy) {
+        for (const b of [ko.upper!, ko.lower!]) if (b.champion === profileId && b.rounds.length) koTitles++;
+      } else if (ko.champion === profileId) koTitles++;
+      for (const g of ko.games) {
+        if (g.p1 !== profileId && g.p2 !== profileId) continue;
+        const me = g.p1 === profileId;
+        const my = me ? g.s1 : g.s2;
+        const opp = me ? g.s2 : g.s1;
+        history.push({
+          key: g.id + day.number,
+          time: g.playedAt ? new Date(g.playedAt).getTime() : dayTs,
+          date: formatDate(g.playedAt, true),
+          text: `K.O. ${g.label}: ${my > opp ? 'Sieg' : 'Niederlage'} ${my}:${opp} gegen ${name(me ? g.p2 : g.p1)}`,
+          badge: g.title && g.winner === profileId ? 'Titel' : 'K.O.',
+          tone: 'ko',
+        });
       }
     }
     history.sort((a, b) => b.time - a.time);

@@ -180,7 +180,7 @@ export const defaultTournament = (): Tournament => ({
   mode: '301 Single Out',
   groupLegs: 2,
   koLegs: 2,
-  resetFinal: true,
+  resetFinal: false,
   participants: [],
   groups: null,
   groupMatches: [],
@@ -201,7 +201,7 @@ export const defaultHallOfFame = (): HallOfFameEntry[] => [
 ];
 
 export interface LeagueState {
-  version: 1;
+  version: number;
   settings: Settings;
   players: Player[];
   seasonStarted: boolean;
@@ -212,7 +212,7 @@ export interface LeagueState {
 }
 
 export const emptyState = (): LeagueState => ({
-  version: 1,
+  version: 2,
   settings: { seasonName: '2026', leagueLegs: 2, koLegs: 2, dayFee: 15, fee180: 5, throwerPays180: true, clubFee: 10, minAttendance: 6, betBudget: 5, betUnit: 1, defaultMarkets: ['dayWinner', 'highFinish', 'most180', 'most26', 'redLantern'] },
   players: [],
   seasonStarted: false,
@@ -239,7 +239,7 @@ export function normalizeState(raw: unknown): LeagueState {
   return {
     ...base,
     ...s,
-    version: 1,
+    version: 2,
     settings: (() => {
       const st = { ...base.settings, ...(s.settings ?? {}) };
       // 9-Darter-Wette gibt es nicht mehr
@@ -267,6 +267,8 @@ export function normalizeState(raw: unknown): LeagueState {
       : [],
     tournament: (() => {
       const t = { ...defaultTournament(), ...(s.tournament ?? {}) };
+      // Version 2: Reset-Finale abgeschafft (ein Finale entscheidet)
+      if ((s.version ?? 1) < 2) t.resetFinal = false;
       t.participants = (t.participants ?? []).map((p) => ({ ...p, s180: p.s180 ?? 0, leagueId: p.leagueId ?? null }));
       return t;
     })(),

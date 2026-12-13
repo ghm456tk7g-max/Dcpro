@@ -1,4 +1,5 @@
-import { computeDay, computeKo, isDayComplete } from './logic';
+import { computeDay, isDayComplete } from './logic';
+import { computeDayKo } from './dayko';
 import { buildOddsModel, matchOdds } from './stats';
 import { Bet, LeagueState, Matchday } from './types';
 
@@ -29,8 +30,9 @@ export const MARKETS: MarketDef[] = [
   { id: 'redLantern', title: 'Rote Laterne', hint: 'Wer wird Letzter der Tagestabelle?', emoji: '🏮', kind: 'player', auto: true },
   { id: 'most20', title: 'Meiste 2:0-Siege', hint: 'Wer gewinnt am häufigsten zu null?', emoji: '🧹', kind: 'player', auto: true },
   { id: 'upset', title: 'Überraschung des Abends', hint: 'Gewinnt ein Außenseiter (Quote über 3,00) mindestens eine Partie?', emoji: '😱', kind: 'yesno', auto: true },
-  { id: 'koUpper', title: 'Sieger Gewinner-Bracket', hint: 'Wer gewinnt die obere K.O.-Runde?', emoji: '🥇', kind: 'player', auto: true },
-  { id: 'koLower', title: 'Sieger Loser-Bracket', hint: 'Wer gewinnt die untere K.O.-Runde?', emoji: '🥈', kind: 'player', auto: true },
+  { id: 'koChampion', title: 'K.O.-Sieger', hint: 'Wer gewinnt das Finale der K.O.-Phase?', emoji: '🏆', kind: 'player', auto: true },
+  { id: 'koUpper', title: 'Sieger Winners Bracket', hint: 'Wer kommt über das Winners Bracket (obere Hälfte) ins Finale?', emoji: '🥇', kind: 'player', auto: true },
+  { id: 'koLower', title: 'Sieger Losers Bracket', hint: 'Wer kämpft sich durchs Losers Bracket ins Finale?', emoji: '🥈', kind: 'player', auto: true },
   { id: 'most26', title: 'Meiste 26er', hint: 'Bed & Breakfast: wer wirft die meisten 26er?', emoji: '🛏️', kind: 'player', auto: false },
   { id: 'mostBusts', title: 'Meiste Busts', hint: 'Wer überwirft sich am häufigsten?', emoji: '💥', kind: 'player', auto: false },
   { id: 'bullFinish', title: 'Bull-Finish?', hint: 'Checkt heute jemand über das Bull aus?', emoji: '🐂', kind: 'yesno', auto: false },
@@ -115,11 +117,12 @@ export function resolveMarket(state: LeagueState, d: Matchday, marketId: string)
       });
       return { decided: true, winners: yn(hit) };
     }
+    case 'koChampion':
     case 'koUpper':
     case 'koLower': {
-      const ko = computeKo(d, state.players);
-      const b = marketId === 'koUpper' ? ko.upper : ko.lower;
-      return { decided: !!b.champion, winners: b.champion ? [b.champion] : [] };
+      const ko = computeDayKo(d, state.players);
+      const w = marketId === 'koChampion' ? ko.champion : marketId === 'koUpper' ? ko.wbWinner : ko.lbWinner;
+      return { decided: !!w, winners: w ? [w] : [] };
     }
     case 'most26':
       return { decided: complete, winners: maxBy(ids, (id) => sp(id)?.s26 ?? 0) };

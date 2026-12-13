@@ -1,4 +1,5 @@
-import { buildMatches, createSeason, pruneKoResults, computeKo } from './logic';
+import { buildMatches, createSeason } from './logic';
+import { computeDayKo, pruneKoResults } from './dayko';
 import { boardQueue, computeDE, createGroupPhase } from './tournament';
 import { Bet, LeagueState, Player, emptyState, uid } from './types';
 
@@ -72,20 +73,17 @@ export function buildDemoState(opts: { names?: string[]; guests?: boolean } = {}
       }
     });
     day.bets = bets;
-    // K.O.-Phase: Spieltag 1 komplett, Spieltag 2 bis zum Halbfinale
-    for (let pass = 0; pass < 4; pass++) {
-      const ko = computeKo(day, state.players);
-      for (const b of [ko.upper, ko.lower]) {
-        b.rounds.forEach((round, ri) => {
-          if (di === 1 && ri === b.rounds.length - 1) return;
-          for (const m of round) {
-            if (!m.p1 || !m.p2 || m.bye || day.koResults[m.id]) continue;
-            const [s1, s2] = play(m.p1, m.p2, state.settings.koLegs);
-            day.koResults[m.id] = { p1: m.p1, p2: m.p2, s1, s2, playedAt: new Date(t).toISOString() };
-            t += 15 * 60 * 1000;
-          }
-        });
-      }
+    // K.O.-Phase: Spieltag 1 komplett, Spieltag 2 bis vor das Finale
+    for (let pass = 0; pass < 30; pass++) {
+      const de = computeDayKo(day, state.players).de;
+      if (!de) break;
+      const open = de.matches.filter((m) => m.active && m.p1 && m.p2 && !m.winner);
+      if (di === 1 && open.length && open.every((m) => m.id === 'GF')) break;
+      if (!open.length) break;
+      const m = open[0];
+      const [s1, s2] = play(m.p1!, m.p2!, state.settings.koLegs);
+      day.koResults[m.id] = { p1: m.p1!, p2: m.p2!, s1, s2, playedAt: new Date(t).toISOString() };
+      t += 15 * 60 * 1000;
     }
     pruneKoResults(day, state.players);
   });

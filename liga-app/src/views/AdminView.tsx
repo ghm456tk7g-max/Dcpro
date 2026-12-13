@@ -2,7 +2,8 @@ import { useRef, useState } from 'react';
 import { Check, Cloud, Database, Download, HardDrive, KeyRound, LogOut, Pencil, Play, Plus, RotateCcw, Sparkles, Trash2, Upload, Users, X } from 'lucide-react';
 import { useLeague } from '../lib/league';
 import { buildDemoState } from '../lib/demo';
-import { buildMatches, createSeason, isPlayed, pruneKoResults } from '../lib/logic';
+import { buildMatches, createSeason, isPlayed } from '../lib/logic';
+import { pruneKoResults } from '../lib/dayko';
 import { emptyState, normalizeState, uid } from '../lib/types';
 import PinPad from '../components/PinPad';
 import { Btn, Card, CardTitle } from '../components/ui';
@@ -246,7 +247,7 @@ export default function AdminView() {
           <Card className="p-4 sm:p-5">
             <div className="mb-1 text-sm font-semibold uppercase tracking-[0.14em] text-white/80">Saison</div>
             <p className="mb-4 text-sm text-muted">
-              Erzeugt 12 Spieltage. An jedem Spieltag spielt Jeder gegen Jeden; anschließend K.O.-Phase in Gewinner- & Loser-Bracket.
+              Erzeugt 12 Spieltage. An jedem Spieltag spielt Jeder gegen Jeden; anschließend K.O.-Phase als Double Elimination (Winners & Losers Bracket, Finale Sieger gegen Sieger).
             </p>
             <Btn variant="gold" onClick={startSeason} className="w-full py-3">
               <Play size={16} /> Neue Saison (12 Spieltage) starten
