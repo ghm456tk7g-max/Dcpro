@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Award, Check, Minus, Coins, Crown, Dices, Medal, Plus, RotateCcw, Shuffle, Swords, Trash2, Trophy, UserPlus, Users, X } from 'lucide-react';
 import { useLeague } from '../lib/league';
-import { formatDate, formatDiff, isPlayed, StatRow } from '../lib/logic';
+import { computeOverall, formatDate, formatDiff, isPlayed, StatRow } from '../lib/logic';
 import {
   boardQueue,
   computeDE,
   createGroupPhase,
+  tournamentSeeding,
   potBreakdown,
   DEMatchView,
   deLabel,
@@ -109,6 +110,10 @@ export default function TournamentView({ goHallOfFame }: { goHallOfFame(): void 
     return m;
   }, [t]);
   const groupDone = groupPhaseDone(t);
+  /** Setzliste nach Liga-Gesamttabelle (Gäste am Ende) */
+  const leagueRank = useMemo(() => new Map(computeOverall(state).map((r, i) => [r.playerId, i])), [state]);
+  const seedingPreview = useMemo(() => tournamentSeeding(t, leagueRank, () => 0.5), [t, leagueRank]);
+  const seeding = () => tournamentSeeding(t, leagueRank);
   const [section, setSection] = useState<Section>(() => (!t.groups ? 'teilnehmer' : groupDone ? 'ko' : 'gruppen'));
   const [target, setTarget] = useState<ResultTarget | null>(null);
   const [newName, setNewName] = useState('');
@@ -155,7 +160,7 @@ export default function TournamentView({ goHallOfFame }: { goHallOfFame(): void 
     if (!t.groups) return true;
     return confirm({
       title: 'Auslosung zurücksetzen?',
-      message: `${what} ändert das Teilnehmerfeld. Gruppen, Spielplan${hasResults ? ' und alle bisherigen Ergebnisse' : ''} werden gelöscht und müssen neu ausgelost werden.`,
+      message: `${what} ändert das Teilnehmerfeld. Gruppen, Spielplan${hasResults ? ' und alle bisherigen Ergebnisse' : ''} werden gelöscht und müssen neu gesetzt werden.`,
       confirmLabel: 'Fortfahren',
       danger: hasResults,
     });
@@ -209,23 +214,23 @@ export default function TournamentView({ goHallOfFame }: { goHallOfFame(): void 
     if (
       t.groups &&
       !(await confirm({
-        title: 'Neu mischen?',
+        title: 'Gruppen neu setzen?',
         message: hasResults
-          ? 'Es gibt schon Ergebnisse. Neu mischen löscht alle Ergebnisse der Gruppenphase und des K.O.-Baums.'
-          : 'Gruppen und Spielplan werden neu ausgelost.',
-        confirmLabel: 'Neu auslosen',
+          ? 'Es gibt schon Ergebnisse. Neu setzen löscht alle Ergebnisse der Gruppenphase und des K.O.-Baums.'
+          : 'Gruppen werden nach der aktuellen Liga-Tabelle neu gesetzt, der Spielplan neu erstellt.',
+        confirmLabel: 'Neu setzen',
         danger: hasResults,
       }))
     )
       return;
     roll(() => {
-      const { groups, groupMatches } = createGroupPhase(t.participants.map((p) => p.id));
+      const { groups, groupMatches } = createGroupPhase(t.participants.map((p) => p.id), Math.random, seeding());
       upd((x) => {
         x.groups = groups;
         x.groupMatches = groupMatches;
         x.koResults = {};
         x.hofEntryId = null;
-      }, 'Gruppen und Spielplan neu ausgelost');
+      }, 'Gruppen nach Liga-Tabelle gesetzt, Spielplan erstellt');
       setSection('gruppen');
     });
   };
@@ -591,13 +596,28 @@ export default function TournamentView({ goHallOfFame }: { goHallOfFame(): void 
             {canEdit && (
               <Card className="p-4 sm:p-5">
                 <div className="mb-1 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.14em] text-white/80">
-                  <Dices size={16} /> Auslosung
+                  <Dices size={16} /> Gruppen setzen
                 </div>
-                <p className="mb-4 text-sm text-muted">
-                  Lost die Teilnehmer zufällig in 2 ausgeglichene Gruppen und erstellt die Board-Reihenfolge: abwechselnd Gruppe A und B, niemand zweimal hintereinander, Pausen gleichmäßig verteilt.
+                <p className="mb-2 text-sm text-muted">
+                  Die Liga-Tabelle setzt die Gruppen: Platz 1 → A, 2 → B, 3 → B, 4 → A, 5 → A, 6 → B … Gäste ohne Liga-Platz kommen ans Ende (ausgelost).
+                  Danach entsteht die Board-Reihenfolge: abwechselnd Gruppe A und B, niemand zweimal hintereinander.
                 </p>
+                {n > 0 && (
+                  <p className="mb-4 text-xs text-muted">
+                    Setzliste:{' '}
+                    {seedingPreview
+                      .filter((id) => t.participants.find((p) => p.id === id)?.leagueId)
+                      .map((id, i) => `${i + 1}. ${names.get(id)}`)
+                      .join(' · ')}
+                    {seedingPreview.some((id) => !t.participants.find((p) => p.id === id)?.leagueId) &&
+                      ` · Gäste (Los): ${seedingPreview
+                        .filter((id) => !t.participants.find((p) => p.id === id)?.leagueId)
+                        .map((id) => names.get(id))
+                        .join(', ')}`}
+                  </p>
+                )}
                 <Btn variant="gold" onClick={draw} disabled={n < 4} className="w-full py-3">
-                  <Shuffle size={16} className={rolling ? 'animate-spin' : ''} /> {t.groups ? 'Spielplan neu mischen' : 'Spielplan auslosen'}
+                  <Shuffle size={16} className={rolling ? 'animate-spin' : ''} /> {t.groups ? 'Gruppen neu setzen' : 'Gruppen setzen & Spielplan erstellen'}
                 </Btn>
                 {(n < 8 || n > 12) && n >= 4 && <p className="mt-2 text-xs text-amber-300">Hinweis: Das Format ist für 8–12 Spieler gedacht, funktioniert aber auch mit {n}.</p>}
               </Card>
@@ -694,7 +714,7 @@ export default function TournamentView({ goHallOfFame }: { goHallOfFame(): void 
             )}
             {!canEdit && (
               <Card className="p-4 text-sm text-muted sm:p-5">
-                Teilnehmer anmelden, Gebühren abhaken und auslosen kann der Admin (Schloss-Symbol oben rechts).
+                Teilnehmer anmelden, Gebühren abhaken und Gruppen setzen kann der Admin (Schloss-Symbol oben rechts).
               </Card>
             )}
           </div>
@@ -704,7 +724,7 @@ export default function TournamentView({ goHallOfFame }: { goHallOfFame(): void 
       {/* ------------------------------ Gruppenphase ------------------------------ */}
       {section === 'gruppen' &&
         (!t.groups ? (
-          <Card className="px-6 py-10 text-center text-sm text-muted">Noch nicht ausgelost. Unter „Teilnehmer &amp; Kasse“ den Spielplan auslosen.</Card>
+          <Card className="px-6 py-10 text-center text-sm text-muted">Noch keine Gruppen. Unter „Teilnehmer &amp; Kasse“ die Gruppen setzen.</Card>
         ) : (
           <div className="flex flex-col gap-4">
           {canEdit && (
@@ -717,7 +737,7 @@ export default function TournamentView({ goHallOfFame }: { goHallOfFame(): void 
                   <div className="font-display text-lg font-bold">{rolling ? 'Wird gemischt …' : 'Zufallsgenerator'}</div>
                   <div className="text-sm text-muted">
                     {groupDone
-                      ? 'Gruppenphase ist durchgespielt. Neu auslosen würde alle Ergebnisse löschen.'
+                      ? 'Gruppenphase ist durchgespielt. Neu setzen würde alle Ergebnisse löschen.'
                       : groupPlayed
                         ? `Gruppen und ${groupPlayed} gespielte ${groupPlayed === 1 ? 'Partie bleiben' : 'Partien bleiben'}, die ${t.groupMatches.length - groupPlayed} offenen werden neu gemischt.`
                         : 'Partien per Knopfdruck neu würfeln – niemand spielt dabei zweimal hintereinander.'}
@@ -729,7 +749,7 @@ export default function TournamentView({ goHallOfFame }: { goHallOfFame(): void 
                   <Shuffle size={16} /> Reihenfolge neu mischen
                 </Btn>
                 <Btn variant="ghost" onClick={draw} disabled={rolling}>
-                  <Dices size={16} /> Gruppen neu auslosen
+                  <Dices size={16} /> Gruppen neu setzen
                 </Btn>
               </div>
             </Card>

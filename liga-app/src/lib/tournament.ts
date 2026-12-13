@@ -148,8 +148,34 @@ function optimizePool<P extends Pairing>(pool: Record<GroupKey, P[]>, prefix: Pa
   return best;
 }
 
-export function createGroupPhase(ids: string[], rand = Math.random) {
-  const groups = drawGroups(ids, rand);
+/**
+ * Gruppen nach Setzliste (Schlangen-System): Platz 1 → A, 2 → B, 3 → B, 4 → A, 5 → A, 6 → B …
+ * So sind beide Gruppen gleich stark und die Besten treffen sich frühestens in der K.O.-Phase.
+ */
+export function seedGroups(seeded: string[]): Record<GroupKey, string[]> {
+  const g: Record<GroupKey, string[]> = { A: [], B: [] };
+  seeded.forEach((id, i) => g[i % 4 === 0 || i % 4 === 3 ? 'A' : 'B'].push(id));
+  return g;
+}
+
+/**
+ * Setzliste fürs Abschlussturnier: Liga-Spieler nach Platz in der Gesamttabelle, danach Gäste (ausgelost).
+ * leagueRank: Liga-Spieler-ID -> Platz (0 = Erster)
+ */
+export function tournamentSeeding(t: Tournament, leagueRank: Map<string, number>, rand = Math.random): string[] {
+  const rank = (id: string) => {
+    const lid = t.participants.find((p) => p.id === id)?.leagueId;
+    return lid != null && leagueRank.has(lid) ? leagueRank.get(lid)! : null;
+  };
+  const ids = t.participants.map((p) => p.id);
+  const league = ids.filter((id) => rank(id) !== null).sort((a, b) => rank(a)! - rank(b)!);
+  const guests = shuffle(ids.filter((id) => rank(id) === null), rand);
+  return [...league, ...guests];
+}
+
+/** seeded = Setzliste (dann Schlangen-System), sonst Zufall */
+export function createGroupPhase(ids: string[], rand = Math.random, seeded?: string[]) {
+  const groups = seeded ? seedGroups(seeded) : drawGroups(ids, rand);
   const groupMatches: TGroupMatch[] = optimizeGroupOrder(groups, 400, rand).map((m) => ({
     id: uid(),
     group: m.group,

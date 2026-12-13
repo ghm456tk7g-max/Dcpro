@@ -90,7 +90,7 @@ Ohne diese Werte läuft die App im lokalen Testmodus **ohne Login** (Daten nur i
 | **Übersicht / Spieltag** | Saison-Fortschritt, Spieltag 1–12, Anwesenheit, Ergebnis-Eingabe per Antippen, Tages-Tabelle, automatischer Tagessieg (+2) mit Override fürs Stechen |
 | **Rangliste** | Gesamt- oder Tages-Tabelle, Klick auf einen Spieler öffnet das Oche-Profil |
 | **K.O.-Phase** | Double Elimination, entsteht automatisch, sobald alle Ligaspiele des Spieltags eingetragen sind: obere Hälfte der Tages-Tabelle startet im Winners Bracket (2 Leben, wer verliert, fällt ins Losers Bracket), untere Hälfte im Losers Bracket (1 Leben). Im Finale spielt der Sieger des Winners Brackets gegen den Sieger des Losers Brackets, ein Spiel entscheidet (kein Reset-Finale). Der K.O.-Sieger bekommt **+1 Bonuspunkt** in der Gesamttabelle. Freilose an die Bestplatzierten, „Jetzt am Board“ schlägt die nächste Partie vor. Spieltage aus dem alten Modus bleiben unverändert erhalten. Die Tages-Tabelle (und damit die Setzliste) bleibt davon unberührt |
-| **Turnier** | Eigenständiges Steeldart-Turnier: Teilnehmer & Kasse (Gebühr, Bezahlt Ja/Nein, aktueller Pot), Auslosung in 2 Gruppen mit optimierter Board-Reihenfolge, Gruppenphase (Jeder gegen Jeden), danach Double Elimination |
+| **Turnier** | Eigenständiges Steeldart-Turnier: Teilnehmer & Kasse (Gebühr, Bezahlt Ja/Nein, aktueller Pot), 2 Gruppen gesetzt nach Liga-Tabelle mit optimierter Board-Reihenfolge, Gruppenphase (Jeder gegen Jeden), danach Double Elimination |
 | **Hall of Fame** | Titelverteidiger groß (mit Siegerfoto), Chronik aller Sieger mit Pot; Turniersieger per Klick übernehmen. Fotos lädt der Admin beim Bearbeiten eines Eintrags hoch (werden automatisch verkleinert) |
 | **Specials** | Zähler für 180er, High-Finishes (100+) und das höchste Finish pro Spieltag |
 | **Admin** | PIN-Login, Spieler, Leg-Distanzen, PIN ändern, neue Saison, Demo-Daten, Backup-Export/-Import |
@@ -173,7 +173,8 @@ zurückbekommt, Ergebnis jeder Wette, Ausbullen) und Kasse (heute in den Pot, Un
 
 ## Turnier-Modus (1 Board)
 
-- **Auslosung:** zufällig in 2 Gruppen (Größenunterschied max. 1). Die Board-Reihenfolge wird aus 400 zufälligen
+- **Gruppen:** Die Liga-Gesamttabelle setzt die Gruppen im Schlangen-System (Platz 1 → A, 2 → B, 3 → B, 4 → A, 5 → A, 6 → B …),
+  Gäste ohne Liga-Platz kommen ausgelost ans Ende. Die Board-Reihenfolge wird aus 400 zufälligen
   Varianten ausgewählt: Gruppen abwechselnd (bei ungleicher Größe gleichmäßig verteilt), niemand zweimal direkt
   hintereinander, möglichst gleichmäßige Pausen. Die Kennzahlen (längste Pause, spätester Einstieg) stehen über dem Spielplan.
 - **Gruppenphase:** Standard 301 Single Out, Best of 3. Sieg = 2 Punkte. Sortierung wie in der Liga
