@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moneyball-Filterpaket FM27</title>
+<meta name="claude:search" content="Anleitung für ein Moneyball-Filterpaket im Fußball Manager 27: Suchfilter je Rolle und Karrierephase, von der Regionalliga bis zur Weltspitze, mit Grenzwerten pro 90 Minuten, Budgetgrenzen, Sonderfiltern für ablösefreie Spieler, Leihen und Verkäufe, passenden Ansichten und festen Save-Regeln. Umschaltbar nach Phase, dunkelgrünes Rasen-Kopfband.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef1ec,#0a1410);--panel:light-dark(#fff,#13211b);--ink:light-dark(#111a15,#e8efe9);--mute:light-dark(#5b6a61,#93a69a);--line:light-dark(#dbe2dc,#24372e);--pitch:#0f3d2e;--acc:#ff5a36;--bar:light-dark(#e3e9e4,#1d3028)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,50px)}h2{font-size:clamp(26px,4vw,34px);margin:0 0 10px}h3{font-size:21px;margin:0 0 6px}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+header{background:var(--pitch);color:#f4f7f2;padding-block:26px 0;background-image:repeating-linear-gradient(90deg,transparent 0 80px,rgba(255,255,255,.035) 80px 160px)}
+header p{color:#bcd3c6;max-width:64ch;margin:8px 0 0}
+.phases{display:flex;gap:6px;overflow-x:auto;margin-top:20px}
+.phases button{flex:none;font:600 16px Barlow,sans-serif;min-height:48px;padding:8px 16px;border:0;border-radius:8px 8px 0 0;background:rgba(255,255,255,.08);color:#cfe0d6;cursor:pointer;text-align:left}
+.phases button small{display:block;font-weight:400;font-size:13px;opacity:.85}
+.phases button.on{background:var(--bg);color:var(--ink)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+main{padding-block:22px 60px}
+section{margin-bottom:22px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td b{white-space:nowrap}
+.v{font-weight:700;color:var(--acc);white-space:nowrap}
+.mute{color:var(--mute)}.small{font-size:14px}
+ol,ul{padding-left:1.2em}li{margin:5px 0}
+.tip{background:var(--bar);border-radius:10px;padding:12px 14px;font-size:15px}
+.hl{font:700 clamp(36px,6vw,52px)/1 "Barlow Condensed",sans-serif;color:var(--acc)}
+.keys{display:flex;gap:26px;flex-wrap:wrap;margin-top:6px}.keys div span{display:block;font-size:13px;color:var(--mute)}
+.keys b{font:700 26px/1.1 "Barlow Condensed",sans-serif}
+.nav{display:flex;gap:16px;overflow-x:auto;padding:10px 0;font-weight:600}.nav a{flex:none;color:var(--ink)}
+@media(max-width:600px){table{font-size:14px}th,td{padding:7px 6px}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+ <h1>Moneyball-Filterpaket FM27</h1>
+ <p>Ein Suchfilter pro Rolle, abgestuft nach Karrierephase. Du legst sie einmal in der Spielersuche an und kaufst im ganzen Save nur, was die Filter liefern. Wähle deine aktuelle Phase:</p>
+ <div class="phases" id="ph"></div>
+</div></header>
+<main class="band"><div class="wrap">
+ <div class="nav"><a href="#basis">Grundfilter</a><a href="#rollen">Rollenfilter</a><a href="#sonder">Sonderfilter</a><a href="#ansicht">Ansicht</a><a href="#ablauf">Ablauf</a><a href="#regeln">Save-Regeln</a></div>
+
+ <section id="basis" class="panel">
+  <h2>Grundfilter dieser Phase</h2>
+  <p class="mute" style="margin-top:0" id="ph-goal"></p>
+  <div class="keys" id="keys"></div>
+  <div class="scroll" style="margin-top:14px"><table id="base"></table></div>
+  <p class="tip" style="margin-top:14px"><b>Faustregel für alle Grenzwerte:</b> Liefert ein Filter mehr als 40 Spieler, erhöhe die Statistik-Werte um etwa 10 %. Liefert er weniger als 10, senke sie. Die Zahlen sind Startwerte und nicht an echten FM27-Daten geeicht. In jedem Spielstand pendeln sie sich anders ein.</p>
+ </section>
+
+ <section id="rollen">
+  <h2>Rollenfilter</h2>
+  <p class="mute" style="margin-top:0">Jeder Filter = Grundfilter dieser Phase + Position + die Kernwerte unten (jeweils „mindestens“, außer wo „höchstens“ steht). Name zum Speichern: <b id="pfx"></b>.</p>
+  <div class="grid" id="roles"></div>
+ </section>
+
+ <section id="sonder">
+  <h2>Sonderfilter</h2>
+  <div class="grid" id="special"></div>
+ </section>
+
+ <section id="ansicht" class="panel">
+  <h2>Ansicht „Moneyball Scouting“</h2>
+  <p style="margin-top:0">Lege in der Spielersuche über <b>Ansicht → Ansicht anpassen</b> eine Ansicht mit diesen Spalten an. So siehst du die Kernwerte aller Rollen direkt in der Trefferliste und kannst nach jeder Spalte sortieren.</p>
+  <div class="grid">
+   <div><h3>Info</h3><ul class="small"><li>Name, Position, Alter, Nationalität</li><li>Verein, Wettbewerb</li><li>Marktwert, Gehalt, Vertrag bis</li><li>Gespielte Minuten, Ø-Bewertung</li></ul></div>
+   <div><h3>Angriff</h3><ul class="small"><li>xG ohne Elfmeter / 90</li><li>Schüsse aufs Tor / 90</li><li>Erwartete Vorlagen (xA) / 90</li><li>Schlüsselpässe / 90</li><li>Erfolgreiche Dribblings / 90</li></ul></div>
+   <div><h3>Spielaufbau und Abwehr</h3><ul class="small"><li>Progressive Pässe / 90, Passquote</li><li>Gewonnene Tacklings / 90</li><li>Abgefangene Bälle / 90, Balleroberungen / 90</li><li>Gewonnene Kopfbälle %</li><li>Torwart: xG verhindert / 90, Paradenquote</li></ul></div>
+  </div>
+  <p class="tip">Die Spaltennamen können in deiner FM27-Version etwas anders heißen. Nimm jeweils den, der am nächsten dran ist. Speichere die Ansicht über <b>Verwalten → Ansicht speichern</b>. Der Export im Spiel (Strg+P → Webseite) passt dann direkt in das FM27-Scout-Tool, falls du die Kandidaten zusätzlich ranken willst.</p>
+ </section>
+
+ <section id="ablauf" class="panel">
+  <h2>Ablauf in jedem Transferfenster</h2>
+  <ol>
+   <li><b>Baustellen finden:</b> Kader nach Ø-Bewertung sortieren. Die zwei bis drei Positionen mit der schwächsten Stammkraft sind deine Baustellen.</li>
+   <li><b>Erst verkaufen:</b> „Verkaufskandidaten“-Filter auf den eigenen Kader anwenden. Was dort auftaucht und nicht unersetzlich ist, kommt auf die Transferliste. Das Geld finanziert die Neuen.</li>
+   <li><b>Ablösefreie zuerst:</b> Filter „Ablösefrei“ für jede Baustelle laufen lassen. Kostet keine Ablöse und lässt das meiste Budget übrig.</li>
+   <li><b>Dann der Rollenfilter</b> der aktuellen Phase. Treffer nach dem wichtigsten Kernwert sortieren und die oberen fünf scouten lassen.</li>
+   <li><b>Entscheiden:</b> Unter den gescouteten Spielern den nehmen, der beim Kernwert vorne liegt und am wenigsten kostet. Bei Gleichstand gewinnt der Jüngere.</li>
+   <li><b>Lücken mit Leihen füllen</b>, wenn das Budget leer ist (Filter „Leihkandidaten“).</li>
+   <li><b>Notieren:</b> Kauf, Preis und Kernwert aufschreiben. Am Saisonende prüfen, ob der Spieler geliefert hat. So siehst du, welche Filter wirklich funktionieren.</li>
+  </ol>
+ </section>
+
+ <section id="regeln" class="panel">
+  <h2>Save-Regeln für einen ehrlichen Moneyball-Save</h2>
+  <ol>
+   <li>Gekauft wird nur, wer in einem der Filter auftaucht. Kein Spieler aus dem Gedächtnis, keine bekannten Wunderkinder.</li>
+   <li>Nur Spieler aus den Top 5 der sortierten Trefferliste.</li>
+   <li>Kein Spieler älter als die Altersgrenze der aktuellen Phase. Ausnahme: ablösefreie Spieler.</li>
+   <li>Verkaufskandidaten werden verkauft, sobald ein Angebot über dem Marktwert eingeht, auch Stammspieler.</li>
+   <li>Die Phase wechselt erst mit dem Aufstieg, nicht vorher.</li>
+  </ol>
+ </section>
+</div></main>
+<script>
+{
+const P=[
+ {id:'p1',n:'Phase 1',s:'Regionalliga / 3. Liga',goal:'Ziel: Aufstieg. Das Budget ist winzig, also leben die Transfers von Ablösefreien, Leihen und Spielern aus unteren Ligen, die mehr können als ihr Preis sagt.',
+  age:'18–27',mv:'150 Tsd. €',wage:'3.000 € / Monat',mins:'600',
+  leagues:'Regionalligen, Oberligen, 3. Liga, U21/U23-Teams; Ausland: 2.–3. Ligen in Österreich, der Schweiz, den Niederlanden und Skandinavien',
+  vertrag:'endet spätestens zum Ende der nächsten Saison (drückt die Ablöse)',k:0.85},
+ {id:'p2',n:'Phase 2',s:'2. Bundesliga',goal:'Ziel: Aufstieg in die Bundesliga und gleichzeitig Wiederverkaufswerte aufbauen. Jüngere Spieler, die du in zwei Jahren teurer verkaufen kannst.',
+  age:'19–25',mv:'1,5 Mio. €',wage:'25.000 € / Monat',mins:'900',
+  leagues:'3. Liga, 2. Ligen in Europa, erste Ligen in Dänemark, Schweden, Norwegen, Österreich, der Schweiz, Tschechien und Polen',
+  vertrag:'egal, Spieler mit weniger als 18 Monaten Restvertrag bevorzugen',k:1},
+ {id:'p3',n:'Phase 3',s:'Bundesliga',goal:'Ziel: Klassenerhalt, dann Europa. Kaufen, wo die großen Vereine nicht hinschauen, und Leistungsträger auf dem Höhepunkt teuer verkaufen.',
+  age:'19–24',mv:'8 Mio. €',wage:'120.000 € / Monat',mins:'900',
+  leagues:'Portugal, Niederlande, Belgien, Österreich, Skandinavien, Brasilien, Argentinien, Kolumbien sowie die 2. Ligen der Top-5-Länder',
+  vertrag:'egal',k:1.12},
+ {id:'p4',n:'Phase 4',s:'Europas Spitze',goal:'Ziel: Champions League gewinnen. Du kaufst die Besten aus den Verkaufsligen, bevor die Konkurrenz zuschlägt, und dazu Reservisten großer Vereine mit starken Werten in wenigen Minuten.',
+  age:'19–24',mv:'35 Mio. €',wage:'400.000 € / Monat',mins:'900',
+  leagues:'alle außer den Top 5; zusätzlich Top-5-Spieler mit 600–1.500 Minuten (Reservisten)',
+  vertrag:'egal',k:1.22}];
+// Rolle, Position, [Statistik, Basiswert, Format(1=Dezimal,%=Prozent), Richtung]
+const R=[
+ ['Knipser','Stürmer (ST)',[['xG ohne Elfmeter / 90',0.38,2],['Schüsse aufs Tor / 90',1.2,1],['Abschluss (Attribut)',12,0]]],
+ ['Zielspieler','Stürmer (ST)',[['Gewonnene Kopfbälle %',45,'%'],['xG ohne Elfmeter / 90',0.30,2],['Kopfball (Attribut)',13,0]]],
+ ['Flügelstürmer','Offensiv links/rechts',[['xG ohne Elfmeter / 90',0.25,2],['Erfolgreiche Dribblings / 90',1.8,1],['Erwartete Vorlagen (xA) / 90',0.18,2]]],
+ ['Spielmacher (Zehner)','Offensives Mittelfeld',[['Erwartete Vorlagen (xA) / 90',0.20,2],['Schlüsselpässe / 90',1.8,1],['Progressive Pässe / 90',4.5,1]]],
+ ['Box-to-Box','Zentrales Mittelfeld',[['Progressive Pässe / 90',4.5,1],['Gewonnene Tacklings / 90',1.6,1],['Balleroberungen / 90',6,1]]],
+ ['Sechser','Defensives Mittelfeld',[['Gewonnene Tacklings / 90',2.2,1],['Abgefangene Bälle / 90',1.8,1],['Passquote',84,'%']]],
+ ['Außenverteidiger','Verteidiger links/rechts',[['Gewonnene Tacklings / 90',2.0,1],['Progressive Pässe / 90',4.5,1],['Angekommene Flanken / 90',0.8,1]]],
+ ['Innenverteidiger','Innenverteidiger',[['Gewonnene Kopfbälle %',65,'%'],['Abgefangene Bälle / 90',2.0,1],['Passquote',85,'%']]],
+ ['Torwart','Torwart',[['xG verhindert / 90',0.05,2],['Paradenquote',72,'%'],['Reflexe (Attribut)',13,0]]]];
+const $=s=>document.querySelector(s);
+const fmt=(v,f,k)=>{if(f===0)return Math.round(v+(k-1)*8);if(f==='%')return Math.round(Math.min(v*(1+(k-1)*0.25),95))+' %';const x=v*k;return x.toLocaleString('de-DE',{minimumFractionDigits:f,maximumFractionDigits:f})};
+let cur=0;try{cur=+localStorage.getItem('mbf.phase')||0}catch(e){}
+function draw(){
+ const p=P[cur];
+ $('#ph').innerHTML=P.map((x,i)=>`<button data-i="${i}" class="${i===cur?'on':''}">${x.n}<small>${x.s}</small></button>`).join('');
+ $('#ph-goal').textContent=p.goal;
+ $('#keys').innerHTML=[['Alter',p.age],['Marktwert höchstens',p.mv],['Gehalt höchstens',p.wage],['Minuten mindestens',p.mins]].map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('');
+ $('#base').innerHTML='<thead><tr><th>Kriterium im Filter</th><th>Einstellung</th></tr></thead><tbody>'+[
+  ['Gespielte Minuten (diese Saison)','mindestens '+p.mins],['Alter',p.age+' Jahre'],['Marktwert','höchstens '+p.mv],['Gehalt','höchstens '+p.wage+' (an dein Gehaltsbudget anpassen)'],
+  ['Wettbewerb / Nation',p.leagues],['Vertrag',p.vertrag],['Transferstatus','Spieler, die nicht verkäuflich sind, ausschließen']].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td></tr>`).join('')+'</tbody>';
+ $('#pfx').textContent=`MB ${p.n.replace('Phase ','P')} – Rolle`;
+ $('#roles').innerHTML=R.map(([n,pos,st])=>`<div class="panel"><h3>${n}</h3><div class="mute small">Position: ${pos}</div><table style="margin-top:8px"><tbody>${st.map(([s,v,f])=>`<tr><td>${s}</td><td class="v">≥ ${fmt(v,f,p.k)}</td></tr>`).join('')}</tbody></table></div>`).join('');
+ $('#special').innerHTML=[
+  ['Ablösefrei','Grundfilter dieser Phase, aber: Vertrag endet zum Ende dieser Saison oder vertragslos. Marktwert egal. Altersgrenze +3 Jahre. Dazu die Kernwerte der gesuchten Rolle, je etwa 10 % niedriger.','Ab Januar Vorverträge abschließen. In Phase 1 deine wichtigste Quelle.'],
+  ['Leihkandidaten','Alter bis 22, Verein: Teams aus mindestens zwei Ligen über deiner, Minuten in der ersten Mannschaft höchstens 900 (diese Saison), Status: für Leihe verfügbar. Statistiken der U21/U23 als Hinweis nutzen.','Ideal, wenn das Budget leer ist. Gehaltsanteil verhandeln.'],
+  ['Verkaufskandidaten (eigener Kader)','In deinem Kader: Alter ab 29 ODER Marktwert über dem Doppelten seiner Ablöse beim Kauf ODER Restvertrag unter 18 Monaten ohne Verlängerungswunsch.','Verkaufen, solange der Wert hoch ist. Ein Moneyball-Verein verkauft eher ein Jahr zu früh als zu spät.'],
+  ['Reservisten großer Vereine',`Minuten 300–1.200, Verein aus einer Liga über deiner, Alter ${p.age}. Kernwerte der Rolle wie oben.`,'Wenige Minuten, aber starke Werte pro 90 Minuten bedeutet oft: unterschätzt und günstig.']]
+  .map(([n,t,h])=>`<div class="panel"><h3>${n}</h3><p style="margin:0">${t}</p><p class="mute small" style="margin-bottom:0">${h}</p></div>`).join('')}
+document.addEventListener('click',e=>{const b=e.target.closest('#ph button');if(!b)return;cur=+b.dataset.i;try{localStorage.setItem('mbf.phase',cur)}catch(x){}draw()});
+draw();
+}
+</script>
+</body>
+</html>
