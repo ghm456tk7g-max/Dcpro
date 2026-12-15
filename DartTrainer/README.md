@@ -1,0 +1,69 @@
+# 🎯 DartTrainer – lokales 3-Kamera Dart-Tracking & Training
+
+Reine Trainings-, Analyse- und Statistik-Software für zu Hause. Kein Online-Portal, keine Cloud,
+alle Daten bleiben in `DartTrainer.db` neben der `.exe`.
+
+## Bauen – ein Doppelklick
+
+1. Nur die Datei **`Build_DartTrainer.bat`** in einen eigenen Ordner legen (z. B. `C:\DartTrainer`).
+   Der komplette Programmcode steckt bereits in dieser Datei.
+2. Doppelklick. Falls Windows SmartScreen fragt: **„Weitere Informationen“ → „Trotzdem ausführen“**.
+3. Das Skript macht alles selbst:
+   1. lädt ein portables Python (NuGet-Paket von python.org, keine Installation, kein Registry-Eintrag),
+   2. installiert OpenCV, NumPy, PySide6 (Qt) und PyInstaller,
+   3. entpackt den eingebetteten Programmcode,
+   4. kompiliert `DartTrainer.exe`,
+   5. führt einen Selbsttest der neuen EXE aus,
+   6. räumt alle temporären Build-Dateien wieder weg.
+4. Übrig bleibt im Ordner: `Build_DartTrainer.bat` und **`DartTrainer.exe`**.
+   Beim ersten Start entsteht `DartTrainer.db` (Einstellungen, Kalibrierung, später alle Würfe)
+   und `DartTrainer.log` (Fehlerprotokoll).
+
+Der erste Build dauert ca. 5–10 Minuten (Downloads ~250 MB), weitere Builds 1–3 Minuten.
+Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischengespeichert;
+`Build_DartTrainer.bat clean` löscht diesen Cache vollständig. Die Datenbank bleibt bei jedem Neubau erhalten.
+
+## Erster Start
+
+1. **Einstellungen:** Den 3 Kamera-Slots die Board-Kameras zuweisen (eine Laptop-Webcam einfach weglassen),
+   jeweils **Übernehmen**. Empfohlen: 1280×720, 30 FPS, MJPG an. Ohne Kameras gibt es „Testbild A/B/C“.
+2. **Kalibrierung:** Pro Kamera die 4 Punkte auf der **Außenkante des Doppelrings** anklicken –
+   jeweils genau auf dem Draht zwischen **20|1** (oben), **6|10** (rechts), **3|19** (unten), **11|14** (links).
+   Lupe, Standbild, Ziehen mit der Maus und Pfeiltasten (0,5 px) helfen beim Feinjustieren.
+   Das gelbe Raster muss danach exakt auf den Drähten liegen → **Kalibrierung speichern**.
+3. **Live-Kameras:** Ins Bild einer Kamera klicken → das Segment wird angezeigt und derselbe Board-Punkt
+   in den anderen Kameras markiert. Liegen die türkisen Markierungen überall an derselben Stelle,
+   ist die Kalibrierung gut.
+
+## Projektstruktur (für Entwicklung)
+
+```
+DartTrainer/
+├─ Build_DartTrainer.bat        ← generiert: Build-Skript + eingebetteter Code (nur das brauchst du)
+├─ app/                         ← Quellcode
+│  ├─ main.py                   Start, Logging, Fehlerdialog, --selftest
+│  ├─ requirements.txt          feste Versionen
+│  ├─ assets/darttrainer.ico
+│  └─ darttrainer/
+│     ├─ core/     board.py (Geometrie & Segment-Zuordnung), database.py (SQLite), paths.py
+│     ├─ vision/   camera.py (3 Kamera-Threads, DirectShow), devices.py (Kameranamen),
+│     │            calibration.py (Homographie), synthetic.py (Testbilder)
+│     ├─ ui/       main_window, live_page, calibration_page, settings_page, video_view, board_widget
+│     └─ selftest.py
+└─ tools/
+   ├─ build_template.bat        Vorlage des Build-Skripts
+   └─ make_build_bat.py         erzeugt Build_DartTrainer.bat aus app/ + Vorlage
+```
+
+Jede Code-Änderung → `python tools/make_build_bat.py` → neue `Build_DartTrainer.bat`.
+GitHub Actions (`.github/workflows/darttrainer.yml`) führt die `.bat` bei jedem Push auf einem echten
+Windows-Rechner aus und stellt die fertige `DartTrainer.exe` als Artifact bereit.
+
+## Fahrplan
+
+- [x] **Schritt 1:** Build-System, 3 Kameras, Kamera-Auswahl, 4-Punkt-Kalibrierung, Klick-Test
+- [ ] **Schritt 2:** Dart-Erkennung (Differenzbild, CLAHE, Spitzen-Analyse, 3-Kamera-Fusion, Ziehen-Erkennung,
+      Korrektur per Klick aufs virtuelle Board)
+- [ ] **Schritt 3:** Spiele: X01 mit Checkout-Vorschlägen und Bot, Bob's 27, Around the Clock, Catch 40, JDC, Cricket,
+      Sektor-Training
+- [ ] **Schritt 4:** Statistik: Heatmaps, Averages, Doppelquote, Fortschrittskurven

@@ -1,0 +1,4 @@
+# Die Build-.bat muss byte-genau mit CRLF ausgeliefert werden (auch beim Raw-/ZIP-Download)
+DartTrainer/Build_DartTrainer.bat -text
+DartTrainer/tools/build_template.bat text eol=crlf
+*.ico binary

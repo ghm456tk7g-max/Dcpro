@@ -1,0 +1,96 @@
+"""Virtuelles Dartboard (QPainter). Wird für Kalibrier-Hilfe, Trefferanzeige und
+später für manuelle Korrekturen per Klick verwendet."""
+from __future__ import annotations
+
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
+from PySide6.QtWidgets import QSizePolicy, QWidget
+
+from ..core import board
+from .video_view import POINT_COLORS
+
+BLACK, CREAM = QColor("#1e1e1e"), QColor("#ebe1be")
+RED, GREEN = QColor("#c8302d"), QColor("#2e8c3c")
+
+
+class BoardWidget(QWidget):
+    clicked = Signal(float, float)  # Board-mm
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setMinimumSize(220, 220)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.highlight_calibration = -1      # Index des Kalibrierpunkts, -1 = keiner
+        self.show_calibration_points = False
+        self.hits: list[tuple[float, float]] = []
+
+    def _geom(self) -> tuple[float, float, float]:
+        side = min(self.width(), self.height())
+        s = side / (2 * (board.R_BOARD + 8))
+        return self.width() / 2, self.height() / 2, s
+
+    def _m(self, x: float, y: float) -> QPointF:
+        cx, cy, s = self._geom()
+        return QPointF(cx + x * s, cy - y * s)
+
+    def _band(self, a0: float, a1: float, r0: float, r1: float) -> QPolygonF:
+        steps = 10
+        pts = [self._m(*board.polar_mm(a0 + (a1 - a0) * k / steps, r1)) for k in range(steps + 1)]
+        pts += [self._m(*board.polar_mm(a1 - (a1 - a0) * k / steps, r0)) for k in range(steps + 1)]
+        return QPolygonF(pts)
+
+    def paintEvent(self, _e) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        cx, cy, s = self._geom()
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#151515"))
+        p.drawEllipse(QPointF(cx, cy), board.R_BOARD * s, board.R_BOARD * s)
+        for i, number in enumerate(board.SECTORS):
+            a = board.sector_angle_deg(number)
+            single = BLACK if i % 2 == 0 else CREAM
+            ring = RED if i % 2 == 0 else GREEN
+            for r0, r1, col in ((board.R_BULL, board.R_TRIPLE_IN, single),
+                                (board.R_TRIPLE_IN, board.R_TRIPLE_OUT, ring),
+                                (board.R_TRIPLE_OUT, board.R_DOUBLE_IN, single),
+                                (board.R_DOUBLE_IN, board.R_DOUBLE_OUT, ring)):
+                p.setBrush(col)
+                p.drawPolygon(self._band(a - 9, a + 9, r0, r1))
+        p.setBrush(GREEN)
+        p.drawEllipse(QPointF(cx, cy), board.R_BULL * s, board.R_BULL * s)
+        p.setBrush(RED)
+        p.drawEllipse(QPointF(cx, cy), board.R_BULLSEYE * s, board.R_BULLSEYE * s)
+
+        f = QFont()
+        f.setPixelSize(max(9, int(20 * s)))
+        f.setBold(True)
+        p.setFont(f)
+        p.setPen(QColor("#f0f0f0"))
+        for number in board.SECTORS:
+            c = self._m(*board.polar_mm(board.sector_angle_deg(number), 197))
+            r = 22 * s
+            p.drawText(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), Qt.AlignmentFlag.AlignCenter, str(number))
+
+        if self.show_calibration_points:
+            for i, (_, (x, y)) in enumerate(board.CALIBRATION_POINTS):
+                active = i == self.highlight_calibration
+                col = POINT_COLORS[i]
+                p.setPen(QPen(QColor("#ffffff") if active else col, 3 if active else 2))
+                p.setBrush(col)
+                rad = (9 if active else 6)
+                p.drawEllipse(self._m(x, y), rad, rad)
+                lbl = self._m(x * 1.2, y * 1.2)
+                p.setPen(col)
+                p.drawText(QRectF(lbl.x() - 14, lbl.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, str(i + 1))
+
+        for i, (x, y) in enumerate(self.hits):
+            latest = i == len(self.hits) - 1
+            p.setPen(QPen(QColor("#000"), 1.5))
+            p.setBrush(QColor("#00e5ff") if latest else QColor(0, 229, 255, 120))
+            p.drawEllipse(self._m(x, y), 6 if latest else 4, 6 if latest else 4)
+
+    def mousePressEvent(self, e) -> None:
+        cx, cy, s = self._geom()
+        x = (e.position().x() - cx) / s
+        y = (cy - e.position().y()) / s
+        self.clicked.emit(x, y)

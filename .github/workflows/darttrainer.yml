@@ -1,0 +1,47 @@
+name: DartTrainer Build (Windows)
+
+on:
+  push:
+    paths:
+      - "DartTrainer/**"
+      - ".github/workflows/darttrainer.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ist Build_DartTrainer.bat aktuell?
+        run: python DartTrainer/tools/make_build_bat.py --check
+
+      - name: Build_DartTrainer.bat ausfuehren (wie ein Doppelklick, Ordner mit Leerzeichen und Klammern)
+        shell: cmd
+        run: |
+          mkdir "C:\Dart Test (1)"
+          copy DartTrainer\Build_DartTrainer.bat "C:\Dart Test (1)\Build_DartTrainer.bat"
+          cd /d "C:\Dart Test (1)"
+          call Build_DartTrainer.bat --ci
+          if errorlevel 1 exit /b 1
+
+      - name: Ergebnis pruefen
+        shell: pwsh
+        run: |
+          Get-ChildItem "C:\Dart Test (1)" | Format-Table Name, Length
+          Get-Content "C:\Dart Test (1)\selftest.log"
+          if (-not (Test-Path "C:\Dart Test (1)\DartTrainer.exe")) { Write-Error "EXE fehlt"; exit 1 }
+          if (Test-Path "C:\Dart Test (1)\_build_temp") { Write-Error "Temp-Ordner nicht aufgeraeumt"; exit 1 }
+
+      - name: Zweiter Build (mit Cache, muss schnell gehen)
+        shell: cmd
+        run: |
+          cd /d "C:\Dart Test (1)"
+          call Build_DartTrainer.bat --ci
+          if errorlevel 1 exit /b 1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DartTrainer
+          path: C:\Dart Test (1)\DartTrainer.exe

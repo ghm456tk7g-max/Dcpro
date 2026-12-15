@@ -4,3 +4,7 @@ dist/
 *.spec
 __pycache__/
 .venv/
+DartTrainer/_build_temp/
+DartTrainer/DartTrainer.exe
+DartTrainer/**/DartTrainer.db*
+DartTrainer/**/DartTrainer.log*

@@ -1,0 +1,103 @@
+"""Selbsttest (DartTrainer.exe --selftest). Prüft Kernlogik und dass die Oberfläche startet.
+Ergebnis steht in DartTrainer.log, Exit-Code 0 = alles in Ordnung."""
+from __future__ import annotations
+
+import logging
+import os
+import tempfile
+import time
+
+import numpy as np
+
+log = logging.getLogger("selftest")
+
+
+def _check(name: str, cond: bool, detail: str = "") -> None:
+    if not cond:
+        raise AssertionError(f"{name} fehlgeschlagen {detail}")
+    log.info("OK  %s %s", name, detail)
+
+
+def run() -> int:
+    try:
+        _run()
+        log.info("SELFTEST OK")
+        return 0
+    except Exception:
+        log.exception("SELFTEST FEHLGESCHLAGEN")
+        return 1
+
+
+def _run() -> None:
+    from .core import board
+    from .core.database import Database
+
+    # 1) Segmentzuordnung
+    cases = {(0, 0): "DB", (0, 10): "SB", (0, 103): "T20", (0, 166): "D20", (0, 140): "S20",
+             (103, 0): "T6", (0, -103): "T3", (-166, 0): "D11", (0, 180): "M"}
+    for (x, y), code in cases.items():
+        got = board.score_point(x, y).code
+        _check(f"Segment ({x},{y})", got == code, f"-> {got}")
+    for number in board.SECTORS:
+        hit = board.score_point(*board.polar_mm(board.sector_angle_deg(number), 103))
+        _check(f"Triple {number}", hit.code == f"T{number}")
+
+    # 2) Kalibrierung: Rundreise mit synthetischen Kameras
+    from .vision import calibration as calib
+    from .vision import synthetic
+
+    rng = np.random.default_rng(1)
+    for view in range(3):
+        true_h = synthetic.camera_homography(view)  # mm -> Pixel
+        img_pts = calib.board_to_image(np.linalg.inv(true_h), [p for _, p in board.CALIBRATION_POINTS])
+        cal = calib.Calibration([tuple(p) for p in img_pts], (1280, 720))
+        h = cal.homography(1280, 720)
+        _check(f"Homographie Kamera {view + 1}", h is not None)
+        test = rng.uniform(-170, 170, (50, 2))
+        back = calib.image_to_board(h, calib.board_to_image(np.linalg.inv(true_h), test))
+        err = float(np.abs(back - test).max())
+        _check(f"Rundreise Kamera {view + 1}", err < 0.05, f"max. Fehler {err:.4f} mm")
+        frame = synthetic.render_camera(view)
+        _check(f"Testbild {view + 1}", frame.shape == (720, 1280, 3))
+
+    # 3) Datenbank
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Database(os.path.join(tmp, "t.db"))
+        db.set("x", {"a": [1, 2]})
+        _check("Datenbank", db.get("x") == {"a": [1, 2]})
+        db.close()
+
+    # 4) Kameras auflisten (darf ohne Kameras nicht abstürzen)
+    from .vision.devices import list_cameras
+
+    devs = list_cameras()
+    _check("Kamera-Auflistung", isinstance(devs, list), f"{len(devs)} Gerät(e): {[str(d) for d in devs]}")
+
+    # 5) Oberfläche mit 3 Testbild-Kameras
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from .ui.main_window import MainWindow
+    from .vision.camera import SYNTHETIC_BASE, CameraManager
+
+    app = QApplication.instance() or QApplication([])
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Database(os.path.join(tmp, "ui.db"))
+        cams = CameraManager(db)
+        for s, cfg in enumerate(cams.configs):
+            cfg.device_index = SYNTHETIC_BASE + s
+            cfg.device_name = f"Testbild {s}"
+        cams.start_all()
+        win = MainWindow(cams)
+        win.show()
+        for row in (1, 2, 0):
+            win.nav.setCurrentRow(row)
+            t_end = time.monotonic() + 0.8
+            while time.monotonic() < t_end:
+                app.processEvents()
+                time.sleep(0.01)
+        frames = [s.latest()[1] for s in cams.streams if s]
+        _check("Kamerastreams", len(frames) == 3 and all(f > 0 for f in frames), f"Frames {frames}")
+        win.close()
+        cams.stop_all()
+        db.close()
