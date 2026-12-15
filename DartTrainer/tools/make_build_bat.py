@@ -46,10 +46,18 @@ def render() -> bytes:
     return text.encode("ascii")
 
 
+def _contents(bat: bytes) -> tuple[str, dict[str, bytes]]:
+    """Skript-Teil und entpackte Dateien einer .bat (unabhängig von der zlib-Version vergleichbar)."""
+    lines = bat.decode("ascii").split("\r\n")
+    i = lines.index("::__PAYLOAD__")
+    zf = zipfile.ZipFile(io.BytesIO(base64.b64decode("".join(lines[i + 1:]))))
+    return "\r\n".join(lines[:i]), {n: zf.read(n) for n in zf.namelist()}
+
+
 def main() -> int:
     data = render()
     if "--check" in sys.argv:
-        if not OUTPUT.exists() or OUTPUT.read_bytes() != data:
+        if not OUTPUT.exists() or _contents(OUTPUT.read_bytes()) != _contents(data):
             print("Build_DartTrainer.bat ist veraltet: python tools/make_build_bat.py ausführen")
             return 1
         print("Build_DartTrainer.bat ist aktuell")
