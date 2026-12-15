@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Moneyball-Filterpaket FM27</title>
-<meta name="claude:search" content="Anleitung für ein Moneyball-Filterpaket im Fußball Manager 27: Suchfilter je Rolle und Karrierephase, von der Regionalliga bis zur Weltspitze, mit Grenzwerten pro 90 Minuten, Budgetgrenzen, Sonderfiltern für ablösefreie Spieler, Leihen und Verkäufe, passenden Ansichten und festen Save-Regeln. Umschaltbar nach Phase, dunkelgrünes Rasen-Kopfband.">
+<meta name="claude:search" content="Anleitung für ein Moneyball-Filterpaket im Fußball Manager 27: Suchfilter je Rolle und Karrierephase, von der Regionalliga bis zur Weltspitze, mit Grenzwerten pro 90 Minuten, Budgetgrenzen, Sonderfiltern für ablösefreie Spieler, Leihen und Verkäufe, sieben Views zum Nachbauen mit Spaltenlisten und festen Save-Regeln. Umschaltbar nach Phase, dunkelgrünes Rasen-Kopfband.">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#eef1ec,#0a1410);--panel:light-dark(#fff,#13211b);--ink:light-dark(#111a15,#e8efe9);--mute:light-dark(#5b6a61,#93a69a);--line:light-dark(#dbe2dc,#24372e);--pitch:#0f3d2e;--acc:#ff5a36;--bar:light-dark(#e3e9e4,#1d3028)}
@@ -48,7 +48,7 @@ ol,ul{padding-left:1.2em}li{margin:5px 0}
  <div class="phases" id="ph"></div>
 </div></header>
 <main class="band"><div class="wrap">
- <div class="nav"><a href="#basis">Grundfilter</a><a href="#rollen">Rollenfilter</a><a href="#sonder">Sonderfilter</a><a href="#ansicht">Ansicht</a><a href="#ablauf">Ablauf</a><a href="#regeln">Save-Regeln</a></div>
+ <div class="nav"><a href="#basis">Grundfilter</a><a href="#rollen">Rollenfilter</a><a href="#sonder">Sonderfilter</a><a href="#ansicht">Views</a><a href="#ablauf">Ablauf</a><a href="#regeln">Save-Regeln</a></div>
 
  <section id="basis" class="panel">
   <h2>Grundfilter dieser Phase</h2>
@@ -69,15 +69,13 @@ ol,ul{padding-left:1.2em}li{margin:5px 0}
   <div class="grid" id="special"></div>
  </section>
 
- <section id="ansicht" class="panel">
-  <h2>Ansicht „Moneyball Scouting“</h2>
-  <p style="margin-top:0">Lege in der Spielersuche über <b>Ansicht → Ansicht anpassen</b> eine Ansicht mit diesen Spalten an. So siehst du die Kernwerte aller Rollen direkt in der Trefferliste und kannst nach jeder Spalte sortieren.</p>
-  <div class="grid">
-   <div><h3>Info</h3><ul class="small"><li>Name, Position, Alter, Nationalität</li><li>Verein, Wettbewerb</li><li>Marktwert, Gehalt, Vertrag bis</li><li>Gespielte Minuten, Ø-Bewertung</li></ul></div>
-   <div><h3>Angriff</h3><ul class="small"><li>xG ohne Elfmeter / 90</li><li>Schüsse aufs Tor / 90</li><li>Erwartete Vorlagen (xA) / 90</li><li>Schlüsselpässe / 90</li><li>Erfolgreiche Dribblings / 90</li></ul></div>
-   <div><h3>Spielaufbau und Abwehr</h3><ul class="small"><li>Progressive Pässe / 90, Passquote</li><li>Gewonnene Tacklings / 90</li><li>Abgefangene Bälle / 90, Balleroberungen / 90</li><li>Gewonnene Kopfbälle %</li><li>Torwart: xG verhindert / 90, Paradenquote</li></ul></div>
+ <section id="ansicht">
+  <h2>Views zum Nachbauen</h2>
+  <div class="panel">
+   <p style="margin-top:0"><b>So legst du eine View an:</b> In der Spielersuche (oder im Kader) mit Rechtsklick auf einen Spaltenkopf <b>Ansicht → Ansicht anpassen</b> öffnen. Alle Spalten entfernen, dann die Spalten unten in dieser Reihenfolge hinzufügen. Mit <b>Ansicht → Ansicht speichern unter</b> unter dem angegebenen Namen speichern. Mit <b>Ansicht → Exportieren</b> wird daraus eine .fmf-Datei, die du sichern oder teilen kannst.</p>
+   <p class="tip" style="margin-bottom:0">Die Spaltennamen und Menüpunkte können in deiner FM27-Version etwas anders heißen. Nimm jeweils den nächstliegenden. Statistiken pro 90 Minuten findest du meist in der Spaltengruppe „Statistiken“ oder „Leistung“, Attribute unter „Attribute“. Jede View passt auch zum Export im Spiel (Strg+P → Webseite) für das FM27-Scout-Tool.</p>
   </div>
-  <p class="tip">Die Spaltennamen können in deiner FM27-Version etwas anders heißen. Nimm jeweils den, der am nächsten dran ist. Speichere die Ansicht über <b>Verwalten → Ansicht speichern</b>. Der Export im Spiel (Strg+P → Webseite) passt dann direkt in das FM27-Scout-Tool, falls du die Kandidaten zusätzlich ranken willst.</p>
+  <div class="grid" id="views" style="margin-top:14px"></div>
  </section>
 
  <section id="ablauf" class="panel">
@@ -134,6 +132,14 @@ const R=[
  ['Außenverteidiger','Verteidiger links/rechts',[['Gewonnene Tacklings / 90',2.0,1],['Progressive Pässe / 90',4.5,1],['Angekommene Flanken / 90',0.8,1]]],
  ['Innenverteidiger','Innenverteidiger',[['Gewonnene Kopfbälle %',65,'%'],['Abgefangene Bälle / 90',2.0,1],['Passquote',85,'%']]],
  ['Torwart','Torwart',[['xG verhindert / 90',0.05,2],['Paradenquote',72,'%'],['Reflexe (Attribut)',13,0]]]];
+const V=[
+ ['MB Scouting','Spielersuche, für alle Rollenfilter','Ø-Bewertung',['Name','Position','Alter','Verein','Wettbewerb','Marktwert','Gehalt','Vertrag bis','Gespielte Minuten','Ø-Bewertung','xG ohne Elfmeter / 90','Erwartete Vorlagen (xA) / 90','Progressive Pässe / 90','Gewonnene Tacklings / 90','Abgefangene Bälle / 90','Gewonnene Kopfbälle %','Passquote']],
+ ['MB Sturm','Spielersuche, Filter Knipser und Zielspieler','xG ohne Elfmeter / 90',['Name','Alter','Verein','Wettbewerb','Marktwert','Gehalt','Vertrag bis','Gespielte Minuten','Tore','xG ohne Elfmeter / 90','Tore / 90','Schüsse aufs Tor / 90','Chancenverwertung %','Erwartete Vorlagen (xA) / 90','Gewonnene Kopfbälle / 90','Gewonnene Kopfbälle %','Erfolgreiches Pressing / 90','Abschluss','Ohne Ball','Nervenstärke','Antritt','Kopfball']],
+ ['MB Kreativ','Spielersuche, Filter Flügelstürmer und Zehner','Erwartete Vorlagen (xA) / 90',['Name','Position','Alter','Verein','Wettbewerb','Marktwert','Gehalt','Vertrag bis','Gespielte Minuten','Vorlagen','Erwartete Vorlagen (xA) / 90','Schlüsselpässe / 90','Großchancen kreiert / 90','Erfolgreiche Dribblings / 90','Angekommene Flanken / 90','Progressive Pässe / 90','xG ohne Elfmeter / 90','Übersicht','Passen','Technik','Dribbling','Antritt']],
+ ['MB Mittelfeld','Spielersuche, Filter Box-to-Box und Sechser','Progressive Pässe / 90',['Name','Position','Alter','Verein','Wettbewerb','Marktwert','Gehalt','Vertrag bis','Gespielte Minuten','Progressive Pässe / 90','Passquote','Angekommene Pässe / 90','Gewonnene Tacklings / 90','Abgefangene Bälle / 90','Balleroberungen / 90','Erfolgreiches Pressing / 90','Schlüsselpässe / 90','Antizipation','Entscheidungen','Laufbereitschaft','Ausdauer','Passen']],
+ ['MB Abwehr','Spielersuche, Filter Innen- und Außenverteidiger','Abgefangene Bälle / 90',['Name','Position','Alter','Verein','Wettbewerb','Marktwert','Gehalt','Vertrag bis','Gespielte Minuten','Gewonnene Kopfbälle %','Gewonnene Kopfbälle / 90','Abgefangene Bälle / 90','Gewonnene Tacklings / 90','Tackling-Quote %','Klärungen / 90','Blocks / 90','Passquote','Progressive Pässe / 90','Angekommene Flanken / 90','Stellungsspiel','Manndeckung','Tackling','Kopfball','Schnelligkeit']],
+ ['MB Torwart','Spielersuche, Filter Torwart','xG verhindert / 90',['Name','Alter','Verein','Wettbewerb','Marktwert','Gehalt','Vertrag bis','Gespielte Minuten','Gegentore / 90','xG verhindert / 90','Paradenquote','Zu-null-Spiele','Passquote','Reflexe','Fangsicherheit','Eins gegen Eins','Strafraumbeherrschung','Abstöße']],
+ ['MB Kader','Eigener Kader, für Baustellen und Verkaufskandidaten','Ø-Bewertung (aufsteigend: die Schwächsten oben)',['Name','Position','Alter','Ø-Bewertung','Gespielte Minuten','Einsätze','Marktwert','Gehalt','Vertrag bis','Ablöse beim Kauf','Zufriedenheit','Kondition','Entwicklungs- / Potenzialeinschätzung des Trainers']]];
 const $=s=>document.querySelector(s);
 const fmt=(v,f,k)=>{if(f===0)return Math.round(v+(k-1)*8);if(f==='%')return Math.round(Math.min(v*(1+(k-1)*0.25),95))+' %';const x=v*k;return x.toLocaleString('de-DE',{minimumFractionDigits:f,maximumFractionDigits:f})};
 let cur=0;try{cur=+localStorage.getItem('mbf.phase')||0}catch(e){}
@@ -153,6 +159,7 @@ function draw(){
   ['Verkaufskandidaten (eigener Kader)','In deinem Kader: Alter ab 29 ODER Marktwert über dem Doppelten seiner Ablöse beim Kauf ODER Restvertrag unter 18 Monaten ohne Verlängerungswunsch.','Verkaufen, solange der Wert hoch ist. Ein Moneyball-Verein verkauft eher ein Jahr zu früh als zu spät.'],
   ['Reservisten großer Vereine',`Minuten 300–1.200, Verein aus einer Liga über deiner, Alter ${p.age}. Kernwerte der Rolle wie oben.`,'Wenige Minuten, aber starke Werte pro 90 Minuten bedeutet oft: unterschätzt und günstig.']]
   .map(([n,t,h])=>`<div class="panel"><h3>${n}</h3><p style="margin:0">${t}</p><p class="mute small" style="margin-bottom:0">${h}</p></div>`).join('')}
+$('#views').innerHTML=V.map(([n,w,so,c])=>`<div class="panel"><h3>${n}</h3><div class="mute small">${w}<br>Sortieren nach: <b>${so}</b></div><ol class="small" style="margin-bottom:0">${c.map(x=>`<li>${x}</li>`).join('')}</ol></div>`).join('');
 document.addEventListener('click',e=>{const b=e.target.closest('#ph button');if(!b)return;cur=+b.dataset.i;try{localStorage.setItem('mbf.phase',cur)}catch(x){}draw()});
 draw();
 }
