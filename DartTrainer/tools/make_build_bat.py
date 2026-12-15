@@ -17,6 +17,7 @@ APP = ROOT / "app"
 TEMPLATE = ROOT / "tools" / "build_template.bat"
 OUTPUT = ROOT / "Build_DartTrainer.bat"
 INCLUDE = {".py", ".txt", ".ico", ".png", ".json"}
+TEXT = {".py", ".txt", ".json"}
 
 
 def build_zip() -> bytes:
@@ -28,12 +29,15 @@ def build_zip() -> bytes:
             info = zipfile.ZipInfo(path.relative_to(APP).as_posix(), date_time=(2020, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
-            zf.writestr(info, path.read_bytes())
+            data = path.read_bytes()
+            if path.suffix in TEXT:  # Zeilenenden vereinheitlichen (Git unter Windows macht CRLF daraus)
+                data = data.replace(b"\r\n", b"\n")
+            zf.writestr(info, data)
     return buf.getvalue()
 
 
 def render() -> bytes:
-    version = re.search(r'__version__\s*=\s*"([^"]+)"', (APP / "darttrainer" / "__init__.py").read_text()).group(1)
+    version = re.search(r'__version__\s*=\s*"([^"]+)"', (APP / "darttrainer" / "__init__.py").read_text(encoding="utf-8")).group(1)
     template = TEMPLATE.read_text(encoding="utf-8").replace("__APPVERSION__", version)
     b64 = base64.b64encode(build_zip()).decode("ascii")
     lines = template.rstrip("\n").split("\n") + ["::__PAYLOAD__"] + [b64[i:i + 76] for i in range(0, len(b64), 76)]
