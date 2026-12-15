@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moneyball Skin FM27</title>
+<meta name="claude:search" content="Designentwurf für einen Moneyball-Skin für den Fußball Manager 27: Spielersuche als Statistik-Heatmap mit Perzentilen und fairem Wert, Spielerprofil mit Attributen, Per-90-Radar und Preis-Leistung, Kaderseite mit Baustellen je Position. Dunkler Rasengrün-Look mit Signalorange, umschaltbar zwischen drei Bildschirmen.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--page:#0a1712;--ink:#e8efe9;--mute:#8fa89b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--page);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,30px)}
+.band{padding:22px max(4vw,16px)}.wrap{max-width:1300px;margin:0 auto}
+header p{color:var(--mute);max-width:70ch;margin:8px 0 0}
+.tabs{display:flex;gap:6px;margin-top:16px;overflow-x:auto}
+.tabs button{flex:none;font:600 16px Barlow,sans-serif;min-height:44px;padding:8px 18px;border-radius:8px;border:1px solid #23443a;background:#10241d;color:var(--ink);cursor:pointer}
+.tabs button.on{background:#ff5a36;border-color:#ff5a36;color:#fff}
+.tabs button:focus-visible{outline:3px solid #ff5a36;outline-offset:2px}
+.stage{position:relative;width:100%;border-radius:10px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5);border:1px solid #23443a}
+.screen{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+.notes{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));margin-top:18px}
+.notes div{background:#10241d;border:1px solid #23443a;border-radius:10px;padding:14px}
+.notes b{display:block;font:700 19px "Barlow Condensed",sans-serif;margin-bottom:4px}
+.notes p{margin:0;color:#c4d3ca;font-size:15px}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.sw span{display:flex;align-items:center;gap:8px;font-size:14px;color:#c4d3ca;background:#10241d;border:1px solid #23443a;border-radius:8px;padding:6px 10px}
+.sw i{width:20px;height:20px;border-radius:4px;display:inline-block}
+.small{font-size:14px;color:var(--mute)}
+
+/* ---------- Skin (im 1280×720-Bildschirm) ---------- */
+.s{--g:#0c1f19;--p:#132a22;--p2:#183329;--l:#23443a;--t:#e8efe9;--m:#8fa89b;--a:#ff5a36;--ok:#3ccf7f;--no:#ff6b4a;--top:#0f3d2e;
+ width:1280px;height:720px;background:var(--g);color:var(--t);font:13px/1.35 Barlow,sans-serif;display:grid;grid-template-rows:38px 30px 1fr;font-variant-numeric:tabular-nums}
+.s .bar{background:var(--top);display:flex;align-items:center;gap:18px;padding:0 14px;font:600 13px "Barlow Condensed",sans-serif;letter-spacing:.02em}
+.s .crest{width:24px;height:24px;border-radius:50% 50% 45% 45%;background:linear-gradient(#ff5a36,#c8371e);display:grid;place-items:center;font:700 11px "Barlow Condensed";color:#fff}
+.s .bar .nav span{margin-right:16px;color:#cfe0d6}.s .bar .nav span.on{color:#fff;border-bottom:2px solid var(--a);padding-bottom:9px}
+.s .bar .r{margin-left:auto;display:flex;gap:12px;align-items:center}
+.s .go{background:var(--a);color:#fff;padding:5px 12px;border-radius:4px}
+.s .sub{background:#0e2219;border-bottom:1px solid var(--l);display:flex;gap:18px;align-items:center;padding:0 14px;color:var(--m);font-size:12.5px}
+.s .sub .on{color:var(--t);font-weight:600}
+.s .body{padding:10px;display:grid;gap:10px;overflow:hidden}
+.s .pn{background:var(--p);border:1px solid var(--l);border-radius:6px;padding:9px 10px;overflow:hidden}
+.s .pt{font:700 13px "Barlow Condensed",sans-serif;text-transform:none;color:var(--t);display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.s .pt em{font-style:normal;color:var(--m);font:500 12px Barlow}
+.s table{border-collapse:collapse;width:100%}
+.s th{font:600 11px Barlow;color:var(--m);text-align:right;padding:4px 5px;border-bottom:1px solid var(--l);white-space:nowrap}
+.s th:nth-child(-n+3){text-align:left}
+.s td{padding:3px 5px;text-align:right;border-bottom:1px solid rgba(35,68,58,.6);white-space:nowrap}
+.s td:nth-child(-n+3){text-align:left}
+.s td.h{border-radius:3px;font-weight:600}
+.s tr.sel td{background:rgba(255,90,54,.12)}
+.s .nm{font-weight:600}.s .mt{color:var(--m);font-size:11.5px}
+.s .chip{display:inline-block;padding:2px 8px;border-radius:99px;background:var(--p2);border:1px solid var(--l);margin:0 4px 4px 0;font-size:12px}
+.s .chip.on{background:var(--a);border-color:var(--a);color:#fff}
+.s .up{color:var(--ok);font-weight:700}.s .dn{color:var(--no);font-weight:700}
+.s .big{font:700 30px/1 "Barlow Condensed",sans-serif}
+.s .lbl{font-size:11px;color:var(--m)}
+.s .ab{display:grid;grid-template-columns:1fr 24px;align-items:center;gap:6px;margin:2.5px 0;font-size:12.5px}
+.s .ab .bx{position:relative;height:16px;border-radius:3px;background:var(--p2);overflow:hidden}
+.s .ab .bx i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;opacity:.85}
+.s .ab .bx b{position:relative;padding-left:6px;font-weight:500;line-height:16px}
+.s .ab span.v{text-align:right;font-weight:700}
+.s .pc{display:grid;grid-template-columns:120px 1fr 34px 30px;gap:6px;align-items:center;margin:3px 0;font-size:12.5px}
+.s .pc .tr{height:8px;background:var(--p2);border-radius:4px;overflow:hidden}.s .pc .tr i{display:block;height:100%;border-radius:4px}
+.s .pc .n{text-align:right;font-weight:600}.s .pc .q{text-align:right;color:var(--m)}
+.s svg text{font:11px Barlow;fill:#c4d3ca}
+.s .pitch{background:repeating-linear-gradient(0deg,#1d5a3f 0 34px,#1a5139 34px 68px);border-radius:6px;position:relative;border:1px solid #2f6b50}
+.s .pl{position:absolute;transform:translate(-50%,-50%);text-align:center;width:96px}
+.s .pl .dot{width:38px;height:38px;border-radius:50%;margin:0 auto 2px;display:grid;place-items:center;font:700 15px "Barlow Condensed";color:#fff;border:2px solid rgba(255,255,255,.6)}
+.s .pl .t{font-size:11.5px;font-weight:600;background:rgba(10,23,18,.8);border-radius:3px;padding:0 4px;display:inline-block}
+.s .gap{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--l)}
+.s .gap .pos{font:700 14px "Barlow Condensed";background:var(--p2);border-radius:4px;text-align:center;padding:4px 0}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+ <h1>Moneyball-Skin für FM27: Entwurf</h1>
+ <p>Statistik und Attribute stehen im Vordergrund. Jeder Wert ist nach Perzentil eingefärbt, jeder Spieler hat einen fairen Wert und eine Abweichung. Drei Bildschirme zum Durchklicken. Alle Spieler und Vereine sind erfunden.</p>
+ <div class="tabs" id="tabs"><button data-v="0" class="on">Spielersuche</button><button data-v="1">Spielerprofil</button><button data-v="2">Kader &amp; Baustellen</button></div>
+</div></header>
+<main class="band" style="padding-top:0"><div class="wrap">
+ <div class="stage" id="stage"><div class="screen" id="scr"></div></div>
+ <div class="sw">
+  <span><i style="background:#0c1f19;border:1px solid #23443a"></i>Grund #0C1F19</span><span><i style="background:#132a22"></i>Panel #132A22</span><span><i style="background:#0f3d2e"></i>Kopfleiste #0F3D2E</span>
+  <span><i style="background:#ff5a36"></i>Moneyball-Signal #FF5A36</span><span><i style="background:#3ccf7f"></i>Stark #3CCF7F</span><span><i style="background:#ff6b4a"></i>Schwach #FF6B4A</span>
+  <span>Schrift: Barlow Condensed (Titel) + Barlow (Werte, Tabellenziffern)</span>
+ </div>
+ <div class="notes">
+  <div><b>Perzentil-Heatmap überall</b><p>Statistikzellen färben sich von Rot (unteres Viertel) über Neutral bis Grün (oberes Viertel), verglichen mit derselben Position. Gute Werte springen sofort ins Auge.</p></div>
+  <div><b>Geld in Signalorange</b><p>Marktwert, fairer Wert und die Abweichung haben eine feste Farbe. Unterbewertete Spieler bekommen ein grünes Plus, überteuerte ein rotes Minus.</p></div>
+  <div><b>Attribute als Balken</b><p>Zahlen bleiben lesbar, der Balken dahinter zeigt den Wert auf einen Blick: ab 15 grün, ab 11 neutral, darunter orange. Schlüsselattribute der Rolle sind markiert.</p></div>
+  <div><b>Was der Skin wirklich kann</b><p>Farben, Schriften, Hintergründe und Tabellenstile setzt der Skin um. Die Bildschirm-Aufteilung hier ist ein Entwurf. Neue Panels und Layouts brauchen Zugriff auf die FM27-Layoutdateien.</p></div>
+ </div>
+</div></main>
+<script>
+{
+const pc=v=>v>=90?'#1f9d5c':v>=75?'#2f7f55':v>=50?'#365a4b':v>=25?'#6b4a3a':'#a23d26';
+const ac=v=>v>=15?'#2fa865':v>=11?'#58766a':'#d0582f';
+const bar=`<div class="bar"><div class="crest">SVA</div><div class="nav"><span>PORTAL</span><span>KADER</span><span>TAKTIK</span><span class="on">MONEYBALL-SCOUTING</span><span>TRAINING</span><span>VEREIN</span></div>
+ <div class="r"><span>Suche</span><span style="color:#cfe0d6">Sa 14.08.2027 · SV Altmark – FC Nordhafen</span><span class="go">Weiter</span></div></div>`;
+const P=[['Jonas Lindqvist','ST','SV Harlingen',22,'Eredivisie',0.52,0.14,38,0.6,0.4,48,1.2,2.9,'+58'],['Mateo Costa','ST','CD Seixal Norte',24,'Liga Portugal',0.47,0.18,44,0.8,0.5,52,2.1,3.0,'+31'],
+ ['Kofi Mensah','ST (C)','IFK Sjöhamn',21,'Allsvenskan',0.44,0.09,31,0.4,0.3,61,0.65,1.4,'+46'],['Nils Berg','AM (L), ST','Brøndal IF',23,'Superliga',0.41,0.21,72,1.1,0.6,39,1.4,2.2,'+12'],
+ ['Diego Romero','ST','CA Pampa Sur',20,'Argentinien',0.39,0.11,29,0.5,0.4,55,0.9,1.6,'+64'],['Emil Hansen','ST','Union Halle',26,'Pro League',0.38,0.12,40,0.7,0.6,58,3.4,4.8,'+8'],
+ ['Arda Kaya','ST','Malmvik FF',25,'Allsvenskan',0.36,0.08,25,0.3,0.2,66,0.8,0.9,'+4'],['Luca Bianchi','ST','Virtus Arcadia',27,'Serie B',0.35,0.15,51,0.9,0.5,47,2.6,2.1,'−24'],
+ ['Samuel Diallo','ST','AS Belcourt',19,'Ligue 2',0.34,0.10,33,0.6,0.7,44,1.1,1.9,'+40'],['Oskar Weber','ST','SC Westerholt',28,'2. Bundesliga',0.33,0.13,46,0.8,0.4,57,1.9,1.4,'−32'],
+ ['Hugo Dubois','ST','RC Lorrain',24,'Ligue 2',0.31,0.17,58,1.0,0.6,41,1.5,1.5,'0'],['Malik Okafor','ST','Go Ahead Zwolde',22,'Eredivisie',0.30,0.07,22,0.4,0.3,63,1.0,1.2,'+18']];
+// Perzentile je Spalte grob aus Rang
+const rk=(i,col,low)=>{const vs=P.map(r=>r[col]).sort((a,b)=>a-b);const r=vs.indexOf(P[i][col]);const v=(r+.5)/vs.length*100;return low?100-v:v};
+const S=[
+()=>`${bar}<div class="sub"><span>Spielersuche</span><span class="on">MB Scouting</span><span>MB Sturm</span><span>MB Kreativ</span><span>MB Abwehr</span><span>Shortlist (7)</span><span style="margin-left:auto">412 Treffer · Filter: MB P2 – Knipser</span></div>
+<div class="body" style="grid-template-columns:220px 1fr">
+ <div class="pn"><div class="pt">Moneyball-Filter</div>
+  <div class="lbl">Phase</div><span class="chip">P1 Regionalliga</span><span class="chip on">P2 2. Liga</span><span class="chip">P3 Bundesliga</span><span class="chip">P4 Spitze</span>
+  <div class="lbl" style="margin-top:8px">Rolle</div><span class="chip on">Knipser</span><span class="chip">Zielspieler</span><span class="chip">Flügel</span><span class="chip">Zehner</span><span class="chip">Box-to-Box</span><span class="chip">Sechser</span><span class="chip">AV</span><span class="chip">IV</span><span class="chip">TW</span>
+  <div class="lbl" style="margin-top:8px">Grenzen</div>
+  ${[['Alter','19–25'],['Marktwert','≤ 1,5 Mio. €'],['Gehalt','≤ 25 Tsd. €/M'],['Minuten','≥ 900'],['xG o. E. / 90','≥ 0,38'],['Schüsse aufs Tor / 90','≥ 1,2']].map(([a,b])=>`<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--l)"><span>${a}</span><b>${b}</b></div>`).join('')}
+  <div class="lbl" style="margin-top:10px">Farbskala (Perzentil)</div>
+  <div style="display:flex;gap:2px;margin-top:4px">${[10,30,60,80,95].map(v=>`<i style="flex:1;height:10px;background:${pc(v)};border-radius:2px"></i>`).join('')}</div>
+  <div style="display:flex;justify-content:space-between" class="mt"><span>schwach</span><span>Top 10 %</span></div>
+ </div>
+ <div class="pn"><div class="pt">Treffer nach xG ohne Elfmeter / 90 <em>Zellfarbe = Perzentil gegen alle Stürmer im Filter</em></div>
+ <table><thead><tr><th>Spieler</th><th>Verein · Liga</th><th>Alter</th><th>xG o.E./90</th><th>xA/90</th><th>xG/Schuss %</th><th>Sch. aufs Tor/90</th><th>Ball&shy;eroberung/90</th><th>Kopfb. %</th><th>Marktwert</th><th>Fairer Wert</th><th>Δ Wert</th></tr></thead><tbody>
+ ${P.map((r,i)=>`<tr class="${i===0?'sel':''}"><td><span class="nm">${r[0]}</span> <span class="mt">${r[1]}</span></td><td>${r[2]} <span class="mt">${r[4]}</span></td><td>${r[3]}</td>
+  <td class="h" style="background:${pc(rk(i,5))}">${r[5].toFixed(2).replace('.',',')}</td><td class="h" style="background:${pc(rk(i,6))}">${r[6].toFixed(2).replace('.',',')}</td>
+  <td class="h" style="background:${pc(rk(i,7))}">${(r[7]/3).toFixed(0)}</td><td class="h" style="background:${pc(rk(i,8))}">${(r[8]*1.6+0.4).toFixed(1).replace('.',',')}</td>
+  <td class="h" style="background:${pc(rk(i,9))}">${(r[9]*6).toFixed(1).replace('.',',')}</td><td class="h" style="background:${pc(rk(i,10))}">${r[10]} %</td>
+  <td>${String(r[11]).replace('.',',')} Mio.</td><td style="color:#ff8a6b">${String(r[12]).replace('.',',')} Mio.</td><td class="${r[13].startsWith('+')?'up':r[13]==='0'?'':'dn'}">${r[13]} %</td></tr>`).join('')}
+ </tbody></table></div></div>`,
+()=>{const A=[['Technik',[['Abschluss',16,1],['Ballannahme',14,1],['Dribbling',13],['Kopfball',12],['Technik',13],['Passen',11],['Fernschüsse',12],['Flanken',8]]],
+ ['Mental',[['Ohne Ball',16,1],['Nervenstärke',15,1],['Antizipation',15,1],['Entscheidungen',13],['Entschlossenheit',16],['Teamwork',12],['Laufbereitschaft',13],['Übersicht',10]]],
+ ['Physis',[['Antritt',15,1],['Schnelligkeit',14],['Beweglichkeit',13],['Kraft',12],['Ausdauer',14],['Sprungkraft',11],['Balance',13],['Grundfitness',15]]]];
+ const K=[['xG o. E. / 90','0,52',96],['Tore / 90','0,61',93],['Schüsse aufs Tor / 90','1,48',84],['Chancenverwertung','24 %',88],['xG pro Schuss','0,19',91],['xA / 90','0,14',58],['Schlüsselpässe / 90','0,9',41],['Dribblings / 90','1,3',62],['Gew. Kopfbälle / 90','1,9',55],['Balleroberungen / 90','2,6',47]];
+ const n=K.length,cx=150,cy=128,R=92,pt=(i,v)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[cx+Math.cos(a)*R*v/100,cy+Math.sin(a)*R*v/100]};
+ const radar=`<svg width="100%" height="300" viewBox="-70 -10 440 276">${[25,50,75,100].map(r=>`<polygon points="${K.map((_,i)=>pt(i,r).join(',')).join(' ')}" fill="none" stroke="#23443a" stroke-width="${r===50?1.5:1}"/>`).join('')}
+  <polygon points="${K.map((k,i)=>pt(i,k[2]).join(',')).join(' ')}" fill="#ff5a36" fill-opacity=".25" stroke="#ff5a36" stroke-width="2"/>${K.map((k,i)=>{const[x,y]=pt(i,118);return`<text x="${x}" y="${y+4}" text-anchor="${Math.abs(x-cx)<8?'middle':x>cx?'start':'end'}">${k[0].split(' /')[0].replace('Gew. ','')}</text>`}).join('')}</svg>`;
+ return`${bar}<div class="sub"><span>Jonas Lindqvist</span><span class="on">Moneyball-Akte</span><span>Übersicht</span><span>Vertrag</span><span>Transfer</span><span>Entwicklung</span><span>Leistung</span></div>
+<div class="body" style="grid-template-rows:88px 1fr">
+ <div class="pn" style="display:grid;grid-template-columns:1.3fr repeat(5,1fr);gap:14px;align-items:center">
+  <div style="display:flex;gap:12px;align-items:center"><div style="width:62px;height:62px;border-radius:6px;background:linear-gradient(160deg,#2a5a47,#16362b);display:grid;place-items:center;font:700 24px 'Barlow Condensed'">JL</div>
+   <div><div class="big" style="font-size:26px">Jonas Lindqvist</div><div class="mt">22 Jahre · ST (C) · SV Harlingen · Eredivisie (Liga-Stärke 77) · Schweden</div><span class="chip on" style="margin-top:4px">Knipser 81</span><span class="chip">Komplett 72</span></div></div>
+  <div><div class="lbl">Moneyball-Score</div><div class="big" style="color:#3ccf7f">81</div><div class="mt">Prognose 2 J.: 87</div></div>
+  <div><div class="lbl">Marktwert</div><div class="big">1,2 Mio.</div><div class="mt">Gehalt 9 Tsd. € / Monat</div></div>
+  <div><div class="lbl">Fairer Wert</div><div class="big" style="color:#ff8a6b">2,9 Mio.</div><div class="mt">laut Modell</div></div>
+  <div><div class="lbl">Abweichung</div><div class="big" style="color:#3ccf7f">+142 %</div><div class="mt">deutlich unterbewertet</div></div>
+  <div><div class="lbl">Vertrag bis</div><div class="big">06/2028</div><div class="mt">2.814 Minuten · Ø 7,21</div></div>
+ </div>
+ <div style="display:grid;grid-template-columns:1.25fr 1fr 0.95fr;gap:10px;min-height:0">
+  <div class="pn"><div class="pt">Attribute <em>● Schlüsselattribut der Rolle Knipser</em></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+   ${A.map(([g,l])=>`<div><div class="lbl" style="margin-bottom:3px">${g}</div>${l.map(([a,v,k])=>`<div class="ab"><div class="bx"><i style="width:${v/20*100}%;background:${ac(v)}"></i><b>${k?'● ':''}${a}</b></div><span class="v">${v}</span></div>`).join('')}</div>`).join('')}</div>
+   <div class="pt" style="margin-top:10px">Scout-Fazit</div><div style="color:#c4d3ca">Abschluss-Profil im Top 5 % der Stürmer im Filter. Kaum am Spielaufbau beteiligt (Schlüsselpässe Perzentil 41). Für 1,2 Mio. € bei 2,9 Mio. € fairem Wert der klarste Kauf der Phase.</div></div>
+  <div class="pn"><div class="pt">Leistung pro 90 <em>Perzentil gegen Stürmer</em></div>${radar}</div>
+  <div class="pn"><div class="pt">Werte & Perzentile <em>Saison 27/28</em></div>${K.map(([k,v,p])=>`<div class="pc"><span>${k}</span><span class="tr"><i style="width:${p}%;background:${pc(p)}"></i></span><span class="n">${v}</span><span class="q">${p}</span></div>`).join('')}
+   <div class="pt" style="margin-top:10px">Vergleichbare Spieler</div>${[['Kofi Mensah','91 %','+46 %'],['Diego Romero','88 %','+64 %'],['Mateo Costa','86 %','+31 %']].map(r=>`<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--l)"><span>${r[0]}</span><span class="mt">Ähnlichkeit ${r[1]}</span><span class="up">${r[2]}</span></div>`).join('')}</div>
+ </div></div>`},
+()=>{const X=[['TW',50,90,58],['LV',14,70,47],['IV',37,74,71],['IV',63,74,66],['RV',86,70,62],['DM',50,56,69],['ZM',33,44,52],['ZM',67,44,74],['LF',16,24,77],['ST',50,16,63],['RF',84,24,41]];
+ return`${bar.replace('class="on">MONEYBALL-SCOUTING','>MONEYBALL-SCOUTING').replace('<span>KADER</span>','<span class="on">KADER</span>')}<div class="sub"><span class="on">Moneyball-Kader</span><span>Übersicht</span><span>Verträge</span><span>Kaderplanung</span><span style="margin-left:auto">Budget: 1,8 Mio. € Transfer · 14 Tsd. € / Monat Gehaltsrahmen frei</span></div>
+<div class="body" style="grid-template-columns:330px 1fr 270px">
+ <div class="pn"><div class="pt">Startelf nach Moneyball-Score <em>Liga-Schnitt 2. Liga = 60</em></div>
+  <div class="pitch" style="height:600px">${X.map(([p,x,y,s])=>`<div class="pl" style="left:${x}%;top:${y}%"><div class="dot" style="background:${s>=70?'#1f9d5c':s>=60?'#4f6b5f':'#c8371e'}">${s}</div><div class="t">${p}</div></div>`).join('')}</div></div>
+ <div class="pn"><div class="pt">Kader <em>Spalten aus der View „MB Kader“</em></div><table><thead><tr><th>Spieler</th><th>Pos.</th><th>Alter</th><th>Score</th><th>Min.</th><th>Ø</th><th>xG/90</th><th>xA/90</th><th>Prog. P.</th><th>Tack./90</th><th>Marktwert</th><th>Vertrag</th></tr></thead><tbody>
+  ${[['R. Albers','ST',29,63,2410,'6,92','0,31','0,08','14','0,4','0,9 Mio.','2028'],['T. Ferreira','RF',31,41,1980,'6,61','0,12','0,09','22','0,5','0,4 Mio.','2027'],['L. Keller','LF',23,77,2650,'7,24','0,28','0,22','61','0,7','2,1 Mio.','2029'],['M. Novak','ZM',24,74,2720,'7,10','0,09','0,18','142','1,6','1,6 Mio.','2028'],['P. Schulte','ZM',30,52,1640,'6,70','0,05','0,07','71','1,4','0,5 Mio.','2027'],['A. Haddad','DM',26,69,2800,'7,02','0,04','0,06','118','2,4','1,1 Mio.','2029'],['J. Petersen','IV',25,71,2900,'7,05','0,06','0,02','96','1,8','1,3 Mio.','2028'],['B. Ward','IV',28,66,2630,'6,94','0,05','0,01','74','1,7','0,8 Mio.','2027'],['N. Quinn','LV',32,47,2210,'6,66','0,02','0,05','58','1,3','0,2 Mio.','2027'],['E. Moreau','RV',22,62,2340,'6,88','0,03','0,12','81','2,0','0,9 Mio.','2030'],['V. Strand','TW',27,58,3060,'6,79','–','–','–','–','0,6 Mio.','2028']]
+  .map(r=>`<tr><td class="nm">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="h" style="background:${r[3]>=70?'#1f9d5c':r[3]>=60?'#365a4b':'#a23d26'}">${r[3]}</td>${r.slice(4).map(v=>`<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>
+  <div class="mt" style="margin-top:8px">Rot = unter dem Liga-Schnitt der Position. Sortiert nach Position.</div></div>
+ <div class="pn"><div class="pt">Baustellen <em>größte Lücke zuerst</em></div>
+  ${[['RF','T. Ferreira 41','−19',''],['LV','N. Quinn 47 · 32 J.','−13','Vertrag endet 2027 → ablösefrei ersetzen'],['ZM','P. Schulte 52','−8','']].map(([p,n,d,h])=>`<div class="gap"><div class="pos">${p}</div><div><b>${n}</b><div class="mt">${h||'Filter: MB P2 – '+(p==='RF'?'Flügelstürmer':'Box-to-Box')}</div></div><div class="dn">${d}</div></div>`).join('')}
+  <div class="pt" style="margin-top:12px">Verkaufen</div>
+  ${[['R. Albers','29 J., Wert auf dem Höhepunkt','0,9 Mio.'],['N. Quinn','32 J., läuft aus','0,2 Mio.']].map(r=>`<div class="gap" style="grid-template-columns:1fr auto"><div><b>${r[0]}</b><div class="mt">${r[1]}</div></div><div style="color:#ff8a6b">${r[2]}</div></div>`).join('')}
+  <div class="pt" style="margin-top:12px">Bilanz der Saison</div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><div><div class="lbl">Ausgaben</div><div class="big" style="font-size:24px">0,6 Mio.</div></div><div><div class="lbl">Einnahmen</div><div class="big" style="font-size:24px;color:#3ccf7f">2,4 Mio.</div></div></div>
+ </div></div>`}];
+let cur=0;
+const scr=document.getElementById('scr'),stage=document.getElementById('stage');
+function fit(){const w=stage.clientWidth,k=w/1280;stage.style.height=720*k+'px';scr.style.transform=`scale(${k})`}
+function show(i){cur=i;scr.innerHTML=`<div class="s">${S[i]()}</div>`;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',+b.dataset.v===i))}
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(+b.dataset.v)});
+const ro=new ResizeObserver(fit);ro.observe(stage);show(0);fit();
+}
+</script>
+</body>
+</html>
