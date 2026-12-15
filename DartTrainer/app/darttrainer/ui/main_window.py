@@ -7,10 +7,12 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem
 
 from .. import __version__
 from ..core.paths import db_path
+from .analysis_page import AnalysisPage
 from .auto_calibration_page import AutoCalibrationPage
 from .calibration_page import CalibrationPage
 from .live_page import LivePage
 from .settings_page import SettingsPage
+from .training_page import TrainingPage
 
 STYLE = """
 QWidget { background: #1b1f24; color: #e6e6e6; font-size: 13px; }
@@ -22,6 +24,9 @@ QLabel#logo { font-size: 19px; font-weight: bold; color: #2ecc71; padding: 14px 
               background: #14171b; }
 QLabel#camTitle { color: #b8c2cc; font-size: 12px; }
 QLabel#info, QLabel#hint { color: #b8c2cc; }
+QTableWidget { background: #232931; gridline-color: #333b45; border: 1px solid #333b45; }
+QHeaderView::section { background: #2b323b; color: #b8c2cc; border: none; padding: 5px; }
+QScrollArea { border: none; }
 QLabel#bigResult { background: #232931; border-radius: 6px; padding: 10px; }
 QPushButton { background: #2b323b; border: 1px solid #3a434e; border-radius: 5px; padding: 7px 12px; }
 QPushButton:hover { background: #343d48; }
@@ -63,10 +68,11 @@ class CalibrationTabs(QTabWidget):
 
 PAGES = [
     ("Live-Kameras", True),
+    ("Training", True),
+    ("Analyse & Coach", True),
     ("Kalibrierung", True),
     ("Einstellungen", True),
-    ("Training (Schritt 3)", False),
-    ("Statistik (Schritt 4)", False),
+    ("Spiele (folgen)", False),
 ]
 
 
@@ -81,7 +87,10 @@ class MainWindow(QMainWindow):
         self.live = LivePage(cameras)
         self.calibration = CalibrationTabs(cameras)
         self.settings = SettingsPage(cameras)
-        self.pages = [self.live, self.calibration, self.settings]
+        self.training = TrainingPage(cameras.db)
+        self.analysis = AnalysisPage(cameras.db)
+        self.training.showAnalysis.connect(self.open_analysis)
+        self.pages = [self.live, self.training, self.analysis, self.calibration, self.settings]
 
         self.stack = QStackedWidget()
         for p in self.pages:
@@ -94,6 +103,7 @@ class MainWindow(QMainWindow):
         self.nav.setObjectName("nav")
         self.nav.setFixedWidth(200)
         self.nav.setIconSize(QSize(0, 0))
+        self.nav.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         for title, enabled in PAGES:
             item = QListWidgetItem(title)
             if not enabled:
@@ -125,8 +135,14 @@ class MainWindow(QMainWindow):
         self.timer.start(33)  # ~30 Bilder/s in der Anzeige
 
         # Ohne zugewiesene Kamera direkt in die Einstellungen
-        start = 0 if any(c.assigned for c in cameras.configs) else 2
-        self.nav.setCurrentRow(start)
+        self.show_page(self.live if any(c.assigned for c in cameras.configs) else self.settings)
+
+    def show_page(self, page) -> None:
+        self.nav.setCurrentRow(self.pages.index(page))
+
+    def open_analysis(self, target: str) -> None:
+        self.show_page(self.analysis)
+        self.analysis.select_target(target)
 
     def _switch(self, row: int) -> None:
         if 0 <= row < len(self.pages):

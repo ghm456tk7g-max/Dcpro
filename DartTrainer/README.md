@@ -36,9 +36,26 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
    jeweils genau auf dem Draht zwischen **20|1** (oben), **6|10** (rechts), **3|19** (unten), **11|14** (links).
    Lupe, Standbild, Ziehen mit der Maus und Pfeiltasten (0,5 px) helfen beim Feinjustieren.
    Das gelbe Raster muss danach exakt auf den Drähten liegen → **Kalibrierung speichern**.
-3. **Live-Kameras:** Ins Bild einer Kamera klicken → das Segment wird angezeigt und derselbe Board-Punkt
+3. **Training:** Ziel (z. B. T20, D16, Bull) und Umfang (33/66/99/150 Darts) wählen. Bis die automatische
+   Dart-Erkennung fertig ist, trägst du jeden Dart per Klick auf die Stelle im virtuellen Board ein.
+   Nach je 33 Darts und am Ende gibt der Coach eine Bilanz.
+4. **Analyse & Coach:** Heatmap aller Darts (filterbar nach Zeitraum und Ziel), Zielpunkt, Mittelpunkt
+   deines Trefferbilds und Streu-Ellipse, Kennzahlen pro Ziel und konkrete Tipps.
+5. **Live-Kameras:** Ins Bild einer Kamera klicken → das Segment wird angezeigt und derselbe Board-Punkt
    in den anderen Kameras markiert. Liegen die türkisen Markierungen überall an derselben Stelle,
    ist die Kalibrierung gut.
+
+## Der Coach – was er auswertet
+
+Alles lokal, auf Basis der exakten X/Y-Position jedes Darts:
+
+- **Trefferquote** pro Ziel mit grober Einordnung (Einsteiger … Profi-Bereich) und „richtige Zahl“-Quote
+- **Systematische Verschiebung** (z. B. „8 mm links, 3 mm zu tief“) – nur wenn statistisch gesichert –
+  mit typischen Ursachen und Korrektur (Stand statt Arm korrigieren, Loslass-Zeitpunkt …)
+- **Form der Streuung:** vor allem in der Höhe (Timing/Tempo) oder seitlich (Richtung/Ellbogen)
+- **Dart 1 vs. Dart 3** und **Ermüdung** im Verlauf einer Session (F-Test, keine Zufallsmeldungen)
+- **Doppel:** Anteil der Darts außerhalb des Boards → Zielpunkt nach innen legen
+- **Häufigstes Nachbarfeld**, **Trend über Sessions**, passende **Übungsvorschläge**
 
 ## Projektstruktur (für Entwicklung)
 
@@ -50,10 +67,13 @@ DartTrainer/
 │  ├─ requirements.txt          feste Versionen
 │  ├─ assets/darttrainer.ico
 │  └─ darttrainer/
-│     ├─ core/     board.py (Geometrie & Segment-Zuordnung), database.py (SQLite), paths.py
+│     ├─ core/     board.py (Geometrie & Segment-Zuordnung), targets.py (Zielfelder), throws.py (Würfe),
+│     │            database.py (SQLite), paths.py
+│     ├─ analysis/ coach.py (Auswertung & Tipps)
 │     ├─ vision/   camera.py (3 Kamera-Threads, DirectShow), devices.py (Kameranamen),
 │     │            calibration.py (Homographie), autocalib.py (Auto-Kalibrierung), synthetic.py (Testbilder)
-│     ├─ ui/       main_window, live_page, calibration_page, settings_page, video_view, board_widget
+│     ├─ ui/       main_window, live_page, training_page, analysis_page, auto_calibration_page,
+│     │            calibration_page, settings_page, video_view, board_widget, heatmap, coach_widgets
 │     └─ selftest.py
 └─ tools/
    ├─ build_template.bat        Vorlage des Build-Skripts
@@ -68,6 +88,7 @@ Windows-Rechner aus und stellt die fertige `DartTrainer.exe` als Artifact bereit
 
 - [x] **Schritt 1:** Build-System, 3 Kameras, Kamera-Auswahl, 4-Punkt-Kalibrierung, Klick-Test
 - [x] **Schritt 1b:** Zentrale Auto-Kalibrierung aller 3 Kameras (Board als Kalibrierobjekt)
+- [x] **Schritt 1c:** Sektor-Training (Eingabe per Klick), Analyse mit Heatmap, lokaler Coach mit Tipps
 - [ ] **Schritt 2:** Dart-Erkennung (Differenzbild, CLAHE, Spitzen-Analyse, 3-Kamera-Fusion, Ziehen-Erkennung,
       Korrektur per Klick aufs virtuelle Board)
 - [ ] **Schritt 3:** Spiele: X01 mit Checkout-Vorschlägen und Bot, Bob's 27, Around the Clock, Catch 40, JDC, Cricket,

@@ -76,6 +76,18 @@ def _run() -> None:
     rot = calib.rotated(calib.Calibration(res.image_points(), (1280, 720)), 1280, 720, 36.0)
     _check("Kalibrierung drehen", rot is not None and rot.complete)
 
+    # 2c) Coach erkennt eine eingebaute Tendenz (10 mm links auf T20)
+    from .analysis import coach
+    from .core import targets
+    from .core.throws import Throw
+
+    ax, ay = targets.aim_point("T20")
+    fake = [Throw(i, 1, i // 3 + 1, i % 3 + 1, ax - 10 + rng.normal(0, 7), ay + rng.normal(0, 7), "", 0, "T20", "")
+            for i in range(99)]
+    report = coach.analyze(fake)
+    _check("Coach: Tendenz links erkannt", any("links" in t.title for t in report.tips),
+           f"{[t.title for t in report.tips][:4]}")
+
     # 3) Datenbank
     with tempfile.TemporaryDirectory() as tmp:
         db = Database(os.path.join(tmp, "t.db"))
@@ -93,6 +105,7 @@ def _run() -> None:
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     from PySide6.QtWidgets import QApplication
 
+    from .core.throws import ThrowStore
     from .ui.main_window import MainWindow
     from .vision.camera import SYNTHETIC_BASE, CameraManager
 
@@ -107,14 +120,14 @@ def _run() -> None:
         cams.start_all()
         win = MainWindow(cams)
         win.show()
-        for row in (1, 2, 0):
-            win.nav.setCurrentRow(row)
+        for page in (win.calibration, win.settings, win.training, win.analysis, win.live):
+            win.show_page(page)
             t_end = time.monotonic() + 0.8
             while time.monotonic() < t_end:
                 app.processEvents()
                 time.sleep(0.01)
         # zentraler Knopf: alle 3 Kameras automatisch kalibrieren
-        win.nav.setCurrentRow(1)
+        win.show_page(win.calibration)
         win.calibration.setCurrentIndex(0)
         win.calibration.auto.start()
         t_end = time.monotonic() + 20
@@ -123,6 +136,19 @@ def _run() -> None:
             time.sleep(0.01)
         done = [c.calib().complete for c in cams.configs]
         _check("Auto-Kalibrierung über Oberfläche", all(done), f"{done}")
+        # Training per Klick + Coach-Auswertung
+        win.show_page(win.training)
+        win.training.count_box.setCurrentIndex(0)  # 33 Darts
+        win.training.start()
+        ax, ay = targets.aim_point("T20")
+        for i in range(33):
+            win.training._on_board(ax - 10 + rng.normal(0, 6), ay + rng.normal(0, 6))
+        app.processEvents()
+        n = len(ThrowStore(db).query(target="T20"))
+        _check("Training speichert Darts", n == 33, f"{n} Darts")
+        win.open_analysis("T20")
+        app.processEvents()
+        _check("Analyse-Seite", win.analysis.table.rowCount() == 1)
         frames = [s.latest()[1] for s in cams.streams if s]
         _check("Kamerastreams", len(frames) == 3 and all(f > 0 for f in frames), f"Frames {frames}")
         win.close()

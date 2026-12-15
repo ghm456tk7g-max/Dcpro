@@ -2,6 +2,9 @@
 später für manuelle Korrekturen per Klick verwendet."""
 from __future__ import annotations
 
+import math
+
+import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QSizePolicy, QWidget
@@ -24,6 +27,10 @@ class BoardWidget(QWidget):
         self.show_calibration_points = False
         self.hits: list[tuple[float, float]] = []
         self.cameras: list[tuple[float, str, bool]] = []  # (Winkel, Beschriftung, hervorgehoben)
+        self.heat = None             # QImage (heatmap.heat_image), deckt ±R_BOARD ab
+        self.aim: tuple[float, float] | None = None       # Zielpunkt (mm)
+        self.group: tuple[float, float, list] | None = None  # Mittelpunkt + Kovarianz (Streu-Ellipse)
+        self.dim_board = False       # Board abdunkeln, damit die Heatmap besser sichtbar ist
 
     def _geom(self) -> tuple[float, float, float]:
         side = min(self.width(), self.height())
@@ -71,6 +78,35 @@ class BoardWidget(QWidget):
             c = self._m(*board.polar_mm(board.sector_angle_deg(number), 197))
             r = 22 * s
             p.drawText(QRectF(c.x() - r, c.y() - r, 2 * r, 2 * r), Qt.AlignmentFlag.AlignCenter, str(number))
+
+        if self.dim_board:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(0, 0, 0, 120))
+            p.drawEllipse(QPointF(cx, cy), board.R_BOARD * s, board.R_BOARD * s)
+        if self.heat is not None:
+            r = board.R_BOARD * s
+            p.drawImage(QRectF(cx - r, cy - r, 2 * r, 2 * r), self.heat)
+        if self.aim is not None:
+            a = self._m(*self.aim)
+            p.setPen(QPen(QColor("#ffffff"), 2))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawLine(QPointF(a.x() - 8, a.y()), QPointF(a.x() + 8, a.y()))
+            p.drawLine(QPointF(a.x(), a.y() - 8), QPointF(a.x(), a.y() + 8))
+        if self.group is not None:
+            gx, gy, cov = self.group
+            vals, vecs = np.linalg.eigh(np.array(cov, float))
+            vals = np.sqrt(np.maximum(vals, 0))
+            ang = math.degrees(math.atan2(vecs[1, 1], vecs[0, 1]))
+            c = self._m(gx, gy)
+            p.save()
+            p.translate(c)
+            p.rotate(-ang)
+            p.setPen(QPen(QColor("#ff4081"), 2, Qt.PenStyle.DashLine))
+            p.drawEllipse(QPointF(0, 0), vals[1] * s, vals[0] * s)
+            p.restore()
+            p.setPen(QPen(QColor("#000"), 1))
+            p.setBrush(QColor("#ff4081"))
+            p.drawEllipse(c, 5, 5)
 
         if self.show_calibration_points:
             for i, (_, (x, y)) in enumerate(board.CALIBRATION_POINTS):
