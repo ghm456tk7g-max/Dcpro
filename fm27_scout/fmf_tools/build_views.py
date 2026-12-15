@@ -30,21 +30,56 @@ COLS = {
     "chalkboard-stats-shots-per90": (60, False),
     "chalkboard-stats-shots-on-target-ratio": (60, False),
     "chalkboard-stats-converstion-rate": (63, False),  # Tippfehler stammt aus FM selbst
-    "chalkboard-stats-possession-won-per90": (107, False),
+    "chalkboard-stats-possession-won-per90": (90, False),
+    # aus der FM27-Kaderansicht
+    "position": (103, True),
+    "wage": (90, True),
+    "chalkboard-stats-expected-goals-prevented": (60, False),
+    "chalkboard-stats-expected-goals-prevented-per90": (60, False),
+    "chalkboard-stats-expected-save-percentage": (60, False),
+    "chalkboard-stats-save-ratio": (60, False),
+    "chalkboard-stats-pass-completion-ratio": (60, False),
+    "chalkboard-stats-progressive-passes": (60, False),
+    "chalkboard-stats-tackles-completed-per90": (60, False),
+    "chalkboard-stats-interceptions-per90": (60, False),
+    "chalkboard-stats-clearances-per90": (60, False),
+    "chalkboard-stats-headers-won-per90": (70, False),
+    "expected-assists-per90": (56, False),
+    "chalkboard-stats-key-passes-per90": (60, False),
+    "chalkboard-stats-dribbles-made-per90": (60, False),
+    "chalkboard-stats-crosses-completion-ratio": (60, False),
 }
 
 BASE = ["portrait-name", "scouted-best-position-and-role", "age", "nation-small-player-search", "club-player-search",
         "transfer-value", "context-contract-weekly-wage", "contract-expiry-date", "stats-minutes", "average-rating"]
 
+SEARCH = "PlayerSearchResultsViewCollection"
+SQUAD = "FirstTeamSquadAndYouthTeamSquadCollection"
+XG, XA, PROG, PASS = ("non-penalty-expected-goals-per90", "expected-assists-per90", "chalkboard-stats-progressive-passes",
+                      "chalkboard-stats-pass-completion-ratio")
+TCK, INT, HDR, WON = ("chalkboard-stats-tackles-completed-per90", "chalkboard-stats-interceptions-per90",
+                      "chalkboard-stats-headers-won-per90", "chalkboard-stats-possession-won-per90")
+
+# Name -> (Bildschirm, Spalten)
 VIEWS = {
-    "MB Sturm": BASE + ["non-penalty-expected-goals-per90", "stats-goals-per90", "chalkboard-stats-shots-per90",
-                        "chalkboard-stats-shots-on-target-ratio", "chalkboard-stats-converstion-rate",
-                        "chalkboard-stats-expected-goals-per-shot", "chalkboard-stats-possession-won-per90"],
-    "MB Scouting": BASE + ["world-reputation", "non-penalty-expected-goals-per90", "stats-goals-per90",
-                           "chalkboard-stats-possession-won-per90"],
-    "MB Vertraege": ["portrait-name", "scouted-best-position-and-role", "age", "club-player-search", "contract-expiry-date",
-                     "context-contract-weekly-wage", "transfer-value", "world-reputation", "stats-minutes",
-                     "average-rating"],
+    "MB Scouting": (SEARCH, BASE + [XG, XA, PROG, PASS, TCK, INT, HDR, WON]),
+    "MB Sturm": (SEARCH, BASE + [XG, "stats-goals-per90", "chalkboard-stats-shots-per90",
+                                 "chalkboard-stats-shots-on-target-ratio", "chalkboard-stats-converstion-rate",
+                                 "chalkboard-stats-expected-goals-per-shot", XA, HDR, WON]),
+    "MB Kreativ": (SEARCH, BASE + [XA, "chalkboard-stats-key-passes-per90", "chalkboard-stats-dribbles-made-per90",
+                                   "chalkboard-stats-crosses-completion-ratio", PROG, XG, "stats-goals-per90"]),
+    "MB Mittelfeld": (SEARCH, BASE + [PROG, PASS, "chalkboard-stats-key-passes-per90", TCK, INT, WON, XA]),
+    "MB Abwehr": (SEARCH, BASE + [HDR, INT, TCK, "chalkboard-stats-clearances-per90", WON, PASS, PROG,
+                                  "chalkboard-stats-crosses-completion-ratio"]),
+    "MB Torwart": (SEARCH, BASE + ["chalkboard-stats-expected-goals-prevented-per90",
+                                   "chalkboard-stats-expected-goals-prevented", "chalkboard-stats-expected-save-percentage",
+                                   "chalkboard-stats-save-ratio", PASS]),
+    "MB Vertraege": (SEARCH, ["portrait-name", "scouted-best-position-and-role", "age", "club-player-search",
+                              "contract-expiry-date", "context-contract-weekly-wage", "transfer-value", "world-reputation",
+                              "stats-minutes", "average-rating"]),
+    "MB Kader": (SQUAD, ["position", "portrait-name", "age", "wage", "transfer-value", "stats-minutes", "average-rating",
+                         XG, XA, "chalkboard-stats-key-passes-per90", PROG, PASS, TCK, INT, HDR, WON,
+                         "chalkboard-stats-expected-goals-prevented-per90", "chalkboard-stats-save-ratio"]),
 }
 
 # Metadaten-Datei (_data/details.aom) wie in FM27-Exporten; nur Name und Autor werden ersetzt.
@@ -59,11 +94,11 @@ def column(cid):
         "m_optionalConfigCondition": {"m_path": ""}}}
 
 
-def view_file(name, cols):
+def view_file(name, cols, coll=SEARCH):
     inner = {"m_viewName": {"GameID": 0}, "m_requirements": [], "m_optionalConfigCondition": {"m_path": ""},
              "m_tableConfig": [column(c) for c in cols], "m_overwriteFooterSettings": False,
              "m_footerParameters": [], "m_footerColumns": []}
-    outer = {"ViewSettingsCollectionName": "PlayerSearchResultsViewCollection", "SerialisedName": name, "Version": 1,
+    outer = {"ViewSettingsCollectionName": coll, "SerialisedName": name, "Version": 1,
              "ViewData": json.dumps(inner, separators=(",", ":"))}
     return fmf.view_bytes(outer)
 
@@ -74,21 +109,21 @@ def aom(name, author="fm27scout"):
             + AOM_TAIL)
 
 
-def build(name, cols):
+def build(name, cols, coll=SEARCH):
     extra = bytes.fromhex("00096e88f1ffffff00096e88f1ffffff")
     f = lambda n, e: {"name": n, "ext": e, "off": 0, "csize": 0, "size": 0, "extra": extra}
     tree = {"name": name, "files": [f("image", ".img"), f(name, ".view")],
             "dirs": [{"name": "_data", "files": [f("details", ".aom")], "dirs": []}]}
-    files = {"image.img": b"\x01" + b"\x00" * 9, name + ".view": view_file(name, cols), "_data/details.aom": aom(name)}
+    files = {"image.img": b"\x01" + b"\x00" * 9, name + ".view": view_file(name, cols, coll), "_data/details.aom": aom(name)}
     return fmf.pack(tree, files, order=["_data/details.aom", "image.img", name + ".view"])
 
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "views"
     os.makedirs(out, exist_ok=True)
-    for name, cols in VIEWS.items():
+    for name, (coll, cols) in VIEWS.items():
         path = os.path.join(out, name.replace(" ", "_") + ".fmf")
-        data = build(name, cols)
+        data = build(name, cols, coll)
         _, files, _ = fmf.unpack(data)  # Selbsttest
         assert len(json.loads(fmf.view_json(files[name + ".view"])["ViewData"])["m_tableConfig"]) == len(cols)
         open(path, "wb").write(data)
