@@ -77,6 +77,21 @@ class ThrowStore:
             opts["result"] = result
             self.db.conn.execute("UPDATE sessions SET options=? WHERE id=?", (json.dumps(opts), session_id))
 
+    def results(self, mode: str) -> list[tuple[str, dict]]:
+        """Abgeschlossene Sessions eines Modus mit gespeichertem Ergebnis: [(Startzeit, Ergebnis), …]."""
+        with self.db._lock:
+            rows = self.db.conn.execute("SELECT started_at, options FROM sessions WHERE mode=? ORDER BY id",
+                                        (mode,)).fetchall()
+        out = []
+        for started, opts in rows:
+            try:
+                res = json.loads(opts).get("result")
+            except ValueError:
+                res = None
+            if res:
+                out.append((started, res))
+        return out
+
     def update_code(self, throw_id: int, code: str) -> None:
         with self.db._lock, self.db.conn:
             self.db.conn.execute("UPDATE throws SET x_mm=NULL, y_mm=NULL, segment=?, score=?, corrected=1 WHERE id=?",

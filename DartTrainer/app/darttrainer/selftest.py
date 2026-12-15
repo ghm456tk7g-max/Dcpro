@@ -133,6 +133,36 @@ def _run() -> None:
     bot_avg = sum(avgs) / len(avgs)
     _check("X01 Bot-Stärke (Ziel 65)", 57 < bot_avg < 76, f"Ø {bot_avg:.1f}")
 
+    # 2e) Trainingsspiele
+    from .core import drills
+
+    b = drills.Bobs27()
+    for v in (["D1", "M", "D1"], ["M", "M", "M"]):
+        for c in v:
+            b.add(c)
+        b.close_visit()
+    _check("Bob's 27 Wertung", b.state().score == 27 + 4 - 4 and b.state().target == "D3", str(b.state().score))
+    c40 = drills.Catch40()
+    for v in (["T7", "D20"], ["T20", "M", "S2"], ["T20", "M", "D1"]):
+        for c in v:
+            c40.add(c)
+        c40.close_visit()
+    _check("Catch 40 Wertung", c40.state().score == 4 and "63" in c40.state().info, c40.state().info)
+    j = drills.JDCChallenge()
+    for c in ("S10", "D10", "T10"):
+        j.add(c)
+    _check("JDC Shanghai-Bonus", j.state().score == 160, str(j.state().score))
+    for key, cls in drills.DRILLS.items():
+        d, bot, n = cls(), x01.Bot(60, 3), 0
+        while not d.state().over and n < 400:
+            st = d.state()
+            if st.visit_closed:
+                d.close_visit()
+            else:
+                d.add(bot.throw(st.target)[0])
+            n += 1
+        _check(f"Trainingsspiel {cls.name} spielbar", d.state().over, f"{d.state().score} {d.state().score_label}")
+
     # 3) Datenbank
     with tempfile.TemporaryDirectory() as tmp:
         db = Database(os.path.join(tmp, "t.db"))
@@ -215,6 +245,27 @@ def _run() -> None:
         _check("X01 Spiel per Klick", win.x01.game.over and res is not None and '"won": true' in res[0],
                f"{win.x01.game.stats(0).darts} Darts")
         win.x01.auto_cb.setChecked(True)
+        # Trainingsspiel per Klick: Around the Clock komplett
+        from .ui import drills_page
+
+        drills_page.COMMIT_DELAY_MS = 10
+        win.show_page(win.drills)
+        win.drills.auto_cb.setChecked(False)
+        win.drills.game_box.setCurrentIndex(list(drills.DRILLS).index("atc"))
+        win.drills.start()
+        for _ in range(80):
+            st = win.drills.drill.state()
+            if st.over:
+                break
+            if not st.visit_closed:
+                win.drills._on_board(*targets.aim_point(st.target))
+            t_end = time.monotonic() + 0.03
+            while time.monotonic() < t_end:
+                app.processEvents()
+        st = win.drills.drill.state()
+        _check("Around the Clock per Klick", st.over and st.score == 21 and "21 Darts" in win.drills.best.text(),
+               win.drills.best.text())
+        win.drills.auto_cb.setChecked(True)
 
         # Automatische Erkennung live: 3 Demo-Würfe, dann Darts ziehen
         from .vision import engine as eng

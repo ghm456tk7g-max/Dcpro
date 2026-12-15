@@ -62,7 +62,7 @@ def _setup_cost(code: str) -> float:
     if code.startswith("S"):
         return 1.0 if code in ("S20", "S19", "S18", "S16") else 1.5
     if code.startswith("T"):
-        return {"T20": 2.6, "T19": 2.7, "T18": 3.0, "T17": 3.0, "T16": 3.1}.get(code, 3.6)
+        return {"T20": 2.6, "T19": 2.7, "T18": 3.0, "T17": 3.0, "T16": 2.95}.get(code, 3.6)
     if code == "SB":
         return 5.0
     if code == "DB":

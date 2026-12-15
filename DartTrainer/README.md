@@ -49,9 +49,18 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
    Klick aufs Board, „Miss“ für Darts neben das Board, ⏎ schließt eine Aufnahme ab. Korrektur wie im Training.
    Statistik je Spiel: Average, First 9, Checkout-Quote, höchstes Finish, bestes Leg, 100+/140+/180.
    Deine Darts landen mit Position und angepeiltem Feld in der Datenbank (fließen in Heatmap und Coach ein).
-5. **Analyse & Coach:** Heatmap aller Darts (filterbar nach Zeitraum und Ziel), Zielpunkt, Mittelpunkt
+5. **Trainingsspiele:**
+   - **Bob's 27** – 3 Darts je Doppel D1 … D20 und Bull, Start 27, Treffer +Doppelwert, keiner −Doppelwert
+     (Variante „bis zum Ende“ spielt auch im Minus weiter).
+   - **Around the Clock** – 1 bis 20 und Bull, gezählt werden die Darts (jedes Feld, nur Doppel, nur Triple,
+     oder Doppel/Triple springen 2/3 Zahlen weiter).
+   - **Catch 40** – Finishes 61 bis 100 mit je 6 Darts; Check mit 2 Darts = 3, mit 3 = 2, mit 4–6 = 1 Punkt.
+   - **JDC Challenge** – Shanghai 10–15, je 1 Dart auf alle Doppel + Bull (50 je Treffer), Shanghai 15–20.
+   Das nächste Ziel wird groß angezeigt und auf dem Board markiert, bei Catch 40 inkl. Checkout-Weg. Bestwert,
+   Schnitt und letzte Ergebnisse je Spiel stehen unten. Eingabe/Korrektur wie im Training.
+6. **Analyse & Coach:** Heatmap aller Darts (filterbar nach Zeitraum und Ziel), Zielpunkt, Mittelpunkt
    deines Trefferbilds und Streu-Ellipse, Kennzahlen pro Ziel und konkrete Tipps.
-6. **Live-Kameras:** Oben der Status der Erkennung (**Bereit – werfen** / **Darts ziehen**) mit den Darts
+7. **Live-Kameras:** Oben der Status der Erkennung (**Bereit – werfen** / **Darts ziehen**) mit den Darts
    der Aufnahme; erkannte Darts werden in allen Kamerabildern markiert. Hängt die Erkennung, setzt
    **„Board leer / Weiter“** sie zurück. Mit Testbild-Kameras wirft **„Demo-Wurf“** virtuelle Darts.
    Ins Bild einer Kamera klicken → das Segment wird angezeigt und derselbe Board-Punkt
@@ -95,13 +104,14 @@ DartTrainer/
 │  ├─ assets/darttrainer.ico
 │  └─ darttrainer/
 │     ├─ core/     board.py (Geometrie & Segment-Zuordnung), targets.py (Zielfelder), throws.py (Würfe),
-│     │            x01.py (Regeln, Checkout-Wege, Bot, Statistik),
+│     │            x01.py (Regeln, Checkout-Wege, Bot, Statistik), drills.py (Trainingsspiele),
 │     │            database.py (SQLite), paths.py
 │     ├─ analysis/ coach.py (Auswertung & Tipps)
 │     ├─ vision/   camera.py (3 Kamera-Threads, DirectShow), devices.py (Kameranamen),
 │     │            calibration.py (Homographie), autocalib.py (Auto-Kalibrierung), synthetic.py (Testbilder),
 │     │            detector.py (Änderung & Dart-Achse pro Kamera), fusion.py (Achsen-Schnitt), engine.py (Ablauf)
-│     ├─ ui/       main_window, live_page, training_page, x01_page, analysis_page, auto_calibration_page,
+│     ├─ ui/       main_window, live_page, training_page, x01_page, drills_page,
+│     │            analysis_page, auto_calibration_page,
 │     │            calibration_page, settings_page, video_view, board_widget, heatmap, coach_widgets
 │     └─ selftest.py
 └─ tools/
@@ -122,5 +132,5 @@ Windows-Rechner aus und stellt die fertige `DartTrainer.exe` als Artifact bereit
       Ziehen-Erkennung, Korrektur per Klick aufs virtuelle Board)
 - [ ] **Schritt 2b:** Feintuning mit echten Kameras (Log-Datei auswerten, Schwellen anpassen)
 - [x] **Schritt 3:** X01 mit Checkout-Vorschlägen, Bot und Match-Statistik
-- [ ] **Schritt 3b:** Trainingsspiele: Bob's 27, Around the Clock, Catch 40, JDC
+- [x] **Schritt 3b:** Trainingsspiele: Bob's 27, Around the Clock, Catch 40, JDC Challenge
 - [ ] **Schritt 4:** Statistik: Heatmaps, Averages, Doppelquote, Fortschrittskurven

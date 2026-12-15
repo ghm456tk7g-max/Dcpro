@@ -14,6 +14,7 @@ from .calibration_page import CalibrationPage
 from .live_page import LivePage
 from .settings_page import SettingsPage
 from .training_page import TrainingPage
+from .drills_page import DrillsPage
 from .x01_page import X01Page
 
 STYLE = """
@@ -72,10 +73,10 @@ PAGES = [
     ("Live-Kameras", True),
     ("Training", True),
     ("X01", True),
+    ("Trainingsspiele", True),
     ("Analyse & Coach", True),
     ("Kalibrierung", True),
     ("Einstellungen", True),
-    ("Trainingsspiele (folgen)", False),
 ]
 
 
@@ -93,16 +94,14 @@ class MainWindow(QMainWindow):
         self.settings = SettingsPage(cameras)
         self.training = TrainingPage(cameras.db, self.engine)
         self.x01 = X01Page(cameras.db, self.engine)
+        self.drills = DrillsPage(cameras.db, self.engine)
         self.analysis = AnalysisPage(cameras.db)
         self.training.showAnalysis.connect(self.open_analysis)
-        self.pages = [self.live, self.training, self.x01, self.analysis, self.calibration, self.settings]
+        self.pages = [self.live, self.training, self.x01, self.drills, self.analysis, self.calibration, self.settings]
 
         self.stack = QStackedWidget()
         for p in self.pages:
             self.stack.addWidget(p)
-        placeholder = QLabel("Kommt in den nächsten Ausbaustufen.")
-        placeholder.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.stack.addWidget(placeholder)
 
         self.nav = QListWidget()
         self.nav.setObjectName("nav")
@@ -164,6 +163,7 @@ class MainWindow(QMainWindow):
             self.live.on_event(e)
             self.training.on_event(e)
             self.x01.on_event(e)
+            self.drills.on_event(e)
             if e.kind == "dart":
                 self.statusBar().showMessage(f"Erkannt: {e.hit.label}  (Kameras {', '.join(str(s + 1) for s in e.dart.used)})"
                                              + ("" if e.dart.confident else " – unsicher, bitte prüfen"), 5000)
