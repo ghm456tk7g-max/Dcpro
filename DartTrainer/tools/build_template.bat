@@ -132,7 +132,19 @@ ping -n 3 127.0.0.1 >nul
 goto :copy_retry
 :copied
 if defined CI_MODE copy /y "%WORK%\dist\DartTrainer.log" "%ROOT%\selftest.log" >nul 2>&1
-rmdir /s /q "%WORK%"
+rem Aufraeumen - Virenscanner/Windows halten frische Dateien manchmal kurz fest, daher mehrere Versuche
+set /a TRIES=0
+:cleanup_retry
+if exist "%WORK%" rmdir /s /q "%WORK%" >nul 2>&1
+if not exist "%WORK%" goto :cleaned
+set /a TRIES+=1
+if %TRIES% geq 10 goto :cleanup_warn
+ping -n 3 127.0.0.1 >nul
+goto :cleanup_retry
+:cleanup_warn
+echo [Hinweis] Der Ordner _build_temp ist noch gesperrt und kann spaeter von Hand geloescht werden.
+if defined CI_MODE goto :fail
+:cleaned
 
 echo.
 echo  ==========================================================
