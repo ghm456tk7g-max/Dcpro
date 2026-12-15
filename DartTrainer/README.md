@@ -42,9 +42,16 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
    richtige Stelle im Board. **Nicht erkannt?** Direkt auf die Stelle im Board klicken (neben das Board =
    Miss). Ohne Kameras funktioniert die Eingabe komplett per Klick. Nach je 33 Darts und am Ende gibt der
    Coach eine Bilanz.
-4. **Analyse & Coach:** Heatmap aller Darts (filterbar nach Zeitraum und Ziel), Zielpunkt, Mittelpunkt
+4. **X01:** 301/501/701, Double/Single/Master Out, optional Double In, 1 Leg bis „First to 7“, solo oder
+   gegen einen **Bot** mit wählbarem Average (≈ 25 … 95). Rechts stehen Rest, Legs und Schnitt, darunter der
+   **Checkout-Weg** (z. B. 100 → T20 · D20) bzw. das beste Ziel ohne Finish (kein Bust, Bogey-Reste vermeiden).
+   Mit Kameras: werfen, ziehen – fertig; bei Bust/Checkout reicht es, die Darts zu ziehen. Ohne Erkennung per
+   Klick aufs Board, „Miss“ für Darts neben das Board, ⏎ schließt eine Aufnahme ab. Korrektur wie im Training.
+   Statistik je Spiel: Average, First 9, Checkout-Quote, höchstes Finish, bestes Leg, 100+/140+/180.
+   Deine Darts landen mit Position und angepeiltem Feld in der Datenbank (fließen in Heatmap und Coach ein).
+5. **Analyse & Coach:** Heatmap aller Darts (filterbar nach Zeitraum und Ziel), Zielpunkt, Mittelpunkt
    deines Trefferbilds und Streu-Ellipse, Kennzahlen pro Ziel und konkrete Tipps.
-5. **Live-Kameras:** Oben der Status der Erkennung (**Bereit – werfen** / **Darts ziehen**) mit den Darts
+6. **Live-Kameras:** Oben der Status der Erkennung (**Bereit – werfen** / **Darts ziehen**) mit den Darts
    der Aufnahme; erkannte Darts werden in allen Kamerabildern markiert. Hängt die Erkennung, setzt
    **„Board leer / Weiter“** sie zurück. Mit Testbild-Kameras wirft **„Demo-Wurf“** virtuelle Darts.
    Ins Bild einer Kamera klicken → das Segment wird angezeigt und derselbe Board-Punkt
@@ -88,12 +95,13 @@ DartTrainer/
 │  ├─ assets/darttrainer.ico
 │  └─ darttrainer/
 │     ├─ core/     board.py (Geometrie & Segment-Zuordnung), targets.py (Zielfelder), throws.py (Würfe),
+│     │            x01.py (Regeln, Checkout-Wege, Bot, Statistik),
 │     │            database.py (SQLite), paths.py
 │     ├─ analysis/ coach.py (Auswertung & Tipps)
 │     ├─ vision/   camera.py (3 Kamera-Threads, DirectShow), devices.py (Kameranamen),
 │     │            calibration.py (Homographie), autocalib.py (Auto-Kalibrierung), synthetic.py (Testbilder),
 │     │            detector.py (Änderung & Dart-Achse pro Kamera), fusion.py (Achsen-Schnitt), engine.py (Ablauf)
-│     ├─ ui/       main_window, live_page, training_page, analysis_page, auto_calibration_page,
+│     ├─ ui/       main_window, live_page, training_page, x01_page, analysis_page, auto_calibration_page,
 │     │            calibration_page, settings_page, video_view, board_widget, heatmap, coach_widgets
 │     └─ selftest.py
 └─ tools/
@@ -113,6 +121,6 @@ Windows-Rechner aus und stellt die fertige `DartTrainer.exe` als Artifact bereit
 - [x] **Schritt 2:** Automatische Dart-Erkennung (Differenzbild, Schattenfilter, Achsen-Analyse, 3-Kamera-Fusion,
       Ziehen-Erkennung, Korrektur per Klick aufs virtuelle Board)
 - [ ] **Schritt 2b:** Feintuning mit echten Kameras (Log-Datei auswerten, Schwellen anpassen)
-- [ ] **Schritt 3:** Spiele: X01 mit Checkout-Vorschlägen und Bot, Bob's 27, Around the Clock, Catch 40, JDC, Cricket,
-      Sektor-Training
+- [x] **Schritt 3:** X01 mit Checkout-Vorschlägen, Bot und Match-Statistik
+- [ ] **Schritt 3b:** Trainingsspiele: Bob's 27, Around the Clock, Catch 40, JDC
 - [ ] **Schritt 4:** Statistik: Heatmaps, Averages, Doppelquote, Fortschrittskurven

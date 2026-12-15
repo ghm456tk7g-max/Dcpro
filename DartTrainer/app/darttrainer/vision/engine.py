@@ -112,6 +112,13 @@ class DetectionEngine:
             self._evaluate(slots, now)
 
     def _evaluate(self, slots: list[int], now: float = 0.0) -> None:
+        if self.darts and self.state != TAKEOUT:
+            # Darts gezogen, bevor die Aufnahme voll war (Bust, Checkout)? Ein gezogener Dart sähe sonst
+            # im Differenzbild aus wie ein neuer.
+            empty = [self.watchers[s].compare(self.watchers[s].empty_ref).kind == "none" for s in slots]
+            if sum(empty) >= max(1, (len(slots) + 1) // 2):
+                self._after_large_change(slots, now)
+                return
         results = {s: self.watchers[s].compare(self.watchers[s].ref) for s in slots}
         kinds = [r.kind for r in results.values()]
         large = kinds.count("large")
@@ -204,6 +211,13 @@ class DetectionEngine:
             if self.state != WAITING:
                 self._set_state(READY)
             self.events.put(Event("takeout_done", info={"manual": True}))
+
+    def expect_takeout(self) -> None:
+        """Aufnahme ist vorzeitig vorbei (Bust/Checkout): auf das Ziehen warten statt auf weitere Darts."""
+        with self._lock:
+            if self.darts and self.state != TAKEOUT:
+                self._set_state(TAKEOUT)
+                self.events.put(Event("takeout_started"))
 
     def remove_last(self) -> None:
         with self._lock:

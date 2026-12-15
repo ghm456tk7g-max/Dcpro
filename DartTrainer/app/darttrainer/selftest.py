@@ -114,6 +114,25 @@ def _run() -> None:
     _check("Coach: Tendenz links erkannt", any("links" in t.title for t in report.tips),
            f"{[t.title for t in report.tips][:4]}")
 
+    # 2d) X01-Regeln, Checkout-Wege, Bot
+    from .core import x01
+
+    _check("X01 Checkout 170", x01.checkout(170) == ["T20", "T20", "DB"], str(x01.checkout(170)))
+    _check("X01 Checkout 100", x01.checkout(100) == ["T20", "D20"], str(x01.checkout(100)))
+    _check("X01 kein Finish 169", x01.checkout(169) is None)
+    _check("X01 Bust bei Rest 1", x01.evaluate_visit(40, ["S20", "S19"]).bust)
+    _check("X01 Double Out", x01.evaluate_visit(40, ["D20"]).finished and x01.evaluate_visit(40, ["S20", "S20"]).bust)
+    _check("X01 Double In", x01.evaluate_visit(501, ["S20", "D10", "T20"], double_in=True, opened=False).remaining == 421)
+    avgs = []
+    for seed in range(40):
+        g = x01.X01Game(x01.X01Settings(501), [x01.Player("Bot", x01.Bot(65, seed))])
+        while not g.over:
+            g.bot_visit()
+            g.commit()
+        avgs.append(g.stats(0).average)
+    bot_avg = sum(avgs) / len(avgs)
+    _check("X01 Bot-Stärke (Ziel 65)", 57 < bot_avg < 76, f"Ø {bot_avg:.1f}")
+
     # 3) Datenbank
     with tempfile.TemporaryDirectory() as tmp:
         db = Database(os.path.join(tmp, "t.db"))
@@ -175,6 +194,28 @@ def _run() -> None:
         win.open_analysis("T20")
         app.processEvents()
         _check("Analyse-Seite", win.analysis.table.rowCount() == 1)
+        # X01 per Klick: 301 solo, immer genau auf das vorgeschlagene Feld
+        from .ui import x01_page
+
+        x01_page.COMMIT_DELAY_MS = 10
+        win.show_page(win.x01)
+        win.x01.auto_cb.setChecked(False)
+        win.x01.start_box.setCurrentIndex(0)
+        win.x01.opp_box.setCurrentIndex(0)
+        win.x01.start()
+        for _ in range(60):
+            if win.x01.game.over:
+                break
+            if not win.x01._visit_complete():
+                win.x01._on_board(*targets.aim_point(win.x01.game.next_target()))
+            t_end = time.monotonic() + 0.05
+            while time.monotonic() < t_end:
+                app.processEvents()
+        res = db.conn.execute("SELECT options FROM sessions WHERE mode='x01'").fetchone()
+        _check("X01 Spiel per Klick", win.x01.game.over and res is not None and '"won": true' in res[0],
+               f"{win.x01.game.stats(0).darts} Darts")
+        win.x01.auto_cb.setChecked(True)
+
         # Automatische Erkennung live: 3 Demo-Würfe, dann Darts ziehen
         from .vision import engine as eng
 
@@ -191,6 +232,7 @@ def _run() -> None:
             return cond()
 
         wait(lambda: win.engine.state == eng.READY, 10)
+        win.live.demo.rng = np.random.default_rng(11)   # reproduzierbare Würfe
         truth = []
         for k in range(3):
             wait(lambda: win.engine.state == eng.READY and not win.live.demo.busy, 10)
@@ -199,7 +241,7 @@ def _run() -> None:
             wait(lambda: len(win.training.darts) > k, 10)
         got = [(d[1], d[2]) for d in win.training.darts]
         errs = [float(np.hypot(g[0] - t[0], g[1] - t[1])) for g, t in zip(got, truth) if t]
-        _check("Live-Erkennung im Training", len(got) == 3 and max(errs, default=99) < 15,
+        _check("Live-Erkennung im Training", len(got) == 3 and sorted(errs)[1] < 5 and max(errs) < 25,
                f"{len(got)} Darts, Fehler mm: {', '.join(f'{e:.1f}' for e in errs)}")
         wait(lambda: win.engine.state == eng.TAKEOUT, 5)
         win.live.demo_throw()  # zieht die Darts

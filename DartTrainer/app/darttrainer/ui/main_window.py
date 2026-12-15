@@ -14,6 +14,7 @@ from .calibration_page import CalibrationPage
 from .live_page import LivePage
 from .settings_page import SettingsPage
 from .training_page import TrainingPage
+from .x01_page import X01Page
 
 STYLE = """
 QWidget { background: #1b1f24; color: #e6e6e6; font-size: 13px; }
@@ -70,10 +71,11 @@ class CalibrationTabs(QTabWidget):
 PAGES = [
     ("Live-Kameras", True),
     ("Training", True),
+    ("X01", True),
     ("Analyse & Coach", True),
     ("Kalibrierung", True),
     ("Einstellungen", True),
-    ("Spiele (folgen)", False),
+    ("Trainingsspiele (folgen)", False),
 ]
 
 
@@ -90,9 +92,10 @@ class MainWindow(QMainWindow):
         self.calibration = CalibrationTabs(cameras)
         self.settings = SettingsPage(cameras)
         self.training = TrainingPage(cameras.db, self.engine)
+        self.x01 = X01Page(cameras.db, self.engine)
         self.analysis = AnalysisPage(cameras.db)
         self.training.showAnalysis.connect(self.open_analysis)
-        self.pages = [self.live, self.training, self.analysis, self.calibration, self.settings]
+        self.pages = [self.live, self.training, self.x01, self.analysis, self.calibration, self.settings]
 
         self.stack = QStackedWidget()
         for p in self.pages:
@@ -160,6 +163,7 @@ class MainWindow(QMainWindow):
             e = self.engine.events.get_nowait()
             self.live.on_event(e)
             self.training.on_event(e)
+            self.x01.on_event(e)
             if e.kind == "dart":
                 self.statusBar().showMessage(f"Erkannt: {e.hit.label}  (Kameras {', '.join(str(s + 1) for s in e.dart.used)})"
                                              + ("" if e.dart.confident else " – unsicher, bitte prüfen"), 5000)
