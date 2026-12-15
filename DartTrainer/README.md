@@ -27,7 +27,12 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
 
 1. **Einstellungen:** Den 3 Kamera-Slots die Board-Kameras zuweisen (eine Laptop-Webcam einfach weglassen),
    jeweils **Übernehmen**. Empfohlen: 1280×720, 30 FPS, MJPG an. Ohne Kameras gibt es „Testbild A/B/C“.
-2. **Kalibrierung:** Pro Kamera die 4 Punkte auf der **Außenkante des Doppelrings** anklicken –
+2. **Kalibrierung → „Automatisch (alle 3 Kameras)“:** Board leer räumen, Licht an, bei jeder Kamera die
+   **Montageposition** prüfen (Standard: Kamera 1 zwischen 12|5, Kamera 2 bei 6, Kamera 3 zwischen 19|7 –
+   120° versetzt) und **„Alle 3 Kameras automatisch kalibrieren“** klicken. Das Programm findet die roten und
+   grünen Ringe selbst, legt das Board-Modell mit voller Perspektive darüber und speichert sofort.
+   Kontrolle: Die gelben Zahlen müssen im richtigen Segment stehen – sonst mit „⟲/⟳ 36°“ drehen.
+   Feinschliff oder Fallback: **„Manuell / Feinjustierung“**: pro Kamera die 4 Punkte auf der **Außenkante des Doppelrings** anklicken –
    jeweils genau auf dem Draht zwischen **20|1** (oben), **6|10** (rechts), **3|19** (unten), **11|14** (links).
    Lupe, Standbild, Ziehen mit der Maus und Pfeiltasten (0,5 px) helfen beim Feinjustieren.
    Das gelbe Raster muss danach exakt auf den Drähten liegen → **Kalibrierung speichern**.
@@ -47,7 +52,7 @@ DartTrainer/
 │  └─ darttrainer/
 │     ├─ core/     board.py (Geometrie & Segment-Zuordnung), database.py (SQLite), paths.py
 │     ├─ vision/   camera.py (3 Kamera-Threads, DirectShow), devices.py (Kameranamen),
-│     │            calibration.py (Homographie), synthetic.py (Testbilder)
+│     │            calibration.py (Homographie), autocalib.py (Auto-Kalibrierung), synthetic.py (Testbilder)
 │     ├─ ui/       main_window, live_page, calibration_page, settings_page, video_view, board_widget
 │     └─ selftest.py
 └─ tools/
@@ -62,6 +67,7 @@ Windows-Rechner aus und stellt die fertige `DartTrainer.exe` als Artifact bereit
 ## Fahrplan
 
 - [x] **Schritt 1:** Build-System, 3 Kameras, Kamera-Auswahl, 4-Punkt-Kalibrierung, Klick-Test
+- [x] **Schritt 1b:** Zentrale Auto-Kalibrierung aller 3 Kameras (Board als Kalibrierobjekt)
 - [ ] **Schritt 2:** Dart-Erkennung (Differenzbild, CLAHE, Spitzen-Analyse, 3-Kamera-Fusion, Ziehen-Erkennung,
       Korrektur per Klick aufs virtuelle Board)
 - [ ] **Schritt 3:** Spiele: X01 mit Checkout-Vorschlägen und Bot, Bob's 27, Around the Clock, Catch 40, JDC, Cricket,

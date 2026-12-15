@@ -60,6 +60,22 @@ def _run() -> None:
         frame = synthetic.render_camera(view)
         _check(f"Testbild {view + 1}", frame.shape == (720, 1280, 3))
 
+    # 2b) Automatische Kalibrierung (zentral für alle 3 Kameras)
+    from .vision import autocalib
+
+    test = rng.uniform(-170, 170, (300, 2))
+    test = test[np.hypot(test[:, 0], test[:, 1]) <= 170]
+    for view in range(3):
+        true_h = synthetic.camera_homography(view)
+        res = autocalib.auto_calibrate(synthetic.render_camera(view), synthetic.MOUNT_ANGLES[view])
+        _check(f"Auto-Kalibrierung Kamera {view + 1}", res.ok, res.message)
+        back = calib.image_to_board(np.linalg.inv(res.homography),
+                                    calib.board_to_image(np.linalg.inv(true_h), test))
+        err = float(np.hypot(*(back - test).T).max())
+        _check(f"Auto-Kalibrierung Genauigkeit Kamera {view + 1}", err < 1.5, f"max. Fehler {err:.2f} mm")
+    rot = calib.rotated(calib.Calibration(res.image_points(), (1280, 720)), 1280, 720, 36.0)
+    _check("Kalibrierung drehen", rot is not None and rot.complete)
+
     # 3) Datenbank
     with tempfile.TemporaryDirectory() as tmp:
         db = Database(os.path.join(tmp, "t.db"))
@@ -87,6 +103,7 @@ def _run() -> None:
         for s, cfg in enumerate(cams.configs):
             cfg.device_index = SYNTHETIC_BASE + s
             cfg.device_name = f"Testbild {s}"
+            cfg.calibration = {}
         cams.start_all()
         win = MainWindow(cams)
         win.show()
@@ -96,6 +113,16 @@ def _run() -> None:
             while time.monotonic() < t_end:
                 app.processEvents()
                 time.sleep(0.01)
+        # zentraler Knopf: alle 3 Kameras automatisch kalibrieren
+        win.nav.setCurrentRow(1)
+        win.calibration.setCurrentIndex(0)
+        win.calibration.auto.start()
+        t_end = time.monotonic() + 20
+        while time.monotonic() < t_end and not win.calibration.auto.run_btn.isEnabled():
+            app.processEvents()
+            time.sleep(0.01)
+        done = [c.calib().complete for c in cams.configs]
+        _check("Auto-Kalibrierung über Oberfläche", all(done), f"{done}")
         frames = [s.latest()[1] for s in cams.streams if s]
         _check("Kamerastreams", len(frames) == 3 and all(f > 0 for f in frames), f"Frames {frames}")
         win.close()

@@ -91,3 +91,15 @@ def number_positions(h: np.ndarray) -> list[tuple[int, tuple[float, float]]]:
         p = board_to_image(h, [board.polar_mm(board.sector_angle_deg(number), 135.0)])[0]
         out.append((number, (float(p[0]), float(p[1]))))
     return out
+
+
+def rotated(cal: Calibration, width: int, height: int, degrees: float) -> Calibration | None:
+    """Dieselbe Kalibrierung, aber Board um 'degrees' gedreht (für 36°-Korrektur)."""
+    h = cal.homography(width, height)
+    if h is None:
+        return None
+    a = np.radians(degrees)
+    rot = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
+    board_to_img = np.linalg.inv(h) @ rot
+    pts = cv2.perspectiveTransform(BOARD_POINTS.reshape(-1, 1, 2).astype(np.float64), board_to_img).reshape(-1, 2)
+    return Calibration([(float(x), float(y)) for x, y in pts], (width, height))

@@ -23,10 +23,11 @@ class BoardWidget(QWidget):
         self.highlight_calibration = -1      # Index des Kalibrierpunkts, -1 = keiner
         self.show_calibration_points = False
         self.hits: list[tuple[float, float]] = []
+        self.cameras: list[tuple[float, str, bool]] = []  # (Winkel, Beschriftung, hervorgehoben)
 
     def _geom(self) -> tuple[float, float, float]:
         side = min(self.width(), self.height())
-        s = side / (2 * (board.R_BOARD + 8))
+        s = side / (2 * (board.R_BOARD + (60 if self.cameras else 8)))
         return self.width() / 2, self.height() / 2, s
 
     def _m(self, x: float, y: float) -> QPointF:
@@ -82,6 +83,23 @@ class BoardWidget(QWidget):
                 lbl = self._m(x * 1.2, y * 1.2)
                 p.setPen(col)
                 p.drawText(QRectF(lbl.x() - 14, lbl.y() - 14, 28, 28), Qt.AlignmentFlag.AlignCenter, str(i + 1))
+
+        for angle, label, active in self.cameras:
+            c = self._m(*board.polar_mm(angle, board.R_BOARD + 30))
+            size = 30 * s
+            p.setPen(QPen(QColor("#ffffff") if active else QColor("#7a5a1a"), 2))
+            p.setBrush(QColor("#f0a830"))
+            p.save()
+            p.translate(c)
+            p.rotate(-angle)
+            p.drawRect(QRectF(-size / 2, -size / 2, size, size))
+            p.restore()
+            p.setPen(QColor("#1b1f24"))
+            f2 = QFont()
+            f2.setPixelSize(max(9, int(20 * s)))
+            f2.setBold(True)
+            p.setFont(f2)
+            p.drawText(QRectF(c.x() - size, c.y() - size, 2 * size, 2 * size), Qt.AlignmentFlag.AlignCenter, label)
 
         for i, (x, y) in enumerate(self.hits):
             latest = i == len(self.hits) - 1

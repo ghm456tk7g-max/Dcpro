@@ -56,19 +56,34 @@ def render_top_view() -> np.ndarray:
     return img
 
 
-# Drei typische Kamerapositionen (wo landen die 4 Kalibrierpunkte im Bild, 1280x720)
-VIEWS = [
-    [(560, 95), (1010, 350), (690, 650), (300, 330)],
-    [(700, 110), (1000, 390), (560, 640), (280, 300)],
-    [(600, 80), (980, 300), (720, 670), (260, 380)],
+# Drei Kameras wie bei einem typischen Kamera-Ring: 120 Grad versetzt (bei 12|5, bei 6, bei 7|19),
+# etwas vor dem Board und schräg auf die Mitte gerichtet, jeweils leicht verdreht montiert.
+MOUNT_ANGLES = [117.0, 0.0, 243.0]
+_CAMS = [  # (Winkel am Board, Abstand von der Mitte, Abstand vor dem Board, Verdrehung)
+    (117.0, 330.0, 260.0, 4.0),
+    (0.0, 320.0, 250.0, -6.0),
+    (243.0, 335.0, 265.0, 9.0),
 ]
 
 
-def camera_homography(view: int) -> np.ndarray:
-    """Wahre Abbildung Board-mm -> Kamerapixel für ein synthetisches Kamerabild."""
-    src = np.array([p for _, p in board.CALIBRATION_POINTS], np.float32)
-    dst = np.array(VIEWS[view % len(VIEWS)], np.float32)
-    return cv2.getPerspectiveTransform(src, dst)
+def camera_homography(view: int, width: int = 1280, height: int = 720) -> np.ndarray:
+    """Wahre Abbildung Board-mm -> Kamerapixel (Lochkamera-Modell, Board-Ebene z=0)."""
+    angle, radius, dist, roll = _CAMS[view % len(_CAMS)]
+    a = math.radians(angle)
+    cam = np.array([radius * math.cos(a), radius * math.sin(a), dist])
+    z = -cam / np.linalg.norm(cam)                       # Blickrichtung: Board-Mitte
+    up = np.array([0.0, 0.0, 1.0])                       # "oben" im Bild = vom Board weg
+    y = -(up - up.dot(z) * z)
+    y /= np.linalg.norm(y)
+    x = np.cross(y, z)
+    r = math.radians(roll)
+    x, y = math.cos(r) * x + math.sin(r) * y, -math.sin(r) * x + math.cos(r) * y
+    rot = np.stack([x, y, z])
+    t = -rot @ cam
+    f = 0.62 * width
+    k = np.array([[f, 0, width / 2], [0, f, height / 2], [0, 0, 1]])
+    h = k @ np.column_stack([rot[:, 0], rot[:, 1], t])
+    return h / h[2, 2]
 
 
 _TOP_CACHE: np.ndarray | None = None
@@ -80,7 +95,7 @@ def render_camera(view: int, width: int = 1280, height: int = 720, t: float = 0.
         _TOP_CACHE = render_top_view()
     # Draufsicht-Pixel -> mm
     top_to_mm = np.array([[1 / PX_PER_MM, 0, -TOP_HALF], [0, -1 / PX_PER_MM, TOP_HALF], [0, 0, 1]], np.float64)
-    h = camera_homography(view) @ top_to_mm
+    h = camera_homography(view, width, height) @ top_to_mm
     frame = cv2.warpPerspective(_TOP_CACHE, h, (width, height), borderValue=(70, 80, 90))
     # leichtes Rauschen + Helligkeitsschwankung wie bei einer echten Webcam
     gain = 1.0 + 0.04 * math.sin(t * 0.7 + view)

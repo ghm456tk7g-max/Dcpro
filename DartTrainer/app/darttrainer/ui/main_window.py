@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, QTimer
 from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMainWindow,
-                               QStackedWidget, QVBoxLayout, QWidget)
+                               QStackedWidget, QTabWidget, QVBoxLayout, QWidget)
 
 from .. import __version__
 from ..core.paths import db_path
+from .auto_calibration_page import AutoCalibrationPage
 from .calibration_page import CalibrationPage
 from .live_page import LivePage
 from .settings_page import SettingsPage
@@ -26,6 +27,8 @@ QPushButton { background: #2b323b; border: 1px solid #3a434e; border-radius: 5px
 QPushButton:hover { background: #343d48; }
 QPushButton:checked { background: #1f6f43; border-color: #2ecc71; }
 QPushButton#primary { background: #1f8f52; border-color: #2ecc71; font-weight: bold; }
+QTabBar::tab { background: #232931; padding: 8px 16px; border: 1px solid #333b45; }
+QTabBar::tab:selected { background: #1f6f43; }
 QPushButton#primary:disabled { background: #2b323b; color: #6b737c; border-color: #3a434e; }
 QGroupBox { border: 1px solid #333b45; border-radius: 6px; margin-top: 14px; padding-top: 8px; }
 QGroupBox::title { subcontrol-origin: margin; left: 10px; color: #2ecc71; }
@@ -34,6 +37,29 @@ QCheckBox::indicator { width: 15px; height: 15px; border: 1px solid #5a6570; bor
 QCheckBox::indicator:checked { background: #2ecc71; border-color: #2ecc71; }
 QStatusBar { background: #14171b; color: #8a949e; }
 """
+
+class CalibrationTabs(QTabWidget):
+    """Kalibrierung: automatisch (alle 3 Kameras) oder manuell/Feinjustierung (pro Kamera)."""
+
+    def __init__(self, cameras) -> None:
+        super().__init__()
+        self.auto = AutoCalibrationPage(cameras)
+        self.manual = CalibrationPage(cameras)
+        self.addTab(self.auto, "Automatisch (alle 3 Kameras)")
+        self.addTab(self.manual, "Manuell / Feinjustierung")
+        self.auto.fineTuneRequested.connect(self.fine_tune)
+        self.currentChanged.connect(lambda _i: self.currentWidget().activate())
+
+    def fine_tune(self, slot: int) -> None:
+        self.setCurrentWidget(self.manual)
+        self.manual.select_slot(slot)
+
+    def tick(self) -> None:
+        self.currentWidget().tick()
+
+    def activate(self) -> None:
+        self.currentWidget().activate()
+
 
 PAGES = [
     ("Live-Kameras", True),
@@ -53,7 +79,7 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(STYLE)
 
         self.live = LivePage(cameras)
-        self.calibration = CalibrationPage(cameras)
+        self.calibration = CalibrationTabs(cameras)
         self.settings = SettingsPage(cameras)
         self.pages = [self.live, self.calibration, self.settings]
 

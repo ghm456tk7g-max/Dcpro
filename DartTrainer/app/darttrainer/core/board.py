@@ -43,6 +43,25 @@ CALIBRATION_POINTS = [
 ]
 
 
+def mount_positions() -> list[tuple[float, str]]:
+    """Mögliche Kamerapositionen rund ums Board in 9°-Schritten: (Winkel, Bezeichnung)."""
+    out = []
+    for i, number in enumerate(SECTORS):
+        a = sector_angle_deg(number) % 360.0
+        out.append((a, f"bei {number}"))
+        nxt = SECTORS[(i + 1) % len(SECTORS)]
+        out.append(((a - 9.0) % 360.0, f"zwischen {number} und {nxt}"))
+    return out
+
+
+def mount_label(angle: float) -> str:
+    return min(mount_positions(), key=lambda p: abs((p[0] - angle + 180) % 360 - 180))[1]
+
+
+# Standard: Kamera-Ring mit 3 Kameras im 120°-Abstand (zwischen 12|5, bei 6, zwischen 19|7)
+DEFAULT_MOUNTS = [117.0, 0.0, 243.0]
+
+
 @dataclass(frozen=True)
 class Hit:
     ring: str          # "MISS", "S", "D", "T", "BULL", "BULLSEYE"

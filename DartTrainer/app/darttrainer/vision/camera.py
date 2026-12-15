@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass, field
 import cv2
 import numpy as np
 
+from ..core import board
 from . import synthetic
 from .calibration import Calibration
 
@@ -34,6 +35,11 @@ class CameraConfig:
     fps: int = 30
     mjpg: bool = True              # MJPG spart USB-Bandbreite (wichtig bei 3 Kameras)
     calibration: dict = field(default_factory=dict)
+    mount_angle: float = -1.0      # Position am Board in Grad (0 = bei 6, 90 = bei 20), -1 = Standard
+
+    def __post_init__(self) -> None:
+        if self.mount_angle < 0:
+            self.mount_angle = board.DEFAULT_MOUNTS[self.slot % len(board.DEFAULT_MOUNTS)]
 
     @property
     def assigned(self) -> bool:
