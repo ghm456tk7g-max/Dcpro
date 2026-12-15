@@ -119,6 +119,7 @@ def _run() -> None:
 
     _check("X01 Checkout 170", x01.checkout(170) == ["T20", "T20", "DB"], str(x01.checkout(170)))
     _check("X01 Checkout 100", x01.checkout(100) == ["T20", "D20"], str(x01.checkout(100)))
+    _check("X01 Checkout 121", x01.checkout(121) == ["T20", "T11", "D14"], str(x01.checkout(121)))
     _check("X01 kein Finish 169", x01.checkout(169) is None)
     _check("X01 Bust bei Rest 1", x01.evaluate_visit(40, ["S20", "S19"]).bust)
     _check("X01 Double Out", x01.evaluate_visit(40, ["D20"]).finished and x01.evaluate_visit(40, ["S20", "S20"]).bust)
