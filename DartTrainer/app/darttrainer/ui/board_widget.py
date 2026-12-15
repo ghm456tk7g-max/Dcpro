@@ -31,6 +31,8 @@ class BoardWidget(QWidget):
         self.aim: tuple[float, float] | None = None       # Zielpunkt (mm)
         self.group: tuple[float, float, list] | None = None  # Mittelpunkt + Kovarianz (Streu-Ellipse)
         self.dim_board = False       # Board abdunkeln, damit die Heatmap besser sichtbar ist
+        self.selected = -1           # Index in hits, der gerade korrigiert wird
+        self.labels: list[str] = []  # optionale Beschriftung je Treffer (z. B. "1", "2", "3")
 
     def _geom(self) -> tuple[float, float, float]:
         side = min(self.width(), self.height())
@@ -142,6 +144,18 @@ class BoardWidget(QWidget):
             p.setPen(QPen(QColor("#000"), 1.5))
             p.setBrush(QColor("#00e5ff") if latest else QColor(0, 229, 255, 120))
             p.drawEllipse(self._m(x, y), 6 if latest else 4, 6 if latest else 4)
+            if i == self.selected:
+                p.setPen(QPen(QColor("#ffcc00"), 2.5))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawEllipse(self._m(x, y), 11, 11)
+            if i < len(self.labels) and self.labels[i]:
+                p.setPen(QColor("#ffffff"))
+                f3 = QFont()
+                f3.setPixelSize(12)
+                f3.setBold(True)
+                p.setFont(f3)
+                c = self._m(x, y)
+                p.drawText(QPointF(c.x() + 8, c.y() - 8), self.labels[i])
 
     def mousePressEvent(self, e) -> None:
         cx, cy, s = self._geom()

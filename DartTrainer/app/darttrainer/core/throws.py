@@ -52,6 +52,13 @@ class ThrowStore:
                 (session_id, visit, dart_no, x, y, hit.code, hit.score, target, int(corrected)))
             return int(cur.lastrowid)
 
+    def update(self, throw_id: int, x: float, y: float) -> None:
+        """Position korrigieren (Klick aufs Board nach falscher/fehlender Erkennung)."""
+        hit = board.score_point(x, y)
+        with self.db._lock, self.db.conn:
+            self.db.conn.execute("UPDATE throws SET x_mm=?, y_mm=?, segment=?, score=?, corrected=1 WHERE id=?",
+                                 (x, y, hit.code, hit.score, throw_id))
+
     def delete(self, throw_id: int) -> None:
         with self.db._lock, self.db.conn:
             self.db.conn.execute("DELETE FROM throws WHERE id=?", (throw_id,))

@@ -76,6 +76,32 @@ def _run() -> None:
     rot = calib.rotated(calib.Calibration(res.image_points(), (1280, 720)), 1280, 720, 36.0)
     _check("Kalibrierung drehen", rot is not None and rot.complete)
 
+    # 2b) Dart-Erkennung: Achsen-Schnitt aus 3 Testbild-Kameras
+    from .vision import detector
+    from .vision.fusion import CamCandidate, fuse
+
+    geos = [detector.BoardGeometry(np.linalg.inv(synthetic.camera_homography(v)), (1280, 720)) for v in range(3)]
+    errs = []
+    for i, (dx, dy) in enumerate([(5, 100), (-40, 60), (90, -30), (0, 0), (-120, -80), (30, -160)]):
+        sim = synthetic.SimBoard()
+        before = [detector.smooth_color(synthetic.render_camera(v, sim=sim)) for v in range(3)]
+        sim.darts = [synthetic.SimDart(dx, dy, (0.05 * (i % 3 - 1), 0.12, 1.0), (60, 60 + 30 * i, 200))]
+        cands = []
+        for v in range(3):
+            cur = detector.smooth_color(synthetic.render_camera(v, sim=sim))
+            m, diff, noise = detector.change_mask(before[v], cur, geos[v])
+            r = detector.analyse_change(m, geos[v], diff, noise)
+            if r.kind == "dart":
+                tip, tail = geos[v].to_mm(r.obs.tip_px), geos[v].to_mm(r.obs.tail_px)
+                d = np.subtract(r.obs.tail_px, r.obs.tip_px)
+                second = np.add(r.obs.tip_px, d / max(np.linalg.norm(d), 1e-6) * min(40.0, np.linalg.norm(d)))
+                cands.append(CamCandidate(v, tip, tail, r.obs.tip_conf, geos[v].scale_at(*tip), tip,
+                                          geos[v].to_mm(second)))
+        f = fuse(cands)
+        errs.append(float(np.hypot(f.x - dx, f.y - dy)) if f else 999.0)
+    _check("Dart-Erkennung (6 Testwürfe)", float(np.median(errs)) < 3.0 and max(errs) < 8.0,
+           "Fehler mm: " + ", ".join(f"{e:.1f}" for e in errs))
+
     # 2c) Coach erkennt eine eingebaute Tendenz (10 mm links auf T20)
     from .analysis import coach
     from .core import targets
@@ -149,6 +175,37 @@ def _run() -> None:
         win.open_analysis("T20")
         app.processEvents()
         _check("Analyse-Seite", win.analysis.table.rowCount() == 1)
+        # Automatische Erkennung live: 3 Demo-Würfe, dann Darts ziehen
+        from .vision import engine as eng
+
+        win.show_page(win.live)
+        win.training.count_box.setCurrentIndex(0)
+        win.training.auto_cb.setChecked(True)
+        win.training.start()
+
+        def wait(cond, seconds):
+            t_end = time.monotonic() + seconds
+            while time.monotonic() < t_end and not cond():
+                app.processEvents()
+                time.sleep(0.01)
+            return cond()
+
+        wait(lambda: win.engine.state == eng.READY, 10)
+        truth = []
+        for k in range(3):
+            wait(lambda: win.engine.state == eng.READY and not win.live.demo.busy, 10)
+            win.live.demo_throw()
+            truth.append((synthetic.SIM.darts[-1].x, synthetic.SIM.darts[-1].y) if synthetic.SIM.darts else None)
+            wait(lambda: len(win.training.darts) > k, 10)
+        got = [(d[1], d[2]) for d in win.training.darts]
+        errs = [float(np.hypot(g[0] - t[0], g[1] - t[1])) for g, t in zip(got, truth) if t]
+        _check("Live-Erkennung im Training", len(got) == 3 and max(errs, default=99) < 15,
+               f"{len(got)} Darts, Fehler mm: {', '.join(f'{e:.1f}' for e in errs)}")
+        wait(lambda: win.engine.state == eng.TAKEOUT, 5)
+        win.live.demo_throw()  # zieht die Darts
+        ok = wait(lambda: win.training.visit_no == 2 and win.engine.state == eng.READY, 15)
+        _check("Darts ziehen erkannt", ok, f"Zustand {win.engine.state}, Aufnahme {win.training.visit_no}")
+        win.training.finish()
         frames = [s.latest()[1] for s in cams.streams if s]
         _check("Kamerastreams", len(frames) == 3 and all(f > 0 for f in frames), f"Frames {frames}")
         win.close()

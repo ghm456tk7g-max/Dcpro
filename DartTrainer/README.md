@@ -36,14 +36,34 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
    jeweils genau auf dem Draht zwischen **20|1** (oben), **6|10** (rechts), **3|19** (unten), **11|14** (links).
    Lupe, Standbild, Ziehen mit der Maus und Pfeiltasten (0,5 px) helfen beim Feinjustieren.
    Das gelbe Raster muss danach exakt auf den Drähten liegen → **Kalibrierung speichern**.
-3. **Training:** Ziel (z. B. T20, D16, Bull) und Umfang (33/66/99/150 Darts) wählen. Bis die automatische
-   Dart-Erkennung fertig ist, trägst du jeden Dart per Klick auf die Stelle im virtuellen Board ein.
-   Nach je 33 Darts und am Ende gibt der Coach eine Bilanz.
+3. **Training:** Ziel (z. B. T20, D16, Bull) und Umfang (33/66/99/150 Darts) wählen, „Automatische
+   Erkennung“ ist an. Einfach werfen – jeder Dart erscheint sofort; nach 3 Darts ziehen, die nächste
+   Aufnahme beginnt automatisch. **Falsch erkannt?** Den Dart oben in der Aufnahme anklicken, dann die
+   richtige Stelle im Board. **Nicht erkannt?** Direkt auf die Stelle im Board klicken (neben das Board =
+   Miss). Ohne Kameras funktioniert die Eingabe komplett per Klick. Nach je 33 Darts und am Ende gibt der
+   Coach eine Bilanz.
 4. **Analyse & Coach:** Heatmap aller Darts (filterbar nach Zeitraum und Ziel), Zielpunkt, Mittelpunkt
    deines Trefferbilds und Streu-Ellipse, Kennzahlen pro Ziel und konkrete Tipps.
-5. **Live-Kameras:** Ins Bild einer Kamera klicken → das Segment wird angezeigt und derselbe Board-Punkt
+5. **Live-Kameras:** Oben der Status der Erkennung (**Bereit – werfen** / **Darts ziehen**) mit den Darts
+   der Aufnahme; erkannte Darts werden in allen Kamerabildern markiert. Hängt die Erkennung, setzt
+   **„Board leer / Weiter“** sie zurück. Mit Testbild-Kameras wirft **„Demo-Wurf“** virtuelle Darts.
+   Ins Bild einer Kamera klicken → das Segment wird angezeigt und derselbe Board-Punkt
    in den anderen Kameras markiert. Liegen die türkisen Markierungen überall an derselben Stelle,
    ist die Kalibrierung gut.
+
+## So funktioniert die automatische Erkennung
+
+1. Jede Kamera vergleicht laufend ihr Bild mit dem letzten ruhigen Bild. Bewegung (Wurf, Hand) wird
+   abgewartet; erst wenn alle Kameras 0,35 s ruhig sind, wird ausgewertet.
+2. **Differenzbild** in Farbe mit Helligkeits-Ausgleich; **Schatten** werden entfernt (ein Schatten macht das
+   Board nur dunkler, die Farbe bleibt gleich).
+3. Der neue Dart wird als längliches Objekt gefunden (auch wenn Board-Farben ihn in Teile zerlegen), seine
+   **Mittelachse** wird präzise vermessen; das schmale Ende ist die Spitze.
+4. **3-Kamera-Fusion:** Die Achse jedes Darts läuft – auf die Board-Ebene umgerechnet – genau durch die
+   Einstichstelle. Wo sich die Achsen der Kameras schneiden, steckt die Spitze. Eine Kamera, deren Achse
+   nicht passt (Dart verdeckt), wird verworfen. Im Simulator: Median ≈ 1,5 mm Abweichung.
+5. Nach dem Ziehen wird das Bild mit dem **leeren Board** verglichen → nächste Aufnahme. Das Referenzbild wird
+   nach jedem Dart nachgeführt, Lichtänderungen werden so mitgenommen.
 
 ## Der Coach – was er auswertet
 
@@ -71,7 +91,8 @@ DartTrainer/
 │     │            database.py (SQLite), paths.py
 │     ├─ analysis/ coach.py (Auswertung & Tipps)
 │     ├─ vision/   camera.py (3 Kamera-Threads, DirectShow), devices.py (Kameranamen),
-│     │            calibration.py (Homographie), autocalib.py (Auto-Kalibrierung), synthetic.py (Testbilder)
+│     │            calibration.py (Homographie), autocalib.py (Auto-Kalibrierung), synthetic.py (Testbilder),
+│     │            detector.py (Änderung & Dart-Achse pro Kamera), fusion.py (Achsen-Schnitt), engine.py (Ablauf)
 │     ├─ ui/       main_window, live_page, training_page, analysis_page, auto_calibration_page,
 │     │            calibration_page, settings_page, video_view, board_widget, heatmap, coach_widgets
 │     └─ selftest.py
@@ -89,8 +110,9 @@ Windows-Rechner aus und stellt die fertige `DartTrainer.exe` als Artifact bereit
 - [x] **Schritt 1:** Build-System, 3 Kameras, Kamera-Auswahl, 4-Punkt-Kalibrierung, Klick-Test
 - [x] **Schritt 1b:** Zentrale Auto-Kalibrierung aller 3 Kameras (Board als Kalibrierobjekt)
 - [x] **Schritt 1c:** Sektor-Training (Eingabe per Klick), Analyse mit Heatmap, lokaler Coach mit Tipps
-- [ ] **Schritt 2:** Dart-Erkennung (Differenzbild, CLAHE, Spitzen-Analyse, 3-Kamera-Fusion, Ziehen-Erkennung,
-      Korrektur per Klick aufs virtuelle Board)
+- [x] **Schritt 2:** Automatische Dart-Erkennung (Differenzbild, Schattenfilter, Achsen-Analyse, 3-Kamera-Fusion,
+      Ziehen-Erkennung, Korrektur per Klick aufs virtuelle Board)
+- [ ] **Schritt 2b:** Feintuning mit echten Kameras (Log-Datei auswerten, Schwellen anpassen)
 - [ ] **Schritt 3:** Spiele: X01 mit Checkout-Vorschlägen und Bot, Bob's 27, Around the Clock, Catch 40, JDC, Cricket,
       Sektor-Training
 - [ ] **Schritt 4:** Statistik: Heatmaps, Averages, Doppelquote, Fortschrittskurven

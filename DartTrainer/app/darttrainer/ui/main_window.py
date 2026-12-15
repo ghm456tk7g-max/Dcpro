@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem
 
 from .. import __version__
 from ..core.paths import db_path
+from ..vision.engine import STATE_TEXT, DetectionEngine
 from .analysis_page import AnalysisPage
 from .auto_calibration_page import AutoCalibrationPage
 from .calibration_page import CalibrationPage
@@ -84,10 +85,11 @@ class MainWindow(QMainWindow):
         self.resize(1400, 860)
         self.setStyleSheet(STYLE)
 
-        self.live = LivePage(cameras)
+        self.engine = DetectionEngine(cameras)
+        self.live = LivePage(cameras, self.engine)
         self.calibration = CalibrationTabs(cameras)
         self.settings = SettingsPage(cameras)
-        self.training = TrainingPage(cameras.db)
+        self.training = TrainingPage(cameras.db, self.engine)
         self.analysis = AnalysisPage(cameras.db)
         self.training.showAnalysis.connect(self.open_analysis)
         self.pages = [self.live, self.training, self.analysis, self.calibration, self.settings]
@@ -129,6 +131,9 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.stack, 1)
         self.setCentralWidget(central)
         self.statusBar().showMessage(f"Datenbank: {db_path()}")
+        self.engine_label = QLabel()
+        self.statusBar().addPermanentWidget(self.engine_label)
+        self.engine.start()
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
@@ -150,11 +155,21 @@ class MainWindow(QMainWindow):
             self.pages[row].activate()
 
     def _tick(self) -> None:
+        # Ereignisse der automatischen Erkennung an die Seiten verteilen
+        while not self.engine.events.empty():
+            e = self.engine.events.get_nowait()
+            self.live.on_event(e)
+            self.training.on_event(e)
+            if e.kind == "dart":
+                self.statusBar().showMessage(f"Erkannt: {e.hit.label}  (Kameras {', '.join(str(s + 1) for s in e.dart.used)})"
+                                             + ("" if e.dart.confident else " – unsicher, bitte prüfen"), 5000)
+        self.engine_label.setText("Erkennung: " + STATE_TEXT.get(self.engine.state, self.engine.state))
         page = self.stack.currentWidget()
         if hasattr(page, "tick"):
             page.tick()
 
     def closeEvent(self, e) -> None:
         self.timer.stop()
+        self.engine.stop()
         self.cameras.stop_all()
         super().closeEvent(e)

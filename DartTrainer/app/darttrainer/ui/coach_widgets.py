@@ -1,6 +1,7 @@
 """Gemeinsame Anzeige von Coach-Tipps."""
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
 
 KIND_STYLE = {
@@ -14,6 +15,7 @@ class TipList(QScrollArea):
     def __init__(self) -> None:
         super().__init__()
         self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._inner = QWidget()
         self._inner.setObjectName("tipInner")
         self._inner.setStyleSheet("QWidget#tipInner { background: transparent; }")
@@ -31,6 +33,7 @@ class TipList(QScrollArea):
         if not tips:
             tips_html = [f"<span style='color:#9aa'>{empty_text}</span>"]
             lbl = QLabel(tips_html[0])
+            lbl.setWordWrap(True)
             self._lay.insertWidget(0, lbl)
             return
         for i, tip in enumerate(tips):
