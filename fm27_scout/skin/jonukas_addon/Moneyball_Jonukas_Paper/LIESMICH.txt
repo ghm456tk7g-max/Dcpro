@@ -1,0 +1,21 @@
+MONEYBALL-AUFSATZ FUER JONUKAS PAPER (FM27)
+==========================================
+
+Was das ist
+- Der Look bleibt Jonukas Paper. Dazu kommen Moneyball-Farben: Attribute 1-20 und
+  Statistik-Skalen in klaren Stufen von Rot (schwach) ueber Ocker/Tinte (Mittelmass) zu Gruen (stark),
+  Bewertungen ebenfalls.
+- Jonukas' Dateien werden NICHT veraendert. Das Skript legt eine Kopie "moneyball-paper" an.
+- Nur fuer den Eigengebrauch. Bitte den fertigen Ordner nicht weitergeben (Jonukas' Grafiken sind darin).
+
+Einrichten (Windows)
+1. Jonukas Skin normal mit seinem Install.bat installieren (Look Paper muss dabei sein).
+2. FM27 schliessen.
+3. Diesen Ordner irgendwohin entpacken und "Moneyball-Paper-einrichten.bat" doppelklicken.
+4. FM27 starten, in den Einstellungen den Skin "Jonukas Paper + Moneyball" waehlen.
+5. Die Views aus dem Ordner "views" laden: Spielersuche bzw. Kader -> Ansicht -> Ansicht importieren.
+
+Nach einem Update von Jonukas einfach Schritt 3 wiederholen.
+Entfernen: "Moneyball-Paper-entfernen.bat".
+
+Hinweis: Mit Jonukas' Uninstall.bat bleibt moneyball-paper stehen; dann ebenfalls entfernen.
