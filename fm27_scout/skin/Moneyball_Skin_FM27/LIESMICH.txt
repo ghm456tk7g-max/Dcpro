@@ -1,0 +1,26 @@
+MONEYBALL-SKIN FUER FOOTBALL MANAGER 27
+=======================================
+
+Inhalt
+  skins/moneyball/   der Skin (Farben, Schriften)
+  views/             8 Moneyball-Ansichten (.fmf)
+
+Installation
+  1. FM27 schliessen.
+  2. Den Ordner "skins/moneyball" kopieren nach
+       Dokumente\Sports Interactive\Football Manager 27\skins\
+     (den Ordner "skins" dort anlegen, falls es ihn nicht gibt).
+     Ergebnis: ...\Football Manager 27\skins\moneyball\skin.json
+  3. Die Dateien aus "views" kopieren nach
+       Dokumente\Sports Interactive\Football Manager 27\views\
+  4. FM27 starten und in den Einstellungen unter Oberflaeche/Skin "Moneyball" waehlen.
+  5. Views: in der Spielersuche (MB_Kader im Kader) Rechtsklick auf einen Spaltenkopf,
+     Ansicht -> Importieren.
+
+Entfernen
+  Den Ordner "moneyball" wieder loeschen und in FM27 den Standard-Skin waehlen.
+  Der Skin aendert keine Spieldateien.
+
+Hinweise
+  Version 0.1, noch nicht im Spiel getestet. Rueckmeldungen mit Screenshots helfen beim Feinschliff.
+  Schriften: Barlow und Barlow Condensed, SIL Open Font License (siehe OFL.txt).
