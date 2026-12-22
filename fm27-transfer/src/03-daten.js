@@ -25,13 +25,16 @@ function passtZu(p, d, datum) {
 }
 
 /* Alle Importe zeitlich geordnet zu einem Bestand zusammenführen.
-   Neuere Angaben ersetzen ältere, fehlende Angaben löschen nichts. */
+   Neuere Angaben ersetzen ältere, fehlende Angaben löschen nichts. Ausnahme: ein Strich bei Verein, Leihe,
+   Klausel oder Preisforderung heißt „gibt es nicht mehr“ (Feld leer im Datensatz). */
+const OHNE_VEREIN = ['verein', 'vertrag', 'wert', 'forderung', 'klausel', 'leihe', 'unverkaeuflich'];
 function fuehreZusammen(importe, einst) {
   const uid = new Map(), namen = new Map(), alle = [];
   const sortiert = sortiereImporte(importe);
   const letzterVerein = sortiert.filter(i => i.typ === 'verein').map(i => i.datum).pop() || null;
-  let nr = 0;
+  let nr = 0, frisch = new Map(), tag = null;
   for (const imp of sortiert) {
+    if (imp.datum !== tag) { tag = imp.datum; frisch = new Map(); }
     let doppelt = 0; const gesehen = new Set();
     for (const d of imp.saetze) {
       const nk = normName(d.name);
@@ -47,8 +50,10 @@ function fuehreZusammen(importe, einst) {
         if (!namen.has(nk)) namen.set(nk, []); namen.get(nk).push(p);
       } else if (gesehen.has(p)) doppelt++;
       if (d.uid && !uid.has(d.uid)) uid.set(d.uid, p);
-      const gleich = p.stand === imp.datum;
+      const gleich = p.stand === imp.datum; let neuK = frisch.get(p); if (!neuK) frisch.set(p, neuK = new Set());
+      if (d.leer) for (const f of d.leer) { if (f === 'verein' && imp.typ === 'verein') continue; if (f === 'verein' && neuK.has('verein')) continue; for (const k of f === 'verein' ? OHNE_VEREIN : [f]) if (!neuK.has(k)) delete p[k]; }
       for (const k in d) {
+        if (k === 'leer') continue; neuK.add(k);
         const neu = d[k];
         if (gleich && Array.isArray(neu) && k !== 'einw' && typeof p[k] === 'number') continue;   /* genauer Wert schlägt Spanne */
         p[k] = neu;

@@ -13,6 +13,7 @@ function geld(x) {
 const geldV = x => x == null || isNaN(x) ? '–' : (x > 0 ? '+' : '') + geld(x);
 const EINHEIT_KURZ = { woche: 'p. W.', monat: 'p. M.', jahr: 'p. J.' };
 let anzeigeEinheit = 'woche';
+const EINHEIT_WORT = { woche: 'Woche', monat: 'Monat', jahr: 'Jahr' };
 const gehaltText = x => x == null || isNaN(x) ? '–' : geld(x / PRO_JAHR[anzeigeEinheit]) + ' ' + EINHEIT_KURZ[anzeigeEinheit];
 const prozent = (x, n) => x == null || isNaN(x) ? '–' : (x > 9.99 ? '> 999' : komma(x * 100, n || 0)) + ' %';
 const prozentV = x => x == null || isNaN(x) ? '–' : (x > 0 ? '+' : '') + prozent(x).replace('-', '−');

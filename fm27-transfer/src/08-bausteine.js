@@ -19,7 +19,7 @@ function setzeAttr(e, attr, svg) {
     else e.setAttribute(k, v === true ? '' : v);
   }
 }
-function fuege(e, kinder) { for (const k of kinder.flat(9)) if (k != null && k !== false && k !== true) e.append(k.nodeType ? k : document.createTextNode(String(k).replace(/(\d) (?=%|Tsd\.|Mio\.|Mrd\.)/g, '$1\u00a0').replace(/ p\. (?=[WMJ]\.)/g, '\u00a0p.\u00a0'))); }
+function fuege(e, kinder) { for (const k of kinder.flat(9)) if (k != null && k !== false && k !== true) e.append(k.nodeType ? k : document.createTextNode(String(k).replace(/(\d) (?=%|Tsd\.|Mio\.|Mrd\.)/g, '$1\u00a0').replace(/ p\. (?=[WMJ]\.)/g, '\u00a0p.\u00a0').replace(/(Tsd|Mio|Mrd|W|M|J)\.\.(?!\.)/g, '$1.').replace(/([+−])€/g, '$1\u2060€'))); }
 function leere(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
 const $id = id => document.getElementById(id);
 /* Neu zeichnen nach einer Eingabe: erst wenn der laufende Klick fertig ist, danach bleibt der Fokus im selben Feld.
@@ -33,9 +33,9 @@ function nachEingabe(f) {
 }
 
 /* Zeichen: immer Form + Text, nie nur Farbe */
-const FORM = { ja: 'M3.5 8.5l3 3 6-7', nein: 'M4 4l8 8M12 4l-8 8', warn: 'M8 3v6M8 12.2v.6', auge: 'M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8zM8 9.6a1.6 1.6 0 100-3.2 1.6 1.6 0 000 3.2z', pfeil: 'M3 13L13 3M6 3h7v7', halt: 'M5.5 3.5v9M10.5 3.5v9', stift: 'M3 13l.6-3L11 2.6 13.4 5 6 12.4z' };
-function zeichen(n, farbe, gr) { return sv('svg', { width: gr || 16, height: gr || 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, sv('path', { d: FORM[n], fill: 'none', stroke: farbe || 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); }
-const URTEIL_ART = { 'KAUFEN': ['g', 'ja'], 'BEOBACHTEN': ['m', 'auge'], 'FINGER WEG': ['r', 'nein'], 'JETZT VERKAUFEN': ['r', 'pfeil'], 'HALTEN': ['g', 'halt'], 'ERST VERLÄNGERN': ['m', 'stift'] };
+const FORM = { ja: 'M3.5 8.5l3 3 6-7', nein: 'M4 4l8 8M12 4l-8 8', warn: 'M8 3v6M8 12.2v.6', auge: 'M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8zM8 9.6a1.6 1.6 0 100-3.2 1.6 1.6 0 000 3.2z', pfeil: 'M3 13L13 3M6 3h7v7', halt: 'M5.5 3.5v9M10.5 3.5v9', stift: 'M3 13l.6-3L11 2.6 13.4 5 6 12.4z', stern: 'M8 1.8l1.9 4 4.3.6-3.1 3 .8 4.3L8 11.6l-3.9 2.1.8-4.3-3.1-3 4.3-.6z', info: 'M8 7.2v5M8 3.8v.6' };
+function zeichen(n, farbe, gr, voll) { return sv('svg', { width: gr || 16, height: gr || 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, sv('path', { d: FORM[n], fill: voll ? farbe || 'currentColor' : 'none', stroke: farbe || 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); }
+const URTEIL_ART = { 'KAUFEN': ['g', 'ja'], 'BEOBACHTEN': ['m', 'auge'], 'FINGER WEG': ['r', 'nein'], 'JETZT VERKAUFEN': ['r', 'pfeil'], 'HALTEN': ['g', 'halt'], 'ERST VERLÄNGERN': ['m', 'stift'], 'VERLEIHEN': ['g', 'ja'], 'LIEBER VERKAUFEN': ['r', 'pfeil'], 'LOHNT KAUM': ['n', 'halt'] };
 function stempel(text, gross) { const [a, z] = URTEIL_ART[text] || ['n', 'auge']; return h('span', { class: 'stempel ' + a + (gross ? ' gross' : '') }, zeichen(z, null, gross ? 20 : 14), text); }
 function sicher(stufe) { return h('span', { class: stufe === 'hoch' ? 'gut' : stufe === 'mittel' ? 'mittel' : 'schlecht' }, stufe); }
 

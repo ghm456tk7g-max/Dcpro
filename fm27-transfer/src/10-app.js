@@ -5,7 +5,7 @@ const App = {
   E: null, importe: [], buch: [], deals: {}, db: { spieler: [], stichtag: null }, K: null,
   ansicht: 'daten', laeuft: false, offen: false, blatt: null,
   kauf: { sub: 'liste', suche: '', pos: '', liga: '', urteil: '', aMin: null, aMax: null, pMax: null, bezahlbar: true, sort: { k: 'erw', r: -1 }, platz: null, wahl: null, freiSort: 'erw', freiBezahlbar: true, ligaPos: '' },
-  verkauf: { status: '' }, hilfe: {}
+  verkauf: { sub: 'status', status: '' }, hilfe: {}, merk: {}, lern: null, plan: { verkauf: [] }, verh: new Map()
 };
 const kopie = o => JSON.parse(JSON.stringify(o));
 function mitStandard(e) { const s = kopie(STANDARD); if (!e) return s; for (const k in s) if (e[k] !== undefined) s[k] = (typeof s[k] === 'object' && !Array.isArray(s[k])) ? Object.assign({}, s[k], e[k]) : e[k]; return s; }
@@ -14,13 +14,14 @@ const hatTest = () => App.importe.some(i => i.test);
 async function start() {
   await Speicher.start();
   App.E = mitStandard(await Speicher.lies('einst')); anzeigeEinheit = App.E.gehaltEinheit;
-  App.buch = await Speicher.lies('buch') || []; App.deals = await Speicher.lies('deals') || {};
+  App.buch = await Speicher.lies('buch') || []; App.deals = await Speicher.lies('deals') || {}; App.merk = await Speicher.lies('merk') || {}; App.lern = await Speicher.lies('lern') || null;
   for (const k of await Speicher.schluessel()) if (String(k).startsWith('imp:')) { const i = await Speicher.lies(k); if (i) App.importe.push(i); }
   if (App.importe.length) App.ansicht = 'kaufen';
   zeichneKopf(); zeichne(); if (App.importe.length) await rechne(true);
 }
 const sichereEinst = () => Speicher.schreib('einst', App.E);
 const sichereBuch = () => Speicher.schreib('buch', App.buch);
+const sichereMerk = () => Speicher.schreib('merk', App.merk);
 
 /* Rechnen läuft nie doppelt: kommt eine Änderung dazwischen, wird danach neu gerechnet */
 async function rechne(zusammen) {
@@ -33,7 +34,10 @@ async function rechne(zusammen) {
         App.offen = false; await new Promise(r => setTimeout(r));
         if (App.zusammen) { App.db = fuehreZusammen(App.importe, App.E); App.zusammen = false; }
         for (const p of App.db.spieler) p.deal = App.deals[p.id] || null;
-        App.K = await berechne(App.db, App.E, a => { lade.firstChild.style.width = Math.round(a * 100) + '%'; });
+        /* Lernen nur, wenn sich Importe oder passende Einstellungen geändert haben */
+        if (App.E.lernen && App.importe.length && (!App.lern || App.lern.schluessel !== lernSchluessel(App.importe, App.E))) { App.lern = await lerne(App.importe, App.E, () => new Promise(r => setTimeout(r))); Speicher.schreib('lern', App.lern); }
+        App.K = await berechne(App.db, App.E, a => { lade.firstChild.style.width = Math.round(a * 100) + '%'; }, App.lern);
+        App.planErg = null; if (!App.K.leer && Object.keys(App.merk).length) { merkPflege(App.merk, App.K); sichereMerk(); }
       } while (App.offen);
     } catch (e) { console.error(e); melde('Beim Rechnen ist ein Fehler aufgetreten: ' + e.message); }
     App.laeuft = false; lade.remove(); $id('haupt').style.opacity = '';
@@ -55,6 +59,7 @@ function zeichneKopf() {
     h('nav', { class: 'haupt', 'aria-label': 'Bereiche' }, ANSICHTEN.map(([v, t]) => h('button', { type: 'button', 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, t))));
   const l = $id('hinweise'); leere(l);
   if (hatTest()) l.append(h('div', { class: 'hinweis' }, h('strong', null, 'Testdaten: alle Spieler mit (T) sind frei erfunden.'), h('button', { type: 'button', class: 'textknopf', onclick: () => loescheTestdaten() }, 'Testdaten löschen')));
+  if (K && !K.leer && K.eigene.length && K.gehaltFrei <= 0) l.append(h('div', { class: 'hinweis', id: 'gehaltvoll' }, h('span', null, h('strong', null, 'Dein Gehaltsbudget ist aufgebraucht, deshalb gibt es kein KAUFEN. '), 'Der Kader kostet ' + gehaltText(K.gehaltSumme) + ', eingestellt sind ' + gehaltText(E.gehaltsbudget) + '. '), h('button', { type: 'button', class: 'textknopf', onclick: () => { gehe('einst'); const f = $id('e_gehaltsbudget'); if (f) { f.focus(); f.select(); } } }, 'Budget anpassen')));
   if (Speicher.defekt) l.append(h('div', { class: 'hinweis' }, 'Dieser Browser speichert hier nichts dauerhaft. Sichere deine Daten unter „Daten“ als Datei.'));
 }
 function gehe(v) { App.ansicht = v; schliesse(); zeichneKopf(); zeichne(); scrollTo(0, 0); const a = document.querySelector('nav.haupt [aria-current]'); if (a) a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
@@ -81,7 +86,7 @@ function ansichtDaten() {
     teile.push(spaltenCheck());
   }
   const lader = h('input', { type: 'file', id: 'sicherung', accept: '.json', style: 'display:none', onchange: e => e.target.files[0] && ladeSicherung(e.target.files[0]) });
-  teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Sicherung'), h('p', { class: 'leise' }, 'Alles liegt nur in diesem Browser. Eine Sicherungsdatei schützt dich, wenn du den Browser wechselst oder seine Daten löschst.'), h('div', { class: 'reihe' }, knopf('Sicherung speichern', speichereSicherung), knopf('Sicherung laden', () => lader.click()), lader, App.importe.length || App.buch.length ? knopf('Alles löschen', async () => { if (!confirm('Alle Importe, das Handelsbuch und die Einstellungen in diesem Browser löschen?')) return; await Speicher.leere(); App.importe = []; App.buch = []; App.deals = {}; App.E = mitStandard(); App.K = null; App.db = { spieler: [], stichtag: null }; zeichneKopf(); zeichne(); }) : null)));
+  teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Sicherung'), h('p', { class: 'leise' }, 'Alles liegt nur in diesem Browser. Eine Sicherungsdatei schützt dich, wenn du den Browser wechselst oder seine Daten löschst.'), h('div', { class: 'reihe' }, knopf('Sicherung speichern', speichereSicherung), knopf('Sicherung laden', () => lader.click()), lader, App.importe.length || App.buch.length ? knopf('Alles löschen', async () => { if (!confirm('Alle Importe, das Handelsbuch und die Einstellungen in diesem Browser löschen?')) return; await Speicher.leere(); App.importe = []; App.buch = []; App.deals = {}; App.merk = {}; App.lern = null; App.plan.verkauf = []; App.verh.clear(); App.E = mitStandard(); App.K = null; App.db = { spieler: [], stichtag: null }; zeichneKopf(); zeichne(); }) : null)));
   return teile;
 }
 async function nimmDateien(dateien) {
@@ -141,6 +146,7 @@ async function uebernimmImport() {
   const t = [zahl(neu.spieler) + ' Spieler übernommen']; if (neu.doppelt) t.push(zahl(neu.doppelt) + ' doppelte Einträge vereint');
   const u = Object.entries(unl); if (u.length) t.push('nicht lesbar: ' + u.slice(0, 3).map(([k, v]) => FELD[k].name + ' (' + v.n + '×, z. B. „' + v.bsp + '“)').join(', ')); if (excel) t.push(excel + ' von Excel verfälschte Spannen repariert');
   const fremd = Object.keys(waehr).filter(w => w !== '€'); if (fremd.length) t.push('Achtung: Beträge in ' + fremd.join(' und ') + '. Stelle den FM auf Euro um'); if (!ok && !Speicher.defekt) t.push('nicht dauerhaft gespeichert');
+  const mm = merkNeu(); if (mm) t.push(mm === 1 ? 'eine Meldung auf deiner Merkliste' : mm + ' Meldungen auf deiner Merkliste');
   zeichneKopf(); zeichne(); melde(t.join(' · ') + '.');
 }
 async function loescheImport(i) { if (!confirm('Import vom ' + datumText(i.datum) + ' löschen?')) return; App.importe = App.importe.filter(q => q !== i); await Speicher.loesche('imp:' + i.id); if (!App.importe.length) { App.K = null; App.db = { spieler: [], stichtag: null }; zeichneKopf(); zeichne(); } else rechne(true); }
@@ -154,13 +160,13 @@ function spaltenCheck() {
 
 /* ---------- Sicherung ---------- */
 function ladeHerunter(name, inhalt, typ) { const u = URL.createObjectURL(new Blob([inhalt], { type: typ })); const a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
-function speichereSicherung() { ladeHerunter('FM27-Transfer-Sicherung-' + heuteISO() + '.json', JSON.stringify({ programm: 'FM27-Transfer', version: 1, erstellt: new Date().toISOString(), einst: App.E, importe: App.importe, buch: App.buch, deals: App.deals }), 'application/json'); melde('Sicherung gespeichert.'); }
+function speichereSicherung() { ladeHerunter('FM27-Transfer-Sicherung-' + heuteISO() + '.json', JSON.stringify({ programm: 'FM27-Transfer', version: 1, erstellt: new Date().toISOString(), einst: App.E, importe: App.importe, buch: App.buch, deals: App.deals, merk: App.merk }), 'application/json'); melde('Sicherung gespeichert.'); }
 async function ladeSicherung(datei) {
   let d; try { d = JSON.parse(await datei.text()); } catch (e) { d = null; }
   if (!d || d.programm !== 'FM27-Transfer' || !Array.isArray(d.importe)) { melde('Das ist keine Sicherung dieses Programms.'); return; }
   if ((App.importe.length || App.buch.length) && !confirm('Die Sicherung ersetzt alle jetzigen Daten. Fortfahren?')) return;
-  await Speicher.leere(); App.E = mitStandard(d.einst); anzeigeEinheit = App.E.gehaltEinheit; App.importe = d.importe; App.buch = d.buch || []; App.deals = d.deals || {}; imp = null;
-  sichereEinst(); sichereBuch(); Speicher.schreib('deals', App.deals); for (const i of App.importe) await Speicher.schreib('imp:' + i.id, i);
+  await Speicher.leere(); App.E = mitStandard(d.einst); anzeigeEinheit = App.E.gehaltEinheit; App.importe = d.importe; App.buch = d.buch || []; App.deals = d.deals || {}; App.merk = d.merk || {}; App.lern = null; App.plan.verkauf = []; App.verh.clear(); imp = null;
+  sichereEinst(); sichereBuch(); Speicher.schreib('deals', App.deals); sichereMerk(); for (const i of App.importe) await Speicher.schreib('imp:' + i.id, i);
   App.K = null; App.db = { spieler: [], stichtag: null }; await rechne(true); melde('Sicherung geladen: ' + App.importe.length + ' Importe, ' + App.buch.length + ' Geschäfte.');
 }
 
@@ -169,9 +175,9 @@ async function ladeTestdaten(anzahl) {
   if (App.importe.some(i => !i.test) && !confirm('Du hast schon echte Daten importiert. Testdaten würden die Preise verfälschen. Trotzdem laden?')) return;
   if (hatTest()) await loescheTestdaten(true);
   melde('Erzeuge Testdaten …'); await new Promise(r => setTimeout(r, 40));
-  const T = Testdaten.alles(anzahl || 4000, 27, App.E.verein);
+  const T = Testdaten.alles(anzahl || 4000, 7, App.E.verein);
   const lauf = (typ, datum, sp, datei, id) => { const t = leseDatei(datei, Testdaten.alsCSV(Testdaten.tabelle(sp, datum, true)), {})[0]; return { id: 'test' + id, test: true, typ, datum, erstellt: datum + 'T0' + id, dateien: [datei], saetze: zuDatensaetzen(t, App.E).saetze }; };
-  const neu = [lauf('verein', T.D1, T.kader1, 'Testdaten_Kader_2026-07.csv', 1), lauf('verein', T.D2, T.kader2, 'Testdaten_Kader_2027-01.csv', 2), lauf('verein', T.D3, T.kader3, 'Testdaten_Kader_2027-07.csv', 3), lauf('markt', T.D3, T.markt, 'Testdaten_Markt_2027-07.csv', 4)];
+  const neu = [lauf('verein', T.D1, T.kader1, 'Testdaten_Kader_2026-07.csv', 1), lauf('verein', T.D2, T.kader2, 'Testdaten_Kader_2027-01.csv', 2), lauf('verein', T.D3, T.kader3, 'Testdaten_Kader_2027-07.csv', 3), lauf('markt', T.D1, T.markt1, 'Testdaten_Markt_2026-07.csv', 5), lauf('markt', T.D3, T.markt, 'Testdaten_Markt_2027-07.csv', 4)];
   App.importe.push(...neu); for (const i of neu) await Speicher.schreib('imp:' + i.id, i);
   App.ansicht = 'kaufen'; await rechne(true);
   /* Beispielgeschäfte aus dem erfundenen Kader */
@@ -181,9 +187,13 @@ async function ladeTestdaten(anzahl) {
   vk('Emil Solheim', '2026-07-05', 180000, 22000, 90000, '2027-07-01', 540000, 27000, [{ h: 1, v: 150000, r: 430000, o: 700000 }]);
   vk('Mateo Pinto', '2026-07-12', 320000, 35000, 110000, '2027-01-20', 260000, 0, [{ h: 1, v: 260000, r: 470000, o: 690000 }]);
   vk('Kofi Mensah', '2026-08-02', 0, 48000, 120000, '2027-06-28', 410000, 0, [{ h: 1, v: 180000, r: 360000, o: 600000 }]);
+  /* Beispiel für die Merkliste: zuerst der Stand vor einem Jahr, dann der heutige */
+  const frueh = fuehreZusammen(App.importe.filter(i => i.datum <= T.D1).map(i => Object.assign({}, i)), App.E); frueh.spieler.forEach(p => { p.deal = null; }); const K0 = await berechne(frueh, App.E, null, null), alt = new Map(K0.markt.map(p => [p.id, p]));
+  const probe = App.K.markt.filter(p => alt.has(p.id) && p.$.k.best && p.$.k.preis <= App.E.transferbudget).map(p => { const m = { id: p.id, name: p.name, test: true, seit: T.D1, ziel: null, staende: [merkStand(K0, alt.get(p.id)), merkStand(App.K, p)] }; return { m, n: merkMeldungen(m).length, k: p.$.u.urteil === 'KAUFEN' }; }).sort((a, b) => b.k - a.k || b.n - a.n);
+  for (const q of probe.slice(0, 2).concat(probe.filter(x => !x.k).slice(0, 3))) App.merk[q.m.id] = q.m; sichereMerk();
   sichereBuch(); zeichneKopf(); zeichne(); melde('Testdaten geladen: ' + zahl(App.db.spieler.length) + ' erfundene Spieler.');
 }
-async function loescheTestdaten(still) { for (const i of App.importe.filter(q => q.test)) await Speicher.loesche('imp:' + i.id); App.importe = App.importe.filter(q => !q.test); App.buch = App.buch.filter(b => !b.test); sichereBuch(); schliesse(); if (still) return; App.K = null; App.db = { spieler: [], stichtag: null }; if (App.importe.length) await rechne(true); else { App.ansicht = 'daten'; zeichneKopf(); zeichne(); } melde('Testdaten gelöscht.'); }
+async function loescheTestdaten(still) { for (const i of App.importe.filter(q => q.test)) await Speicher.loesche('imp:' + i.id); App.importe = App.importe.filter(q => !q.test); App.buch = App.buch.filter(b => !b.test); sichereBuch(); for (const id in App.merk) if (App.merk[id].test) delete App.merk[id]; sichereMerk(); App.plan.verkauf = []; schliesse(); if (still) return; App.K = null; App.db = { spieler: [], stichtag: null }; if (App.importe.length) await rechne(true); else { App.ansicht = 'daten'; zeichneKopf(); zeichne(); } melde('Testdaten gelöscht.'); }
 
 /* ---------- Ziehen und Ablegen ---------- */
 addEventListener('dragover', e => { e.preventDefault(); const a = $id('ablage'); if (a) a.classList.add('an'); });

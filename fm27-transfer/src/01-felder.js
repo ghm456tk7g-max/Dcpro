@@ -332,9 +332,9 @@ const STANDARD = {
   formation: '4-3-3', rollen: {}, altersgrenze: 26, mindestgewinn: 150000, budgetanteil: 40,
   maxVerlust: 20, minSpielzeit: 50, regelMitGehalt: true, verlustMitGehalt: false, niveau: 2, vertragsjahre: 4,
   gewStat: 50, gewAttr: 50, glaettung: 10,
-  gewV: 25, gewR: 50, gewO: 25,
+  gewV: 25, gewR: 50, gewO: 25, lernen: true,
   kaufaufschlag: 15, gehaltsaufschlag: 10, handgeld: 15, handgeldFrei: 40, berater: 5, weiterverkauf: 5, verkaufsabschlag: 0,
   zins: 8, rueckfall: 5, verlaengernAb: 18,
   risiko: { verletzung: 20, minuten: 20, attribute: 15, ligasprung: 15, alter: 15, streuung: 15 },
-  gehaltEinheit: 'woche', ligen: {}, spalten: {}
+  plan: { anzahl: 4, reserve: 0, druecken: false }, gehaltEinheit: 'woche', ligen: {}, spalten: {}
 };

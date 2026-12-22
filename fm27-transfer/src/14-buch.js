@@ -27,6 +27,7 @@ function ansichtBuch() {
   if (zu.length) { const w = zu.slice().sort((a, b) => b.r.ohne - a.r.ohne), top = w[0], fl = w[w.length - 1]; g.push(h('section', { class: 'blatt' }, balken({ titel: 'Gewinn pro Verkauf', unter: 'ohne Gehalt', vorzeichen: 1, werte: w.map(q => ({ name: q.b.name, w: q.r.ohne, tip: [['Einsatz', geld(q.r.ein)], ['Erlös', geld(q.r.wert)], ['Gewinn ohne Gehalt', geldV(q.r.ohne)], ['mit Gehalt', geldV(q.r.mit)]] })), fmt: geldV, wertTitel: 'Gewinn', nameTitel: 'Spieler', fazit: punkt((top.r.ohne > 0 ? 'Dein bestes Geschäft war ' + top.b.name + ' mit ' + geldV(top.r.ohne) + '. ' : 'Bisher hat kein Verkauf Gewinn gebracht. ') + (fl.r.ohne < 0 ? 'Am meisten verloren hast du bei ' + fl.b.name + '.' : 'Kein Verkauf war ein Verlust.')) }))); }
   const pr = R.filter(q => q.r.prog && q.r.ist); if (pr.length) { const ab = pr.map(q => q.r.ist / q.r.prog - 1), m = median(ab.map(Math.abs)), t = median(ab); g.push(h('section', { class: 'blatt' }, hantel({ titel: 'Prognose gegen Wirklichkeit', unter: 'Realistische Prognose zum selben Zeitpunkt gegen Verkaufspreis oder heutigen Marktwert', werte: pr.map(q => ({ name: q.b.name, p: q.r.prog, i: q.r.ist })), fazit: 'Die Prognosen lagen im Mittel ' + prozent(m) + ' daneben. ' + (Math.abs(t) < .05 ? 'Sie waren weder zu hoch noch zu niedrig.' : t > 0 ? 'Meist war die Wirklichkeit besser als vorhergesagt.' : 'Meist war die Wirklichkeit schlechter als vorhergesagt, plane also vorsichtiger.') }))); }
   if (g.length) teile.push(h('div', { class: 'gitter2' }, g));
+  const le = buchLehren(App.buch, App.db.spieler, App.E); if (le.length) teile.push(lehrenBlatt(le));
   return teile;
 }
 function buchFormular(f) {
@@ -42,7 +43,7 @@ function buchFormular(f) {
       if (!w.name.trim()) { melde('Bitte einen Spielernamen eintragen.'); return; } if (w.ka == null) { melde('Bitte die Ablöse eintragen, bei ablösefrei 0.'); return; } if (!neu && (w.va == null || !w.vd)) { melde('Bitte Verkaufspreis und Datum eintragen.'); return; } if ((!neu || b.verkauf) && w.kd && w.vd < w.kd) { melde('Das Verkaufsdatum liegt vor dem Kaufdatum.'); return; }
       const p = b.spielerId ? null : App.db.spieler.find(q => q.name === w.name.trim());
       Object.assign(b, { name: w.name.trim(), kauf: { datum: w.kd, abloese: w.ka, neben: w.kn, gehalt: w.kg } }); if (p) { b.spielerId = p.id; if (!b.prognose && p.$ && p.$.proj && w.kd === App.db.stichtag) b.prognose = { datum: w.kd, start: p.$.wert, werte: p.$.proj.map(q => ({ h: q.h, v: q.v, r: q.r, o: q.o })) }; }
-      if (!neu || b.verkauf) b.verkauf = { datum: w.vd, abloese: w.va, abzug: w.vz };
+      if (!neu || b.verkauf) { const s = b.spielerId && App.db.spieler.find(q => q.id === b.spielerId), mw = b.verkauf && b.verkauf.wert != null ? b.verkauf.wert : s && s.eigen && s.$ && Math.abs(tage(w.vd, App.db.stichtag)) <= 120 ? s.$.wert : null; b.verkauf = { datum: w.vd, abloese: w.va, abzug: w.vz, wert: mw }; }
       if (!b.id) { b.id = Date.now().toString(36); App.buch.push(b); } App.buchForm = null; sichereBuch(); zeichneKopf(); zeichne(); melde(neu ? 'Gespeichert.' : 'Verkauf gespeichert.');
     }, 'stark'), knopf('Abbrechen', () => { App.buchForm = null; zeichne(); })), namensListe());
 }

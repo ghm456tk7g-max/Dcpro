@@ -302,6 +302,8 @@ function leseDatei(name, text, gelernt) {
 }
 
 /* Zeilen einer Tabelle in Datensätze umwandeln */
+/* Bei diesen Spalten bedeutet ein Strich „gibt es nicht“: kein Verein, keine Leihe, keine Klausel */
+const LEER_HEISST_KEIN = new Set(['verein', 'leihe', 'klausel', 'forderung']);
 function zuDatensaetzen(tab, opt) {
   const sp = tab.spalten.filter(s => s.feld);
   const kopfEinheit = {}; for (const s of sp) if (FELD[s.feld].typ === 'gehalt') kopfEinheit[s.nr] = gehaltsEinheit(s.kopf) || opt.gehaltEinheit;
@@ -313,7 +315,7 @@ function zuDatensaetzen(tab, opt) {
       const f = FELD[s.feld];
       const w = leseWert(f.typ, roh, { einheit: kopfEinheit[s.nr] });
       if (f.typ === 'geld' || f.typ === 'gehalt') { const c = waehrung(roh); if (c) waehr[c] = (waehr[c] || 0) + 1; if (UNVERKAEUFLICH.test(roh)) d.unverkaeuflich = true; }
-      if (w === undefined) continue;
+      if (w === undefined) { if (LEER_HEISST_KEIN.has(s.feld) && /^[-–—\s]*$/.test(roh)) (d.leer = d.leer || []).push(s.feld); continue; }
       if (w === null) { (unlesbar[s.feld] = unlesbar[s.feld] || { n: 0, bsp: String(roh).slice(0, 40), kopf: s.kopf }).n++; continue; }
       if (f.attr && /[a-z]/i.test(roh)) excel++;
       if (f.typ === 'einsatz') { d.starts = w[0]; d.einw = w[1]; continue; }
@@ -321,6 +323,7 @@ function zuDatensaetzen(tab, opt) {
       d[f.key] = w;
     }
     if (!d.name) { ohneName++; continue; }
+    if (!d.unverkaeuflich && sp.some(s => s.feld === 'wert' || s.feld === 'forderung')) (d.leer = d.leer || []).push('unverkaeuflich');
     if (!d.liga && tab.liga) d.liga = tab.liga;
     saetze.push(d);
   }

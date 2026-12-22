@@ -11,6 +11,17 @@ Transfer-Programm für den Football Manager 27: Spieler billig kaufen, entwickel
    - eine große **Spielersuche** als „Markt“, am besten 2.000 Spieler oder mehr, 16 bis 32 Jahre alt, aus mehreren Ligen
 4. Unter **Einstellungen** Budget, Gehaltsbudget, Formation und Grenzen eintragen.
 
+## Was es kann
+
+| Bereich | Funktionen |
+|---|---|
+| Kaufen | Rangliste mit Kaufcheck, Einkaufsplaner, Merkliste, Scouting, Bester für die Position, Ablösefrei-Radar, Ligen-Vergleich |
+| Verkaufen | Verkaufsstatus mit Mindest- und Wunschpreis, Leih-Check, Kaderplan für drei Jahre |
+| Spielerblatt | Urteil mit Gründen, Rechnung zum Durchspielen, Verhandlungshilfe (Raten, Bonus, Weiterverkauf), Wertkurve, Rollenprofil |
+| Kader, Handelsbuch, Modell | Graphen, Gewinn je Spieler, Prognose gegen Wirklichkeit, gelernte Werte |
+
+**So lernt das Programm aus deinem Spielstand:** Exportiere dieselbe große Spielersuche etwa ein Jahr später im Spiel noch einmal, mindestens aber fünf Monate später, und importiere sie wieder als „Markt“. Alte Importe nicht löschen. Das Programm vergleicht dann seine Vorhersage mit der Wirklichkeit und passt sich an. Was es gelernt hat, steht unter **Modell**. Filtere die Suche nicht nach Marktwert, das verfälscht das Ergebnis.
+
 Die Daten liegen nur in deinem Browser. Unter **Daten → Sicherung speichern** bekommst du eine Datei als Sicherung.
 
 ## Tabellen aus dem FM27 holen
@@ -39,12 +50,13 @@ Der echte Marktalgorithmus des FM ist nicht öffentlich. Die vollständige Liste
 - Der Marktwert aus dem FM gilt als Maßstab für echte Preise.
 - Rollengewichte sind nach Fußballverstand festgelegt, nicht aus dem Spielcode.
 - Ein Spieler hält seinen Rang im Jahrgang fast und entwickelt sich nur mit Spielzeit.
-- Zu billige und zu teure Spieler nähern sich realistisch um 40 % pro Jahr dem fairen Wert.
+- Zu billige und zu teure Spieler nähern sich realistisch um 40 % pro Jahr dem fairen Wert. Nach dem zweiten Marktimport gilt der Wert aus deinem Spielstand.
 - Handgeld, Berater, Weiterverkauf und Aufschläge sind Prozentsätze aus den Einstellungen.
+- Der Einkaufsplaner rechnet geplante Verkäufe mit dem Mindestpreis. Verliehene Spieler kommen auf 80 % der Minuten. Im Kaderplan gilt ein Spieler mit 31 als zu alt.
 - Die Prognose vergleicht verschiedene Spieler verschiedenen Alters, nicht dieselben Spieler über Jahre.
 
 ## Für Entwickler
 
 - `src/` enthält den Quelltext, `node bauen.js` macht daraus `FM27-Transfer.html`.
 - `node beispiele.js` erzeugt die erfundenen Dateien in `beispieldaten/`.
-- `node tests/rechnen.js` prüft Lesen und Rechnen, `node tests/browser.js` bedient die fertige Datei in Chromium (braucht Playwright).
+- `node tests/rechnen.js` prüft Lesen und Rechnen, `node tests/plaene.js` Lernen, Planer und Merkliste, `node tests/browser.js` bedient die fertige Datei in Chromium (braucht Playwright).

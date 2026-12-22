@@ -123,7 +123,7 @@ tr.klick{cursor:pointer} tr.klick:hover td{background:var(--blatt2)}
 .lade-blatt{position:fixed;top:0;right:0;bottom:0;width:min(920px,100vw);background:var(--grund);z-index:41;overflow-y:auto;box-shadow:-12px 0 40px rgba(0,0,0,.25);overscroll-behavior:contain}
 .lb-kopf{position:sticky;top:0;z-index:3;background:var(--petrol);color:#fff;padding:14px 20px;display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
 .lb-kopf h2{font-size:25px}.lb-kopf .unter{color:var(--aufPetrol2);font-size:14px}
-.zu{border:0;background:var(--petrol2);color:#fff;border-radius:8px;min-width:44px;min-height:44px;font-size:14px;font-weight:600;padding:0 14px;flex:none}
+.zu,.merkk{border:0;background:var(--petrol2);color:#fff;border-radius:8px;min-width:44px;min-height:44px;font-size:14px;font-weight:600;padding:0 14px;flex:none}
 .lb-inhalt{padding:18px 20px 60px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .urteil{display:grid;gap:14px 24px;grid-template-columns:auto minmax(0,1fr);align-items:center}
 .gruende{list-style:none;margin-bottom:0;padding:0;display:grid;gap:9px}
@@ -186,6 +186,14 @@ svg text.t{fill:var(--tinte);font-weight:600;paint-order:stroke;stroke:var(--cha
   .kachel{padding:11px 12px}.kachel b,.kachel b span{font-size:19px}
   .kennz{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;width:100%}
 }
+.lb-knoepfe{display:flex;gap:8px;flex:none}.merkk{display:inline-flex;gap:7px;align-items:center}
+.gemerkt{display:inline-block;margin-right:5px;vertical-align:-1px}
+.merkl{display:grid;gap:0}.merk1{display:grid;gap:10px;padding:16px 0;border-top:1px solid var(--linie);grid-template-columns:minmax(0,1fr)}
+.merkw{display:flex;flex-wrap:wrap;gap:8px 26px;align-items:flex-end}.merkw>div,.merkw>label{display:grid;gap:2px;font-size:14px}.merkw span{font-size:13px;color:var(--tinte2)}.merkw b,.merkw b span{font-weight:600;font-size:15px}.merkw input{width:130px}.merkw b .gut{color:var(--gut)}.merkw b .schlecht{color:var(--schlecht)}
+.planv{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 20px}
+.luecke{display:inline-flex;gap:5px;align-items:center;color:var(--schlecht);font-weight:600}
+.faust{margin:14px 0 0;padding-left:20px;display:grid;gap:4px;font-size:14px}
+@media(max-width:760px){.lb-kopf{gap:10px}.lb-knoepfe{flex-direction:column-reverse}}
 </style>
 </head>
 <body>
@@ -530,11 +538,11 @@ const STANDARD = {
   formation: '4-3-3', rollen: {}, altersgrenze: 26, mindestgewinn: 150000, budgetanteil: 40,
   maxVerlust: 20, minSpielzeit: 50, regelMitGehalt: true, verlustMitGehalt: false, niveau: 2, vertragsjahre: 4,
   gewStat: 50, gewAttr: 50, glaettung: 10,
-  gewV: 25, gewR: 50, gewO: 25,
+  gewV: 25, gewR: 50, gewO: 25, lernen: true,
   kaufaufschlag: 15, gehaltsaufschlag: 10, handgeld: 15, handgeldFrei: 40, berater: 5, weiterverkauf: 5, verkaufsabschlag: 0,
   zins: 8, rueckfall: 5, verlaengernAb: 18,
   risiko: { verletzung: 20, minuten: 20, attribute: 15, ligasprung: 15, alter: 15, streuung: 15 },
-  gehaltEinheit: 'woche', ligen: {}, spalten: {}
+  plan: { anzahl: 4, reserve: 0, druecken: false }, gehaltEinheit: 'woche', ligen: {}, spalten: {}
 };
 
 /* ===================================================================
@@ -841,6 +849,8 @@ function leseDatei(name, text, gelernt) {
 }
 
 /* Zeilen einer Tabelle in Datensätze umwandeln */
+/* Bei diesen Spalten bedeutet ein Strich „gibt es nicht“: kein Verein, keine Leihe, keine Klausel */
+const LEER_HEISST_KEIN = new Set(['verein', 'leihe', 'klausel', 'forderung']);
 function zuDatensaetzen(tab, opt) {
   const sp = tab.spalten.filter(s => s.feld);
   const kopfEinheit = {}; for (const s of sp) if (FELD[s.feld].typ === 'gehalt') kopfEinheit[s.nr] = gehaltsEinheit(s.kopf) || opt.gehaltEinheit;
@@ -852,7 +862,7 @@ function zuDatensaetzen(tab, opt) {
       const f = FELD[s.feld];
       const w = leseWert(f.typ, roh, { einheit: kopfEinheit[s.nr] });
       if (f.typ === 'geld' || f.typ === 'gehalt') { const c = waehrung(roh); if (c) waehr[c] = (waehr[c] || 0) + 1; if (UNVERKAEUFLICH.test(roh)) d.unverkaeuflich = true; }
-      if (w === undefined) continue;
+      if (w === undefined) { if (LEER_HEISST_KEIN.has(s.feld) && /^[-–—\s]*$/.test(roh)) (d.leer = d.leer || []).push(s.feld); continue; }
       if (w === null) { (unlesbar[s.feld] = unlesbar[s.feld] || { n: 0, bsp: String(roh).slice(0, 40), kopf: s.kopf }).n++; continue; }
       if (f.attr && /[a-z]/i.test(roh)) excel++;
       if (f.typ === 'einsatz') { d.starts = w[0]; d.einw = w[1]; continue; }
@@ -860,6 +870,7 @@ function zuDatensaetzen(tab, opt) {
       d[f.key] = w;
     }
     if (!d.name) { ohneName++; continue; }
+    if (!d.unverkaeuflich && sp.some(s => s.feld === 'wert' || s.feld === 'forderung')) (d.leer = d.leer || []).push('unverkaeuflich');
     if (!d.liga && tab.liga) d.liga = tab.liga;
     saetze.push(d);
   }
@@ -905,13 +916,16 @@ function passtZu(p, d, datum) {
 }
 
 /* Alle Importe zeitlich geordnet zu einem Bestand zusammenführen.
-   Neuere Angaben ersetzen ältere, fehlende Angaben löschen nichts. */
+   Neuere Angaben ersetzen ältere, fehlende Angaben löschen nichts. Ausnahme: ein Strich bei Verein, Leihe,
+   Klausel oder Preisforderung heißt „gibt es nicht mehr“ (Feld leer im Datensatz). */
+const OHNE_VEREIN = ['verein', 'vertrag', 'wert', 'forderung', 'klausel', 'leihe', 'unverkaeuflich'];
 function fuehreZusammen(importe, einst) {
   const uid = new Map(), namen = new Map(), alle = [];
   const sortiert = sortiereImporte(importe);
   const letzterVerein = sortiert.filter(i => i.typ === 'verein').map(i => i.datum).pop() || null;
-  let nr = 0;
+  let nr = 0, frisch = new Map(), tag = null;
   for (const imp of sortiert) {
+    if (imp.datum !== tag) { tag = imp.datum; frisch = new Map(); }
     let doppelt = 0; const gesehen = new Set();
     for (const d of imp.saetze) {
       const nk = normName(d.name);
@@ -927,8 +941,10 @@ function fuehreZusammen(importe, einst) {
         if (!namen.has(nk)) namen.set(nk, []); namen.get(nk).push(p);
       } else if (gesehen.has(p)) doppelt++;
       if (d.uid && !uid.has(d.uid)) uid.set(d.uid, p);
-      const gleich = p.stand === imp.datum;
+      const gleich = p.stand === imp.datum; let neuK = frisch.get(p); if (!neuK) frisch.set(p, neuK = new Set());
+      if (d.leer) for (const f of d.leer) { if (f === 'verein' && imp.typ === 'verein') continue; if (f === 'verein' && neuK.has('verein')) continue; for (const k of f === 'verein' ? OHNE_VEREIN : [f]) if (!neuK.has(k)) delete p[k]; }
       for (const k in d) {
+        if (k === 'leer') continue; neuK.add(k);
         const neu = d[k];
         if (gleich && Array.isArray(neu) && k !== 'einw' && typeof p[k] === 'number') continue;   /* genauer Wert schlägt Spanne */
         p[k] = neu;
@@ -1300,9 +1316,11 @@ function prognose(K, p, g, h, lnF, restDann, anteil) {
   const vv = vergleichswert(Q, zv, a, fv, restDann, p), vr = vergleichswert(Q, zr, a, fr, restDann, p), vo = vergleichswert(Q, zo, a, fo, restDann, p);
   if (!vv || !vr || !vo) return null;
   const rho = x.wert != null && x.fair ? Math.log(klemme(x.wert / x.fair, .2, 5)) : 0;
-  const rr = rho * bleibt(AUFHOLEN.r), rv = rho * bleibt(rho < 0 ? AUFHOLEN.v : AUFHOLEN.o), ro = rho * bleibt(rho < 0 ? AUFHOLEN.o : AUFHOLEN.v);
-  const r = Math.exp(vr.ln + rr), v = Math.min(r, Math.exp(vv.ln + rv)), o = Math.max(r, Math.exp(vo.ln + ro));
-  return { h, v, r, o, zv, zr, zo, q0: phi(u), qR: phi(uR), fr: Math.exp(fr), rest: restDann, fern: vr.fenster > 5 || a > Q.alterMax || !kv || a > kv.max + .5 };
+  /* L = aus früheren Importen gelernt: Tempo der Angleichung, Korrektur nach Alter, Breite der Fälle */
+  const L = K.L, A = L ? L.aufholen : AUFHOLEN, plus = L ? lernKorrektur(L, x.alter, h) : 0;
+  const lr = vr.ln + rho * bleibt(A.r) + plus; let lv = Math.min(lr, vv.ln + rho * bleibt(rho < 0 ? A.v : A.o) + plus), lo = Math.max(lr, vo.ln + rho * bleibt(rho < 0 ? A.o : A.v) + plus);
+  if (L) { lv = lr - (lr - lv) * L.breiteV; lo = lr + (lo - lr) * L.breiteO; }
+  return { h, v: Math.exp(lv), r: Math.exp(lr), o: Math.exp(lo), lv, lo, basis: vr.ln, plus, zv, zr, zo, q0: phi(u), qR: phi(uR), fr: Math.exp(fr), rest: restDann, fern: vr.fenster > 5 || a > Q.alterMax || !kv || a > kv.max + .5 };
 }
 
 /* ===== Schritt F: Preis, Kosten, Gewinn ===== */
@@ -1446,7 +1464,7 @@ function urteile(K, p, k) {
   const gR = b.r[art];
   regel('gewinn', 'Mindestgewinn realistisch', gR != null && gR >= E.mindestgewinn, gR == null ? 'Gehalt fehlt, Gewinn mit Gehalt nicht berechenbar' : geldV(gR) + ' (nötig ' + geld(E.mindestgewinn) + ')');
   const mitG = E.verlustMitGehalt && b.v.mit != null, ein = k.invest + (mitG ? k.gehalt * b.j : 0), vl = ein > 0 ? -(mitG ? b.v.mit : b.v.ohne) / ein : -1;
-  regel('verlust', 'Verlust im vorsichtigen Fall', vl <= E.maxVerlust / 100 + 1e-9, vl <= 0 ? 'kein Verlust' : Math.round(vl * 100) + ' % (erlaubt ' + E.maxVerlust + ' %)');
+  regel('verlust', 'Verlust im vorsichtigen Fall', vl <= E.maxVerlust / 100 + 1e-9, (vl <= 0 ? 'kein Verlust' : Math.round(vl * 100) + ' % (erlaubt ' + E.maxVerlust + ' %)') + (mitG ? ', mit Gehalt gerechnet' : ', ohne Gehalt gerechnet'));
   regel('spielzeit', 'Genug Spielzeit bei dir', !!x.sz && x.sz.anteil * 100 >= E.minSpielzeit, x.sz ? 'etwa ' + Math.round(x.sz.anteil * 100) + ' % der Minuten (nötig ' + E.minSpielzeit + ' %)' : 'Eigener Kader fehlt: nicht prüfbar');
   regel('daten', 'Datensicherheit', x.ds.stufe !== 'niedrig', x.ds.stufe + ' (' + x.ds.wert + ' von 100)');
   const gr = E.transferbudget * E.budgetanteil / 100;
@@ -1583,10 +1601,10 @@ function leistungsTrend(p, K) {
 }
 
 /* ===== Gesamtablauf (in Häppchen, damit die Oberfläche flüssig bleibt) ===== */
-async function berechne(db, E, melde) {
+async function berechne(db, E, melde, lern) {
   const pause = () => new Promise(r => setTimeout(r));
   const spieler = db.spieler, stichtag = db.stichtag;
-  const K = { E, stichtag, spieler, t0: performance.now() };
+  const K = { E, stichtag, spieler, L: lern && lern.aktiv && E.lernen !== false ? lern : null, t0: performance.now() };
   if (!spieler.length) return Object.assign(K, { leer: true, M: null, eigene: [], markt: [], P: {}, elf: stammelf([], E) });
   grunddaten(spieler, E, stichtag);
   if (melde) { melde(.05, 'Leistung vergleichen'); await pause(); }
@@ -1684,6 +1702,270 @@ function modellguete(K) {
 }
 
 /* ===================================================================
+   04b · LERNEN: alte Vorhersagen an späteren Importen messen
+   Ablauf: Das Programm versetzt sich auf ein früheres Importdatum zurück,
+   sagt mit dem Wissen von damals den Marktwert zum nächsten Import voraus
+   und vergleicht das mit dem Wert, der dann wirklich kam.
+   =================================================================== */
+const LERN_MIN = 150;               /* so viele Spieler müssen in beiden Importen stehen */
+const LERN_VORSICHT = 150;          /* der Startwert zählt so viel wie diese Zahl an Spielern */
+const LERN_TAGE = 45;               /* Importe innerhalb dieser Spanne gelten als ein Stand */
+const LERN_ALTER = ['unter 21 Jahren', 'von 21 bis 24 Jahren', 'von 25 bis 28 Jahren', 'ab 29 Jahren'];
+const lernGruppe = a => a < 21 ? 0 : a < 25 ? 1 : a < 29 ? 2 : 3;
+/* Jährliche Korrektur über h Jahre aufaddieren; mit dem Alter wechselt die Gruppe */
+function lernKorrektur(L, alter, h) { let s = 0; for (let t = 0; t < h - 1e-9; t += .5) s += L.korrektur[lernGruppe(alter + t)] * Math.min(.5, h - t); return s; }
+
+/* Welche Importe lassen sich vergleichen? Am liebsten mit einem Jahr Abstand */
+function lernPaare(importe) {
+  const d = [...new Set(importe.filter(i => i.typ === 'markt').map(i => i.datum))].sort(), paare = []; let b = d[d.length - 1];
+  while (b && paare.length < 4) { const a = d.filter(x => x < b && jahre(x, b) >= .4 && jahre(x, b) <= 3.2).sort((x, y) => Math.abs(jahre(x, b) - 1) - Math.abs(jahre(y, b) - 1))[0]; if (!a) break; paare.unshift([a, b]); b = a; }
+  return paare;
+}
+/* Ändert sich davon nichts, bleibt das Gelernte gültig */
+function lernSchluessel(importe, E) { return JSON.stringify([4, importe.map(i => i.id + i.typ + i.datum).sort(), E.gewStat, E.gewAttr, E.glaettung, E.rueckfall, E.minSpielzeit, E.liga, E.verein, E.ligen]); }
+
+async function lerne(importe, E, pause) {
+  const paare = lernPaare(importe), warte = pause || (() => null), L = { schluessel: lernSchluessel(importe, E), n: 0, paare: [], aktiv: false, grund: 'import' };
+  if (!paare.length) return L;
+  const staende = new Map(), stand = d => { if (!staende.has(d)) staende.set(d, fuehreZusammen(importe.filter(i => i.datum <= d).map(i => Object.assign({}, i)), E)); return staende.get(d); };
+  const beob = [];
+  for (const [d1, d2] of paare) {
+    const A = stand(d1); await warte(); const B = stand(d2), spaeter = new Map(B.spieler.map(p => [p.id, p])); await warte();
+    const alt = A.spieler; grunddaten(alt, E, d1);
+    const min = B.spieler.map(p => p.min).filter(m => m > 0).sort((a, b) => a - b), voll = min.length > 30 ? quantil(min, .95) : null;
+    const paar = []; for (const p of alt) { const q = spaeter.get(p.id), v = q && q.verlauf[q.verlauf.length - 1]; if (!v || v.w == null || p.$.wert == null || p.$.wert < 1000 || v.w < 1000 || tage(p.stand, d1) > LERN_TAGE || tage(v.d, d2) > LERN_TAGE || v.d <= p.stand) continue; paar.push([p, q, v]); }
+    if (paar.length < 40) continue;
+    const k = { E, P: null, J: null, L: null }; const M = leistung(alt, E); await warte(); k.P = marktmodell(M, alt); k.J = entwicklungskurve(M); await warte();
+    const schritt = Math.max(1, paar.length / 4000); let n = 0, t = performance.now();
+    for (let i = 0; i < paar.length; i += schritt) {
+      const [p, q, v] = paar[Math.floor(i)], x = p.$, g = x.haupt; if (x.L == null || x.alter == null || x.vereinslos || /^(vereinslos|-)?$/i.test((q.verein || '').trim())) continue;
+      const Q = k.P[g], f = vergleichswert(Q, x.z, x.alter, Math.log(x.liga.f), x.rest == null ? Q.cMed : x.rest, p); if (!f) continue;
+      x.fair = Math.exp(f.ln); const h = jahre(p.stand, v.d), rest = q.vertrag ? Math.max(0, jahre(v.d, q.vertrag)) : Q.cMed;
+      const r = prognose(k, p, g, h, Math.log(ligaFaktor(q.liga, E).f), rest, voll && q.min != null ? klemme(q.min / voll, 0, 1) : null); if (!r) continue;
+      /* e = wirklicher Wert gegen die Vorhersage ohne den Anteil der Fehlbewertung */
+      const rho = Math.log(klemme(x.wert / x.fair, .2, 5));
+      beob.push({ paar: L.paare.length, h, rho, alter: x.alter, e: Math.log(v.w) - r.basis, lv: r.lv, lo: r.lo, alt: Math.log(r.r), w1: Math.log(x.wert), w2: Math.log(v.w), probe: beob.length % 3 === 0 }); n++;
+      if ((n & 63) === 0 && performance.now() - t > 40) { await warte(); t = performance.now(); }
+    }
+    L.paare.push({ von: d1, bis: d2, n });
+  }
+  L.n = beob.length; if (L.n < LERN_MIN) { L.grund = L.paare.length || paare.length ? 'wenige' : 'import'; return L; }
+  /* Ehrliche Probe: mit zwei Dritteln lernen, am letzten Drittel messen */
+  const probe = beob.filter(b => b.probe), fehl = f => Math.exp(median(probe.map(b => Math.abs(b.w2 - f(b))))) - 1;
+  const test = lernPasse(beob.filter(b => !b.probe), L.paare.length);
+  L.fehlerGleich = fehl(b => b.w1); L.fehlerVor = fehl(b => b.alt); L.fehlerNach = fehl(b => lernVorhersage(test, b));
+  L.unterV = beob.filter(b => b.w2 < b.lv).length / L.n; L.ueberO = beob.filter(b => b.w2 > b.lo).length / L.n;
+  Object.assign(L, lernPasse(beob, L.paare.length));
+  L.aktiv = L.fehlerNach <= L.fehlerVor * 1.005; L.grund = L.aktiv ? 'ok' : 'schlechter';
+  return L;
+}
+const lernVorhersage = (L, b) => b.w2 - b.e + b.rho * Math.pow(L.bleibt, b.h) + lernKorrektur(L, b.alter, b.h);
+
+function lernPasse(beob, nPaare) {
+  /* 1. Wie viel einer Fehlbewertung ist nach einem Jahr noch da? Robuste Gerade je Importpaar */
+  let s = 0, n = 0;
+  for (let k = 0; k < nPaare; k++) {
+    const l = beob.filter(b => b.paar === k); if (l.length < 40) continue; const h = median(l.map(b => b.h)); let w = l.map(() => 1), c = null;
+    for (let runde = 0; runde < 6; runde++) {
+      const A = Array.from({ length: 5 }, () => new Array(5).fill(0)), r = new Array(5).fill(0);
+      l.forEach((b, i) => { const v = [b.rho, 0, 0, 0, 0]; v[1 + lernGruppe(b.alter)] = 1; for (let a = 0; a < 5; a++) if (v[a]) { r[a] += w[i] * v[a] * b.e; for (let d = 0; d < 5; d++) A[a][d] += w[i] * v[a] * v[d]; } });
+      for (let a = 0; a < 5; a++) A[a][a] += a ? 1 : .01; c = loeseGleichung(A, r);
+      const res = l.map(b => b.e - c[0] * b.rho - c[1 + lernGruppe(b.alter)]), st = 1.4826 * median(res.map(Math.abs)) || 1; w = res.map(e => Math.min(1, 1.5 * st / (Math.abs(e) || 1e-9)));
+    }
+    s += l.length * Math.pow(klemme(c[0], .05, .98), 1 / h); n += l.length;
+  }
+  const start = 1 - AUFHOLEN.r, bleibt = (s + LERN_VORSICHT * start) / (n + LERN_VORSICHT), a = 1 - bleibt;
+  /* 2. Bleibende Abweichung je Altersgruppe: Preisanstieg im Spiel und Fehler der Entwicklungskurve */
+  const roh = [[], [], [], []]; for (const b of beob) roh[lernGruppe(b.alter)].push((b.e - b.rho * Math.pow(bleibt, b.h)) / b.h);
+  const korrektur = roh.map(l => l.length < 10 ? 0 : klemme(median(l) * l.length / (l.length + LERN_VORSICHT), -.15, .15)), je = roh.map(l => l.length);
+  const L = { bleibt, aufholen: { v: a * .25, r: a, o: a + .5 * (1 - a) }, korrektur, je };
+  /* 3. Breite der Fälle: In einem von fünf Fällen soll es schlechter kommen als vorsichtig, in einem von fünf besser als optimistisch */
+  const breite = (abst, rest) => { let u = .4, o = 4; for (let i = 0; i < 24; i++) { const m = (u + o) / 2; let z = 0; for (let j = 0; j < beob.length; j++) if (rest[j] > m * abst[j]) z++; if (z / beob.length > .2) u = m; else o = m; } return klemme(1 + ((u + o) / 2 - 1) * beob.length / (beob.length + LERN_VORSICHT), .85, 3); };   /* nie viel schmaler als der Startwert: lieber zu vorsichtig */
+  const mitte = beob.map(b => lernVorhersage(L, b));
+  L.breiteV = breite(beob.map(b => b.alt - b.lv), beob.map((b, i) => mitte[i] - b.w2)); L.breiteO = breite(beob.map(b => b.lo - b.alt), beob.map((b, i) => b.w2 - mitte[i]));
+  return L;
+}
+
+/* ===================================================================
+   04c · PLÄNE: Einkaufsplaner, Scouting, Verhandlung, Leihe, Kaderplan,
+   Merkliste und Lehren aus dem Handelsbuch (nur Rechnen, keine Oberfläche)
+   =================================================================== */
+
+/* ---------- Einkaufsplaner ---------- */
+/* So sieht es aus, nachdem die geplanten Verkäufe erledigt sind */
+function planKader(K, verkauft, o) {
+  const weg = new Set(verkauft), eigene = K.eigene.filter(p => !weg.has(p));
+  const erloes = verkauft.reduce((a, p) => a + (p.$.verkauf && p.$.verkauf.mindest || p.$.wert || 0), 0), frei = verkauft.reduce((a, p) => a + (mitte(p.gehalt) || 0), 0);
+  const budget = K.E.transferbudget * (1 - (o && o.reserve || 0) / 100) + erloes, E = Object.assign({}, K.E, { transferbudget: budget });
+  return Object.assign({}, K, { E, eigene, elf: stammelf(eigene, E), gehaltFrei: K.gehaltFrei + frei, erloes, budget, topWert: undefined, topGehalt: undefined });
+}
+/* Kandidaten neu bewerten, wenn sich ihre Spielzeit durch die Verkäufe ändert */
+async function planKandidaten(K, K2, o, pause) {
+  const l = [], grenze = K2.budget * K2.E.budgetanteil / 100; let t = performance.now(), i = 0;
+  for (const p of K.markt) {
+    const x = p.$, k0 = x.k; if (!k0 || k0.preis == null || !x.proj || x.alter >= K.E.altersgrenze + 1 || x.ds.stufe === 'niedrig' || p.unverkaeuflich) continue;
+    if (k0.preis > grenze && !(o.druecken && k0.preis <= grenze * 2)) continue;
+    const alt = [x.sz, x.proj, x.k, x.u], sz = spielzeitCheck(p, K2.elf, K2.eigene); if (!sz || sz.anteil * 100 < K.E.minSpielzeit) continue;
+    x.sz = sz; if (Math.abs(sz.anteil - (alt[0] ? alt[0].anteil : -1)) > .01) { const pr = HORIZONTE.map(h => prognose(K2, p, x.haupt, h, K.lnLiga, Math.max(.1, K.E.vertragsjahre - h), sz.anteil)); if (pr.every(Boolean)) x.proj = pr; }
+    let k = rechneKauf(K2, p, p.deal), u = urteile(K2, p, k), gedrueckt = null;
+    if (u.urteil !== 'KAUFEN' && o.druecken && u.nurPreis) { const k3 = rechneKauf(K2, p, Object.assign({}, p.deal, { preis: k.maxGebot })), u3 = urteile(K2, p, k3); if (u3.urteil === 'KAUFEN') { gedrueckt = k.preis; k = k3; u = u3; } }
+    [x.sz, x.proj, x.k, x.u] = alt;
+    if (u.urteil === 'KAUFEN' && k.erwartet > 0) l.push({ p, k, sz, typ: sz.typ, kosten: k.invest, gehalt: k.gehalt || 0, wert: k.erwartet, gedrueckt });
+    if ((++i & 31) === 0 && pause && performance.now() - t > 40) { await pause(); t = performance.now(); }
+  }
+  return l;
+}
+/* Beste Kombination: Suchbaum mit oberer Schranke. Findet für die üblichen Größen das echte Optimum. */
+function planLoese(kand, g) {
+  const n0 = g.anzahl, passt = kand.filter(q => q.wert > 0 && q.kosten <= g.geld && q.gehalt <= g.gehalt).sort((a, b) => b.wert - a.wert), je = {}, K = [];
+  /* Wer auf seinem Platz von genug anderen in Preis, Gehalt und Gewinn geschlagen wird, kommt nie in die beste Lösung */
+  for (const q of passt) { const l = je[q.typ] = je[q.typ] || []; if (l.filter(w => w.kosten <= q.kosten && w.gehalt <= q.gehalt).length < (g.platz[q.typ] || 1) + (g.streit ? 1 : 0)) { l.push(q); K.push(q); } }
+  const l = K.slice(0, 70).sort((a, b) => b.wert / (b.kosten + 1) - a.wert / (a.kosten + 1)), m = l.length, spitze = l.map((_, i) => { let s = 0; return [0].concat(l.slice(i).map(q => q.wert).sort((a, b) => b - a).slice(0, n0).map(w => s += w)); });
+  let best = { wert: 0, wahl: [] }, knoten = 0, abbruch = false; const wahl = [], voll = {}, streit = g.streit || new Set();
+  const schranke = (i, geld, frei) => { let s = 0, r = geld; const c = spitze[i][Math.min(frei, spitze[i].length - 1)]; for (let j = i; j < m; j++) { if (l[j].kosten <= r) { s += l[j].wert; r -= l[j].kosten; } else { s += l[j].wert * r / l[j].kosten; break; } } return Math.min(s, c); };
+  const geh = (i, geld, lohn, wert) => {
+    if (wert > best.wert + .5) best = { wert, wahl: wahl.slice() };
+    if (i >= m || wahl.length >= n0) return; if (++knoten > 150000) { abbruch = true; return; }
+    if (wert + schranke(i, geld, n0 - wahl.length) <= best.wert + .5) return;
+    const q = l[i]; if (q.kosten <= geld && q.gehalt <= lohn && (voll[q.typ] || 0) < (g.platz[q.typ] || 1) && !wahl.some(w => streit.has(w.p.nr + '|' + q.p.nr) || streit.has(q.p.nr + '|' + w.p.nr))) { wahl.push(q); voll[q.typ] = (voll[q.typ] || 0) + 1; geh(i + 1, geld - q.kosten, lohn - q.gehalt, wert + q.wert); wahl.pop(); voll[q.typ]--; }
+    geh(i + 1, geld, lohn, wert);
+  };
+  geh(0, g.geld, g.gehalt, 0); return { wahl: best.wahl, wert: best.wert, genau: !abbruch && K.length <= m, geprueft: passt.length };
+}
+async function einkaufsplan(K, o, pause) {
+  const verkauft = K.eigene.filter(p => o.verkauf.includes(p.id) && !p.leihe), K2 = planKader(K, verkauft, o); let kand = await planKandidaten(K, K2, o, pause);
+  const platz = {}; for (const t of Object.values(K2.elf.typen)) platz[t.typ] = t.n;
+  const streit = new Set(), alle = kand.length; let L = null, elf = K2.elf;
+  /* Zusammen prüfen: Kommen alle Zugänge auch gemeinsam auf genug Einsätze? */
+  for (let runde = 0; runde < 25; runde++) {
+    L = planLoese(kand, { geld: K2.budget, gehalt: K2.gehaltFrei, anzahl: o.anzahl, platz, streit }); const neu = L.wahl.map(q => q.p), team = K2.eigene.concat(neu); elf = stammelf(team, K2.E); let ok = true;
+    for (const q of L.wahl) { const s = spielzeitCheck(q.p, elf, team); q.szPlan = s; if (s.anteil * 100 >= K.E.minSpielzeit) continue; ok = false; const n = L.wahl.filter(w => w !== q && w.p.$.gruppen.some(g => q.p.$.gruppen.includes(g))); if (n.length) n.forEach(w => streit.add(w.p.nr + '|' + q.p.nr)); else kand = kand.filter(w => w !== q); }
+    if (ok) break; if (runde === 24) L.wahl = L.wahl.filter(q => q.szPlan.anteil * 100 >= K.E.minSpielzeit);
+    if (pause) await pause();
+  }
+  L.wahl.sort((a, b) => b.wert - a.wert); const S = f => L.wahl.reduce((a, q) => a + f(q), 0), art = (q, s) => q.k.best[s].mit != null ? q.k.best[s].mit : q.k.best[s].ohne;
+  const einzeln = kand.filter(q => q.kosten <= K2.budget && q.gehalt <= K2.gehaltFrei).sort((a, b) => b.wert - a.wert)[0] || null;
+  /* Plätze, die nach den Verkäufen und Käufen leer sind oder fachfremd besetzt werden */
+  const luecken = [...new Set(elf.plaetze.filter(s => { const p = elf.besetzt.get(s.nr); return !p || !(p.$.pos[s.g] || '').includes(s.s); }).map(s => s.typ))];
+  return { wahl: L.wahl, genau: L.genau, kandidaten: alle, verkauft, erloes: K2.erloes, budget: K2.budget, gehaltFrei: K2.gehaltFrei, kosten: S(q => q.kosten), gehalt: S(q => q.gehalt), wert: S(q => q.wert), v: S(q => art(q, 'v')), r: S(q => art(q, 'r')), o: S(q => art(q, 'o')), einzeln, luecken };
+}
+
+/* ---------- Scouting-Liste: hohe Chance, aber Lücken in den Daten ---------- */
+const SCOUT_TEILE = { 'Attribute': 'Attribute', 'Marktwert': 'genauer Marktwert', 'Gehalt': 'Gehalt', 'Vertragsende': 'Vertragsende', 'Verletzungen': 'Verletzungen' };
+function scoutListe(K) {
+  const l = [], grenze = K.E.transferbudget * K.E.budgetanteil / 100; let ohne = 0;
+  for (const p of K.markt) {
+    const x = p.$, k = x.k; if (!k || x.alter == null || x.alter >= K.E.altersgrenze + 1 || p.unverkaeuflich) continue;
+    if (!k.best) { if (k.preis == null || k.preis <= grenze) ohne++; continue; }
+    if (k.preis > grenze || (k.gehalt != null && k.gehalt > K.gehaltFrei)) continue; const er = erreichbar(K, p, k); if (er && !er.ok) continue; if (x.sz && x.sz.anteil < .35) continue;
+    const luecke = x.ds.teile.filter(t => SCOUT_TEILE[t.name] && t.max - t.punkte >= 2.5), fehl = luecke.reduce((a, t) => a + t.max - t.punkte, 0); if (fehl < 5) continue;
+    const g = s => k.best[s].mit != null ? k.best[s].mit : k.best[s].ohne, o = g('o'), r = g('r'); if (o < K.E.mindestgewinn || !(k.erwartet > 0)) continue;
+    const aus = x.u.regeln.filter(q => !q.ok);
+    l.push({ p, o, r, fehl, luecke: luecke.sort((a, b) => (b.max - b.punkte) - (a.max - a.punkte)).map(t => SCOUT_TEILE[t.name]), aus, nurDaten: aus.length === 1 && aus[0].id === 'daten', kauf: x.u.urteil === 'KAUFEN', note: (Math.max(0, r) + o) / 2 * Math.min(1, .3 + fehl / 30) * (aus.every(q => q.id === 'daten') ? 1.5 : 1) });
+  }
+  l.sort((a, b) => b.note - a.note); return { liste: l, ohne };
+}
+
+/* ---------- Verhandlung: verschiedene Angebote auf einen heutigen Betrag umrechnen ---------- */
+/* a = { sofort, raten, jahre, bonus, bonusP (0–1), wv (0–1), wvP (0–1) }, preis = erwarteter späterer Verkaufspreis in h Jahren */
+function angebotsWert(a, zins, preis, h) {
+  const d = t => Math.pow(1 + zins / 100, -t), n = Math.max(1, Math.round(a.jahre || 1));
+  let raten = 0; for (let i = 1; i <= n; i++) raten += (a.raten || 0) / n * d(i);
+  const bonus = (a.bonus || 0) * (a.bonusP == null ? 1 : a.bonusP) * d(1), wv = (a.wv || 0) * (preis || 0) * (a.wvP == null ? 1 : a.wvP) * d(h || 1);
+  return { sofort: a.sofort || 0, raten, bonus, wv, summe: (a.sofort || 0) + raten + bonus + wv };
+}
+/* Drei gleich teure Angebote zum selben heutigen Betrag. extraWv: Beteiligung über das ohnehin eingerechnete Maß hinaus */
+function gleichwertig(betrag, zins, preis, h) {
+  const halb = betrag / 2, f = angebotsWert({ raten: 1, jahre: 3 }, zins).raten, wv = angebotsWert({ wv: .1 }, zins, preis, h).wv;
+  return [{ name: 'Alles sofort', sofort: betrag }, { name: 'Halb sofort, Rest in drei Jahresraten', sofort: halb, raten: halb / f, jahre: 3 }].concat(wv < betrag * .8 ? [{ name: '10 % mehr Weiterverkaufsbeteiligung', sofort: betrag - wv, wv: .1 }] : []);
+}
+
+/* ---------- Leih-Check ---------- */
+const LEIH_ANTEIL = .8;
+function ligaNiveau(K) {
+  if (K.niveaus) return K.niveaus; const N = {};
+  for (const p of K.spieler) { const x = p.$, g = x.haupt; if (p.pseudo || !g || x.L == null || x.vereinslos || !p.liga || !(x.min >= 900)) continue; const k = g + '|' + p.liga; (N[k] = N[k] || { g, liga: p.liga, f: x.liga.f, L: [] }).L.push(x.L); }
+  return K.niveaus = Object.values(N).filter(n => n.L.length >= 5).map(n => ({ g: n.g, liga: n.liga, f: n.f, n: n.L.length, L: median(n.L) }));
+}
+function leihCheck(K) {
+  const E = K.E, l = [];
+  for (const p of K.eigene) {
+    const x = p.$, g = x.haupt, s = x.verkauf; if (p.leihe || x.L == null || x.fair == null || x.wert == null || x.alter == null || x.alter >= 25 || !x.sz || x.sz.anteil * 100 >= E.minSpielzeit) continue;
+    const neu = x.rest == null || x.rest < 1.5, rest = neu ? Math.max(E.vertragsjahre, x.rest || 0) : x.rest;
+    const heim = prognose(K, p, g, 1, K.lnLiga, rest - 1, x.sz.anteil), weg = prognose(K, p, g, 1, K.lnLiga, rest - 1, Math.max(LEIH_ANTEIL, x.sz.anteil)); if (!heim || !weg) continue;
+    const plus = weg.r - heim.r, klein = Math.max(10000, E.mindestgewinn * .1), spaeter = weg.r / (1 + E.zins / 100);
+    const ligen = ligaNiveau(K).filter(n => n.g === g && x.g[g].L >= n.L + 3).sort((a, b) => b.f - a.f).slice(0, 3);
+    const rat = plus < klein ? 'LOHNT KAUM' : spaeter < x.wert * (s.status === 'JETZT VERKAUFEN' ? 1 : .97) ? 'LIEBER VERKAUFEN' : neu ? 'ERST VERLÄNGERN' : 'VERLEIHEN';
+    l.push({ p, heim, weg, plus, neu, ligen, rat, anteil: x.sz.anteil });
+  }
+  return l.sort((a, b) => b.plus - a.plus);
+}
+
+/* ---------- Kaderplan über drei Jahre ---------- */
+const PLAN_ALTER = 31, PLAN_ABFALL = 20;
+function planL(K, p, g, h) { const x = p.$, q = x.g[g]; if (!h) return q.L; const r = x.fair != null && x.alter != null ? prognose(K, p, g, h, K.lnLiga, 2, x.sz ? x.sz.anteil : null) : null; if (!r) return q.L; if (g === x.haupt) return klemme(q.L + 100 * (phi(r.zr) - phi(q.z)), 0, 100); return q.L; }
+function kaderplan(K, o) {
+  const E = K.E, pl = plaetze(E.formation), jahre4 = [0, 1, 2, 3];
+  const da = (p, h) => { const x = p.$; if (o && o.ohneVerkauf && x.verkauf.status === 'JETZT VERKAUFEN') return 'verkauf'; if (!h) return null; if (p.leihe) return 'leihe'; if (x.rest != null && x.rest < h + .1) return 'vertrag'; if (x.alter != null && x.alter + h >= PLAN_ALTER) return 'alter'; return null; };
+  const stand = jahre4.map(h => {
+    const paare = []; for (const p of K.eigene) if (!da(p, h)) for (const g of p.$.gruppen) if (p.$.g[g]) { const L = planL(K, p, g, h); for (const s of pl) if (s.g === g && p.$.pos[g].includes(s.s)) paare.push([L, p, s]); }
+    paare.sort((a, b) => b[0] - a[0]); const m = new Map(), weg = new Set(); for (const [L, p, s] of paare) if (!m.has(s.nr) && !weg.has(p)) { m.set(s.nr, { p, L }); weg.add(p); }
+    /* Wer nur noch auf einem besetzten Platz spielen kann, macht vielleicht einen anderen frei: einfache Tauschkette */
+    for (const s of pl) if (!m.has(s.nr)) for (const t of pl) { const e = m.get(t.nr); if (!e || !(e.p.$.pos[s.g] || '').includes(s.s) || !e.p.$.g[s.g]) continue; const ers = paare.find(q => q[2] === t && !weg.has(q[1])); if (!ers) continue; m.set(s.nr, { p: e.p, L: planL(K, e.p, s.g, h) }); m.set(t.nr, { p: ers[1], L: ers[0] }); weg.add(ers[1]); break; }
+    return m;
+  });
+  const zeilen = pl.map(s => ({ s, name: platzName(s.typ), felder: jahre4.map(h => stand[h].get(s.nr) || null) }));
+  const gruende = { vertrag: 'Vertrag endet', alter: 'wird ' + PLAN_ALTER, leihe: 'Leihe endet', verkauf: 'Verkauf geplant' }, luecken = [];
+  for (const typ of [...new Set(pl.map(s => s.typ))]) {
+    const z = zeilen.filter(q => q.s.typ === typ), hL = jahre4.find(i => z.some(q => !q.felder[i])), Ls = i => z.map(q => q.felder[i].L).sort((a, b) => b - a);
+    /* Vor der Lücke schon deutlich schwächer besetzt als heute? */
+    let faellt = null, hS = null; if (hL !== 0) for (const i of [1, 2, 3]) { if (hL != null && i >= hL) break; const a = Ls(0), b = Ls(i), k = a.map((x, j) => x - b[j]), j = k.indexOf(Math.max(...k)); if (k[j] >= PLAN_ABFALL) { hS = i; faellt = [a[j], b[j]]; break; } }
+    const weg = h => K.eigene.filter(p => p.$.g[z[0].s.g] && p.$.pos[z[0].s.g].includes(z[0].s.s) && da(p, h)).sort((a, b) => b.$.g[z[0].s.g].L - a.$.g[z[0].s.g].L).slice(0, 2).map(p => p.name + ' (' + gruende[da(p, h)] + ')');
+    if (hS != null) luecken.push({ typ, name: platzName(typ), h: hS, n: 0, wer: weg(hS), faellt });
+    if (hL != null) luecken.push({ typ, name: platzName(typ), h: hL, n: z.filter(q => !q.felder[hL]).length, wer: weg(hL), faellt: null });
+  }
+  luecken.sort((a, b) => a.h - b.h || b.n - a.n);
+  const enden = K.eigene.filter(p => !p.leihe && p.$.rest != null).map(p => ({ p, rest: p.$.rest })).sort((a, b) => a.rest - b.rest);
+  return { zeilen, luecken, enden };
+}
+
+/* ---------- Merkliste ---------- */
+function merkStand(K, p) {
+  const d = K.stichtag; if (!p) return { d, weg: true }; if (p.eigen) return { d, eigen: true, wert: p.$.wert, L: p.$.L }; if (!p.$ || !p.$.k) return { d, weg: true };
+  const x = p.$, r = v => v == null ? null : Math.round(v); return { d, da: p.stand === d, stand: p.stand, preis: r(x.k.preis), wert: r(x.wert), fair: r(x.fair), L: x.L == null ? null : Math.round(x.L), urteil: x.u.urteil, max: r(x.k.maxGebot), erw: r(x.k.erwartet), vertrag: p.vertrag || null, verein: x.vereinslos ? null : p.verein };
+}
+/* Alle gemerkten Spieler auf den neuen Stand bringen; je Datenstand ein Eintrag */
+function merkPflege(merk, K) {
+  const da = new Map(K.spieler.map(p => [p.id, p]));
+  for (const id in merk) { const m = merk[id]; m.staende = m.staende.filter(s => s.d < K.stichtag); m.staende.push(merkStand(K, da.get(id))); if (m.staende.length > 12) m.staende.splice(0, m.staende.length - 12); }
+}
+function merkMeldungen(m) {
+  const n = m.staende[m.staende.length - 1], l = [], sag = (art, text) => l.push({ art, text }); if (!n) return l;
+  if (n.eigen) return [{ art: 'gut', text: 'Er spielt jetzt bei dir.' }]; if (n.weg) return [{ art: 'info', text: 'Im Datensatz nicht mehr gefunden.' }];
+  const v = m.staende.slice(0, -1).filter(s => !s.weg && !s.eigen).pop();
+  if (m.ziel != null && n.preis != null && n.preis <= m.ziel && !(v && v.preis != null && v.preis <= m.ziel)) sag('gut', 'Dein Zielpreis von ' + geld(m.ziel) + ' ist erreicht: Er kostet jetzt ' + (n.preis ? geld(n.preis) : 'keine Ablöse') + '.');
+  if (!v) return l; const seit = ' (Stand ' + datumText(v.d) + ')';
+  if (v.urteil !== n.urteil) sag(n.urteil === 'KAUFEN' ? 'gut' : v.urteil === 'KAUFEN' || n.urteil === 'FINGER WEG' ? 'schlecht' : 'info', (n.urteil === 'KAUFEN' ? 'Jetzt KAUFEN, vorher ' : 'Urteil jetzt ' + n.urteil + ', vorher ') + v.urteil + '.');
+  if (n.verein !== v.verein) sag(n.verein ? 'info' : 'gut', n.verein ? 'Neuer Verein: ' + n.verein + '.' : 'Er ist jetzt vereinslos und kostet keine Ablöse.');
+  if (n.preis != null && v.preis > 0 && n.verein) { const d = n.preis / v.preis - 1; if (Math.abs(d) >= .1) sag(d < 0 ? 'gut' : 'schlecht', 'Preis um ' + prozent(Math.abs(d)) + (d < 0 ? ' gefallen' : ' gestiegen') + ', von ' + geld(v.preis) + ' auf ' + geld(n.preis) + '.'); }
+  if (n.vertrag && n.verein) { const a = v.vertrag ? jahre(v.d, v.vertrag) : null, b = jahre(n.d, n.vertrag); if (v.vertrag && n.vertrag > v.vertrag) sag('schlecht', 'Vertrag verlängert bis ' + datumText(n.vertrag) + '.'); else if (b <= 0) sag('info', 'Sein Vertrag ist am ' + datumText(n.vertrag) + ' abgelaufen. Prüfe im Spiel, ob er schon ablösefrei ist.'); else if (b <= .5 && !(a <= .5)) sag('gut', 'Sein Vertrag endet am ' + datumText(n.vertrag) + '. Ein Vorvertrag ist oft schon möglich.'); else if (b <= 1 && !(a <= 1)) sag('gut', 'Sein Vertrag läuft in weniger als zwölf Monaten aus, am ' + datumText(n.vertrag) + '.'); }
+  if (n.L != null && v.L != null && Math.abs(n.L - v.L) >= 8) sag(n.L > v.L ? 'gut' : 'schlecht', 'Leistung ' + (n.L > v.L ? 'gestiegen' : 'gesunken') + ' von ' + v.L + ' auf ' + n.L + '.');
+  if (!n.da) sag('info', 'Im letzten Import nicht dabei. Die Daten sind vom ' + datumText(n.stand) + '.');
+  if (l.length) l[0].seit = seit; return l;
+}
+
+/* ---------- Lehren aus dem Handelsbuch: Was zahlst und bekommst du wirklich? ---------- */
+function buchLehren(buch, spieler, E) {
+  const nach = new Map(spieler.map(p => [p.id, p])), k = [], v = [];
+  for (const b of buch) {
+    if (b.prognose && b.prognose.start > 0 && b.kauf.abloese > 0 && b.kauf.datum && Math.abs(tage(b.kauf.datum, b.prognose.datum)) <= 60) k.push(b.kauf.abloese / b.prognose.start - 1);
+    if (b.verkauf && b.verkauf.abloese > 0) { let w = b.verkauf.wert; if (w == null && b.spielerId && nach.has(b.spielerId)) { const e = nach.get(b.spielerId).verlauf.filter(q => q.w && q.d <= b.verkauf.datum && tage(q.d, b.verkauf.datum) <= 200).pop(); w = e && e.w; } if (w > 0) v.push(1 - b.verkauf.abloese / w); }
+  }
+  const l = []; if (k.length >= 3) l.push({ k: 'kaufaufschlag', name: 'Aufschlag beim Kauf', n: k.length, ist: Math.round(klemme(median(k) * 100, 0, 200)), soll: E.kaufaufschlag }); if (v.length >= 3) l.push({ k: 'verkaufsabschlag', name: 'Abschlag beim Verkauf', n: v.length, ist: Math.round(klemme(median(v) * 100, 0, 90)), soll: E.verkaufsabschlag });
+  return l;
+}
+
+/* ===================================================================
    05 · TEXT: Zahlen, Geld und Daten auf Deutsch
    =================================================================== */
 const komma = (x, n) => x == null || isNaN(x) ? '–' : x.toLocaleString('de-DE', { minimumFractionDigits: n || 0, maximumFractionDigits: n || 0 });
@@ -1698,6 +1980,7 @@ function geld(x) {
 const geldV = x => x == null || isNaN(x) ? '–' : (x > 0 ? '+' : '') + geld(x);
 const EINHEIT_KURZ = { woche: 'p. W.', monat: 'p. M.', jahr: 'p. J.' };
 let anzeigeEinheit = 'woche';
+const EINHEIT_WORT = { woche: 'Woche', monat: 'Monat', jahr: 'Jahr' };
 const gehaltText = x => x == null || isNaN(x) ? '–' : geld(x / PRO_JAHR[anzeigeEinheit]) + ' ' + EINHEIT_KURZ[anzeigeEinheit];
 const prozent = (x, n) => x == null || isNaN(x) ? '–' : (x > 9.99 ? '> 999' : komma(x * 100, n || 0)) + ' %';
 const prozentV = x => x == null || isNaN(x) ? '–' : (x > 0 ? '+' : '') + prozent(x).replace('-', '−');
@@ -1767,6 +2050,8 @@ const Testdaten = (() => {
       const frei = !opt.liga && R() < .025;
       spieler.push({ uid: String(opt.uid0 + i * 7 + 13), name: wahl(VOR) + ' ' + wahl(NACH) + ' (T)', g, liga, f, geb, klub: opt.verein || 'Test ' + ORT[(klub + Math.round(f * 100)) % ORT.length] + ' ' + (klub + 1), ca, pa, talent, min, vertrag: frei ? null : jahr + '-06-30', frei,
         nat: wahl(NAT), pos: wahl(FM_POS[g]), ruf: N() * .42, lohn: N() * .3, form: N() * .5, bekannt: opt.verein ? 1 : R(), verl: gew([['Niedrig', 5], ['Mittel', 3], ['Hoch', 1.3]]), groesse: Math.round((g === 'TW' ? 190 : g === 'IV' ? 188 : 181) + N() * 5), saat: Math.floor(R() * 1e9) });
+      /* Gute Spieler sind selten vereinslos */
+      const s = spieler[spieler.length - 1]; if (s.frei && i % 12 && lnWert(s, heute) > 12.9) { s.frei = false; s.vertrag = jahr + '-06-30'; }
     }
     return spieler;
   }
@@ -1784,6 +2069,18 @@ const Testdaten = (() => {
     n.ca = klemme(s.ca + (a0 < 25 ? (s.pa - s.ca) * Math.min(1, weg / gesamt) * (spielt ? 1 : .4) : 0) + (a1 > 29 ? ABW(a1) - Math.min(0, a0 > 29 ? ABW(a0) : 0) : 0) + N() * 3 * Math.sqrt(h), 25, 197);
     n.pa = Math.max(n.ca, s.pa); n.ruf = s.ruf * Math.pow(.6, h) + N() * .42 * Math.sqrt(1 - Math.pow(.6, 2 * h)); n.form = N() * .5; n.saat = Math.floor(R() * 1e9);
     return n;
+  }
+  /* Derselbe Markt ein Jahr früher: Entwicklung und Ruf rückwärts gerechnet, damit sich zwei Marktimporte vergleichen lassen */
+  function einJahrFrueher(l, datum, saat) {
+    const R = zufall(saat), N = () => { let u = 0; for (let i = 0; i < 6; i++) u += R(); return (u - 3) / .7071; }, frueh = plusJahre(datum, -1), aus = [];
+    for (const s of l) {
+      const a1 = jahre(s.geb, datum), a0 = a1 - 1; if (a0 < 15.5) continue; const n = Object.assign({}, s), andere = l[Math.floor(R() * l.length)];
+      if (a0 < 25) { const k = Math.min(.5, Math.max(0, ABW(Math.min(a1, 25)) - ABW(a0)) / Math.max(1, -ABW(a0)) * (s.min > 1500 ? 1 : .4)); n.ca = (s.ca - k * s.pa) / (1 - k) + N() * 3; } else n.ca = s.ca - (a1 > 29 ? ABW(a1) - (a0 > 29 ? ABW(a0) : 0) : 0) + N() * 3;
+      n.ca = klemme(n.ca, 20, 197); n.ruf = s.ruf * .6 + N() * .42 * .8; n.form = N() * .5; n.saat = Math.floor(R() * 1e9); n.min = Math.round(klemme(s.min * .5 + 900 + N() * 600, 0, 3400));
+      if (s.frei) { n.frei = false; n.vertrag = datum.slice(0, 4) + '-06-30'; } else if (jahre(datum, s.vertrag) > 3.5 || R() < .12) n.vertrag = +datum.slice(0, 4) + Math.floor(R() * 2) + '-06-30';
+      if (R() < .1 && andere.liga === s.liga) n.klub = andere.klub; n.datum = frueh; aus.push(n);
+    }
+    return aus;
   }
   const de = (x, n) => x.toFixed(n).replace('.', ',');
   const geldDe = x => x >= 1e6 ? '€' + de(x / 1e6, x >= 1e7 ? 0 : 1).replace(',0', '') + ' Mio.' : x >= 1e3 ? '€' + Math.round(x / 1e3) + ' Tsd.' : '€' + Math.round(x);
@@ -1832,7 +2129,7 @@ const Testdaten = (() => {
     let nAV = 0, nFL = 0; for (const s of kader1) { if (s.g === 'AV') s.pos = nAV++ % 2 ? 'V/FV (R)' : 'V/FV (L)'; if (s.g === 'FL') s.pos = nFL++ % 2 ? 'M/OM (R)' : 'M/OM (L)'; }
     const kader2 = kader1.map(s => entwickle(s, D1, .5, s.min > 1500, R)), kader3 = kader2.map(s => { const n = entwickle(s, D2, .5, s.min > 1500, R); n.min = Math.round(klemme(s.min * (.6 + R() * .8), 0, 3300)); if (n.vertrag < '2028-06-30') n.vertrag = R() < .7 ? '2028-06-30' : '2029-06-30'; return n; });
     const markt = baue(s0 + 2, anzahl, { datum: D3, uid0: 2000000 });
-    return { D1, D2, D3, kader1, kader2, kader3, markt };
+    return { D1, D2, D3, kader1, kader2, kader3, markt, markt1: einJahrFrueher(markt, D3, s0 + 3) };
   }
   return { alles, tabelle, alsCSV, alsHTML, entwickle, lnWert, zufall, D1, D2, D3 };
 })();
@@ -1884,7 +2181,7 @@ function setzeAttr(e, attr, svg) {
     else e.setAttribute(k, v === true ? '' : v);
   }
 }
-function fuege(e, kinder) { for (const k of kinder.flat(9)) if (k != null && k !== false && k !== true) e.append(k.nodeType ? k : document.createTextNode(String(k).replace(/(\d) (?=%|Tsd\.|Mio\.|Mrd\.)/g, '$1\u00a0').replace(/ p\. (?=[WMJ]\.)/g, '\u00a0p.\u00a0'))); }
+function fuege(e, kinder) { for (const k of kinder.flat(9)) if (k != null && k !== false && k !== true) e.append(k.nodeType ? k : document.createTextNode(String(k).replace(/(\d) (?=%|Tsd\.|Mio\.|Mrd\.)/g, '$1\u00a0').replace(/ p\. (?=[WMJ]\.)/g, '\u00a0p.\u00a0').replace(/(Tsd|Mio|Mrd|W|M|J)\.\.(?!\.)/g, '$1.').replace(/([+−])€/g, '$1\u2060€'))); }
 function leere(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
 const $id = id => document.getElementById(id);
 /* Neu zeichnen nach einer Eingabe: erst wenn der laufende Klick fertig ist, danach bleibt der Fokus im selben Feld.
@@ -1898,9 +2195,9 @@ function nachEingabe(f) {
 }
 
 /* Zeichen: immer Form + Text, nie nur Farbe */
-const FORM = { ja: 'M3.5 8.5l3 3 6-7', nein: 'M4 4l8 8M12 4l-8 8', warn: 'M8 3v6M8 12.2v.6', auge: 'M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8zM8 9.6a1.6 1.6 0 100-3.2 1.6 1.6 0 000 3.2z', pfeil: 'M3 13L13 3M6 3h7v7', halt: 'M5.5 3.5v9M10.5 3.5v9', stift: 'M3 13l.6-3L11 2.6 13.4 5 6 12.4z' };
-function zeichen(n, farbe, gr) { return sv('svg', { width: gr || 16, height: gr || 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, sv('path', { d: FORM[n], fill: 'none', stroke: farbe || 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); }
-const URTEIL_ART = { 'KAUFEN': ['g', 'ja'], 'BEOBACHTEN': ['m', 'auge'], 'FINGER WEG': ['r', 'nein'], 'JETZT VERKAUFEN': ['r', 'pfeil'], 'HALTEN': ['g', 'halt'], 'ERST VERLÄNGERN': ['m', 'stift'] };
+const FORM = { ja: 'M3.5 8.5l3 3 6-7', nein: 'M4 4l8 8M12 4l-8 8', warn: 'M8 3v6M8 12.2v.6', auge: 'M1.5 8S4 3.8 8 3.8 14.5 8 14.5 8 12 12.2 8 12.2 1.5 8 1.5 8zM8 9.6a1.6 1.6 0 100-3.2 1.6 1.6 0 000 3.2z', pfeil: 'M3 13L13 3M6 3h7v7', halt: 'M5.5 3.5v9M10.5 3.5v9', stift: 'M3 13l.6-3L11 2.6 13.4 5 6 12.4z', stern: 'M8 1.8l1.9 4 4.3.6-3.1 3 .8 4.3L8 11.6l-3.9 2.1.8-4.3-3.1-3 4.3-.6z', info: 'M8 7.2v5M8 3.8v.6' };
+function zeichen(n, farbe, gr, voll) { return sv('svg', { width: gr || 16, height: gr || 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, sv('path', { d: FORM[n], fill: voll ? farbe || 'currentColor' : 'none', stroke: farbe || 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })); }
+const URTEIL_ART = { 'KAUFEN': ['g', 'ja'], 'BEOBACHTEN': ['m', 'auge'], 'FINGER WEG': ['r', 'nein'], 'JETZT VERKAUFEN': ['r', 'pfeil'], 'HALTEN': ['g', 'halt'], 'ERST VERLÄNGERN': ['m', 'stift'], 'VERLEIHEN': ['g', 'ja'], 'LIEBER VERKAUFEN': ['r', 'pfeil'], 'LOHNT KAUM': ['n', 'halt'] };
 function stempel(text, gross) { const [a, z] = URTEIL_ART[text] || ['n', 'auge']; return h('span', { class: 'stempel ' + a + (gross ? ' gross' : '') }, zeichen(z, null, gross ? 20 : 14), text); }
 function sicher(stufe) { return h('span', { class: stufe === 'hoch' ? 'gut' : stufe === 'mittel' ? 'mittel' : 'schlecht' }, stufe); }
 
@@ -2131,7 +2428,7 @@ const App = {
   E: null, importe: [], buch: [], deals: {}, db: { spieler: [], stichtag: null }, K: null,
   ansicht: 'daten', laeuft: false, offen: false, blatt: null,
   kauf: { sub: 'liste', suche: '', pos: '', liga: '', urteil: '', aMin: null, aMax: null, pMax: null, bezahlbar: true, sort: { k: 'erw', r: -1 }, platz: null, wahl: null, freiSort: 'erw', freiBezahlbar: true, ligaPos: '' },
-  verkauf: { status: '' }, hilfe: {}
+  verkauf: { sub: 'status', status: '' }, hilfe: {}, merk: {}, lern: null, plan: { verkauf: [] }, verh: new Map()
 };
 const kopie = o => JSON.parse(JSON.stringify(o));
 function mitStandard(e) { const s = kopie(STANDARD); if (!e) return s; for (const k in s) if (e[k] !== undefined) s[k] = (typeof s[k] === 'object' && !Array.isArray(s[k])) ? Object.assign({}, s[k], e[k]) : e[k]; return s; }
@@ -2140,13 +2437,14 @@ const hatTest = () => App.importe.some(i => i.test);
 async function start() {
   await Speicher.start();
   App.E = mitStandard(await Speicher.lies('einst')); anzeigeEinheit = App.E.gehaltEinheit;
-  App.buch = await Speicher.lies('buch') || []; App.deals = await Speicher.lies('deals') || {};
+  App.buch = await Speicher.lies('buch') || []; App.deals = await Speicher.lies('deals') || {}; App.merk = await Speicher.lies('merk') || {}; App.lern = await Speicher.lies('lern') || null;
   for (const k of await Speicher.schluessel()) if (String(k).startsWith('imp:')) { const i = await Speicher.lies(k); if (i) App.importe.push(i); }
   if (App.importe.length) App.ansicht = 'kaufen';
   zeichneKopf(); zeichne(); if (App.importe.length) await rechne(true);
 }
 const sichereEinst = () => Speicher.schreib('einst', App.E);
 const sichereBuch = () => Speicher.schreib('buch', App.buch);
+const sichereMerk = () => Speicher.schreib('merk', App.merk);
 
 /* Rechnen läuft nie doppelt: kommt eine Änderung dazwischen, wird danach neu gerechnet */
 async function rechne(zusammen) {
@@ -2159,7 +2457,10 @@ async function rechne(zusammen) {
         App.offen = false; await new Promise(r => setTimeout(r));
         if (App.zusammen) { App.db = fuehreZusammen(App.importe, App.E); App.zusammen = false; }
         for (const p of App.db.spieler) p.deal = App.deals[p.id] || null;
-        App.K = await berechne(App.db, App.E, a => { lade.firstChild.style.width = Math.round(a * 100) + '%'; });
+        /* Lernen nur, wenn sich Importe oder passende Einstellungen geändert haben */
+        if (App.E.lernen && App.importe.length && (!App.lern || App.lern.schluessel !== lernSchluessel(App.importe, App.E))) { App.lern = await lerne(App.importe, App.E, () => new Promise(r => setTimeout(r))); Speicher.schreib('lern', App.lern); }
+        App.K = await berechne(App.db, App.E, a => { lade.firstChild.style.width = Math.round(a * 100) + '%'; }, App.lern);
+        App.planErg = null; if (!App.K.leer && Object.keys(App.merk).length) { merkPflege(App.merk, App.K); sichereMerk(); }
       } while (App.offen);
     } catch (e) { console.error(e); melde('Beim Rechnen ist ein Fehler aufgetreten: ' + e.message); }
     App.laeuft = false; lade.remove(); $id('haupt').style.opacity = '';
@@ -2181,6 +2482,7 @@ function zeichneKopf() {
     h('nav', { class: 'haupt', 'aria-label': 'Bereiche' }, ANSICHTEN.map(([v, t]) => h('button', { type: 'button', 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, t))));
   const l = $id('hinweise'); leere(l);
   if (hatTest()) l.append(h('div', { class: 'hinweis' }, h('strong', null, 'Testdaten: alle Spieler mit (T) sind frei erfunden.'), h('button', { type: 'button', class: 'textknopf', onclick: () => loescheTestdaten() }, 'Testdaten löschen')));
+  if (K && !K.leer && K.eigene.length && K.gehaltFrei <= 0) l.append(h('div', { class: 'hinweis', id: 'gehaltvoll' }, h('span', null, h('strong', null, 'Dein Gehaltsbudget ist aufgebraucht, deshalb gibt es kein KAUFEN. '), 'Der Kader kostet ' + gehaltText(K.gehaltSumme) + ', eingestellt sind ' + gehaltText(E.gehaltsbudget) + '. '), h('button', { type: 'button', class: 'textknopf', onclick: () => { gehe('einst'); const f = $id('e_gehaltsbudget'); if (f) { f.focus(); f.select(); } } }, 'Budget anpassen')));
   if (Speicher.defekt) l.append(h('div', { class: 'hinweis' }, 'Dieser Browser speichert hier nichts dauerhaft. Sichere deine Daten unter „Daten“ als Datei.'));
 }
 function gehe(v) { App.ansicht = v; schliesse(); zeichneKopf(); zeichne(); scrollTo(0, 0); const a = document.querySelector('nav.haupt [aria-current]'); if (a) a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
@@ -2207,7 +2509,7 @@ function ansichtDaten() {
     teile.push(spaltenCheck());
   }
   const lader = h('input', { type: 'file', id: 'sicherung', accept: '.json', style: 'display:none', onchange: e => e.target.files[0] && ladeSicherung(e.target.files[0]) });
-  teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Sicherung'), h('p', { class: 'leise' }, 'Alles liegt nur in diesem Browser. Eine Sicherungsdatei schützt dich, wenn du den Browser wechselst oder seine Daten löschst.'), h('div', { class: 'reihe' }, knopf('Sicherung speichern', speichereSicherung), knopf('Sicherung laden', () => lader.click()), lader, App.importe.length || App.buch.length ? knopf('Alles löschen', async () => { if (!confirm('Alle Importe, das Handelsbuch und die Einstellungen in diesem Browser löschen?')) return; await Speicher.leere(); App.importe = []; App.buch = []; App.deals = {}; App.E = mitStandard(); App.K = null; App.db = { spieler: [], stichtag: null }; zeichneKopf(); zeichne(); }) : null)));
+  teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Sicherung'), h('p', { class: 'leise' }, 'Alles liegt nur in diesem Browser. Eine Sicherungsdatei schützt dich, wenn du den Browser wechselst oder seine Daten löschst.'), h('div', { class: 'reihe' }, knopf('Sicherung speichern', speichereSicherung), knopf('Sicherung laden', () => lader.click()), lader, App.importe.length || App.buch.length ? knopf('Alles löschen', async () => { if (!confirm('Alle Importe, das Handelsbuch und die Einstellungen in diesem Browser löschen?')) return; await Speicher.leere(); App.importe = []; App.buch = []; App.deals = {}; App.merk = {}; App.lern = null; App.plan.verkauf = []; App.verh.clear(); App.E = mitStandard(); App.K = null; App.db = { spieler: [], stichtag: null }; zeichneKopf(); zeichne(); }) : null)));
   return teile;
 }
 async function nimmDateien(dateien) {
@@ -2267,6 +2569,7 @@ async function uebernimmImport() {
   const t = [zahl(neu.spieler) + ' Spieler übernommen']; if (neu.doppelt) t.push(zahl(neu.doppelt) + ' doppelte Einträge vereint');
   const u = Object.entries(unl); if (u.length) t.push('nicht lesbar: ' + u.slice(0, 3).map(([k, v]) => FELD[k].name + ' (' + v.n + '×, z. B. „' + v.bsp + '“)').join(', ')); if (excel) t.push(excel + ' von Excel verfälschte Spannen repariert');
   const fremd = Object.keys(waehr).filter(w => w !== '€'); if (fremd.length) t.push('Achtung: Beträge in ' + fremd.join(' und ') + '. Stelle den FM auf Euro um'); if (!ok && !Speicher.defekt) t.push('nicht dauerhaft gespeichert');
+  const mm = merkNeu(); if (mm) t.push(mm === 1 ? 'eine Meldung auf deiner Merkliste' : mm + ' Meldungen auf deiner Merkliste');
   zeichneKopf(); zeichne(); melde(t.join(' · ') + '.');
 }
 async function loescheImport(i) { if (!confirm('Import vom ' + datumText(i.datum) + ' löschen?')) return; App.importe = App.importe.filter(q => q !== i); await Speicher.loesche('imp:' + i.id); if (!App.importe.length) { App.K = null; App.db = { spieler: [], stichtag: null }; zeichneKopf(); zeichne(); } else rechne(true); }
@@ -2280,13 +2583,13 @@ function spaltenCheck() {
 
 /* ---------- Sicherung ---------- */
 function ladeHerunter(name, inhalt, typ) { const u = URL.createObjectURL(new Blob([inhalt], { type: typ })); const a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
-function speichereSicherung() { ladeHerunter('FM27-Transfer-Sicherung-' + heuteISO() + '.json', JSON.stringify({ programm: 'FM27-Transfer', version: 1, erstellt: new Date().toISOString(), einst: App.E, importe: App.importe, buch: App.buch, deals: App.deals }), 'application/json'); melde('Sicherung gespeichert.'); }
+function speichereSicherung() { ladeHerunter('FM27-Transfer-Sicherung-' + heuteISO() + '.json', JSON.stringify({ programm: 'FM27-Transfer', version: 1, erstellt: new Date().toISOString(), einst: App.E, importe: App.importe, buch: App.buch, deals: App.deals, merk: App.merk }), 'application/json'); melde('Sicherung gespeichert.'); }
 async function ladeSicherung(datei) {
   let d; try { d = JSON.parse(await datei.text()); } catch (e) { d = null; }
   if (!d || d.programm !== 'FM27-Transfer' || !Array.isArray(d.importe)) { melde('Das ist keine Sicherung dieses Programms.'); return; }
   if ((App.importe.length || App.buch.length) && !confirm('Die Sicherung ersetzt alle jetzigen Daten. Fortfahren?')) return;
-  await Speicher.leere(); App.E = mitStandard(d.einst); anzeigeEinheit = App.E.gehaltEinheit; App.importe = d.importe; App.buch = d.buch || []; App.deals = d.deals || {}; imp = null;
-  sichereEinst(); sichereBuch(); Speicher.schreib('deals', App.deals); for (const i of App.importe) await Speicher.schreib('imp:' + i.id, i);
+  await Speicher.leere(); App.E = mitStandard(d.einst); anzeigeEinheit = App.E.gehaltEinheit; App.importe = d.importe; App.buch = d.buch || []; App.deals = d.deals || {}; App.merk = d.merk || {}; App.lern = null; App.plan.verkauf = []; App.verh.clear(); imp = null;
+  sichereEinst(); sichereBuch(); Speicher.schreib('deals', App.deals); sichereMerk(); for (const i of App.importe) await Speicher.schreib('imp:' + i.id, i);
   App.K = null; App.db = { spieler: [], stichtag: null }; await rechne(true); melde('Sicherung geladen: ' + App.importe.length + ' Importe, ' + App.buch.length + ' Geschäfte.');
 }
 
@@ -2295,9 +2598,9 @@ async function ladeTestdaten(anzahl) {
   if (App.importe.some(i => !i.test) && !confirm('Du hast schon echte Daten importiert. Testdaten würden die Preise verfälschen. Trotzdem laden?')) return;
   if (hatTest()) await loescheTestdaten(true);
   melde('Erzeuge Testdaten …'); await new Promise(r => setTimeout(r, 40));
-  const T = Testdaten.alles(anzahl || 4000, 27, App.E.verein);
+  const T = Testdaten.alles(anzahl || 4000, 7, App.E.verein);
   const lauf = (typ, datum, sp, datei, id) => { const t = leseDatei(datei, Testdaten.alsCSV(Testdaten.tabelle(sp, datum, true)), {})[0]; return { id: 'test' + id, test: true, typ, datum, erstellt: datum + 'T0' + id, dateien: [datei], saetze: zuDatensaetzen(t, App.E).saetze }; };
-  const neu = [lauf('verein', T.D1, T.kader1, 'Testdaten_Kader_2026-07.csv', 1), lauf('verein', T.D2, T.kader2, 'Testdaten_Kader_2027-01.csv', 2), lauf('verein', T.D3, T.kader3, 'Testdaten_Kader_2027-07.csv', 3), lauf('markt', T.D3, T.markt, 'Testdaten_Markt_2027-07.csv', 4)];
+  const neu = [lauf('verein', T.D1, T.kader1, 'Testdaten_Kader_2026-07.csv', 1), lauf('verein', T.D2, T.kader2, 'Testdaten_Kader_2027-01.csv', 2), lauf('verein', T.D3, T.kader3, 'Testdaten_Kader_2027-07.csv', 3), lauf('markt', T.D1, T.markt1, 'Testdaten_Markt_2026-07.csv', 5), lauf('markt', T.D3, T.markt, 'Testdaten_Markt_2027-07.csv', 4)];
   App.importe.push(...neu); for (const i of neu) await Speicher.schreib('imp:' + i.id, i);
   App.ansicht = 'kaufen'; await rechne(true);
   /* Beispielgeschäfte aus dem erfundenen Kader */
@@ -2307,9 +2610,13 @@ async function ladeTestdaten(anzahl) {
   vk('Emil Solheim', '2026-07-05', 180000, 22000, 90000, '2027-07-01', 540000, 27000, [{ h: 1, v: 150000, r: 430000, o: 700000 }]);
   vk('Mateo Pinto', '2026-07-12', 320000, 35000, 110000, '2027-01-20', 260000, 0, [{ h: 1, v: 260000, r: 470000, o: 690000 }]);
   vk('Kofi Mensah', '2026-08-02', 0, 48000, 120000, '2027-06-28', 410000, 0, [{ h: 1, v: 180000, r: 360000, o: 600000 }]);
+  /* Beispiel für die Merkliste: zuerst der Stand vor einem Jahr, dann der heutige */
+  const frueh = fuehreZusammen(App.importe.filter(i => i.datum <= T.D1).map(i => Object.assign({}, i)), App.E); frueh.spieler.forEach(p => { p.deal = null; }); const K0 = await berechne(frueh, App.E, null, null), alt = new Map(K0.markt.map(p => [p.id, p]));
+  const probe = App.K.markt.filter(p => alt.has(p.id) && p.$.k.best && p.$.k.preis <= App.E.transferbudget).map(p => { const m = { id: p.id, name: p.name, test: true, seit: T.D1, ziel: null, staende: [merkStand(K0, alt.get(p.id)), merkStand(App.K, p)] }; return { m, n: merkMeldungen(m).length, k: p.$.u.urteil === 'KAUFEN' }; }).sort((a, b) => b.k - a.k || b.n - a.n);
+  for (const q of probe.slice(0, 2).concat(probe.filter(x => !x.k).slice(0, 3))) App.merk[q.m.id] = q.m; sichereMerk();
   sichereBuch(); zeichneKopf(); zeichne(); melde('Testdaten geladen: ' + zahl(App.db.spieler.length) + ' erfundene Spieler.');
 }
-async function loescheTestdaten(still) { for (const i of App.importe.filter(q => q.test)) await Speicher.loesche('imp:' + i.id); App.importe = App.importe.filter(q => !q.test); App.buch = App.buch.filter(b => !b.test); sichereBuch(); schliesse(); if (still) return; App.K = null; App.db = { spieler: [], stichtag: null }; if (App.importe.length) await rechne(true); else { App.ansicht = 'daten'; zeichneKopf(); zeichne(); } melde('Testdaten gelöscht.'); }
+async function loescheTestdaten(still) { for (const i of App.importe.filter(q => q.test)) await Speicher.loesche('imp:' + i.id); App.importe = App.importe.filter(q => !q.test); App.buch = App.buch.filter(b => !b.test); sichereBuch(); for (const id in App.merk) if (App.merk[id].test) delete App.merk[id]; sichereMerk(); App.plan.verkauf = []; schliesse(); if (still) return; App.K = null; App.db = { spieler: [], stichtag: null }; if (App.importe.length) await rechne(true); else { App.ansicht = 'daten'; zeichneKopf(); zeichne(); } melde('Testdaten gelöscht.'); }
 
 /* ---------- Ziehen und Ablegen ---------- */
 addEventListener('dragover', e => { e.preventDefault(); const a = $id('ablage'); if (a) a.classList.add('an'); });
@@ -2319,14 +2626,15 @@ addEventListener('drop', e => { e.preventDefault(); const a = $id('ablage'); if 
 /* ===================================================================
    11 · KAUFEN: Rangliste, Bester für die Position, Radar, Ligen
    =================================================================== */
-const nameZelle = p => [h('div', { class: 'n' }, p.name), h('div', { class: 'u' }, [p.$.haupt ? p.$.gruppen.join('/') : p.pos || '?', p.$.alter == null ? null : Math.floor(p.$.alter) + ' J.', p.$.vereinslos ? 'vereinslos' : p.verein].filter(Boolean).join(' · '))];
+const nameMitStern = p => h('div', { class: 'n' }, App.merk[p.id] ? h('span', { class: 'gemerkt', title: 'Auf deiner Merkliste' }, zeichen('stern', 'var(--mittel)', 13, true)) : null, p.name);
+const nameZelle = p => [nameMitStern(p), h('div', { class: 'u' }, [p.$.haupt ? p.$.gruppen.join('/') : p.pos || '?', p.$.alter == null ? null : Math.floor(p.$.alter) + ' J.', p.$.vereinslos ? 'vereinslos' : p.verein].filter(Boolean).join(' · '))];
 const zweiZeilen = (a, b, art) => [h('div', { class: art || '' }, a), b ? h('div', { class: 'u' }, b) : null];
 const nz = x => x == null || isNaN(x) ? -Infinity : x;
 function ansichtKaufen() {
   if (!App.K || App.K.leer) return ohneDaten('Noch keine Kaufkandidaten');
-  const U = App.kauf, sub = segment([['liste', 'Rangliste'], ['position', 'Bester für die Position'], ['frei', 'Ablösefrei-Radar'], ['ligen', 'Ligen-Vergleich']], U.sub, v => { U.sub = v; zeichne(); }, 'Kaufbereich');
+  const U = App.kauf, sub = segment([['liste', 'Rangliste'], ['plan', 'Einkaufsplaner'], ['merk', 'Merkliste' + (merkNeu() ? ' (' + merkNeu() + ')' : '')], ['scout', 'Scouting'], ['position', 'Bester für die Position'], ['frei', 'Ablösefrei-Radar'], ['ligen', 'Ligen-Vergleich']], U.sub, v => { U.sub = v; zeichne(); }, 'Kaufbereich');
   if (!App.K.markt.length) return [sub, h('section', { class: 'blatt leer' }, h('h2', null, 'Der Markt fehlt noch'), h('p', null, 'Bisher ist nur dein Kader importiert. Exportiere im FM eine Spielersuche und wähle beim Import „Markt“.'), knopf('Zum Import', () => gehe('daten'), 'stark'))];
-  return [h('div', null, sub), { liste: rangliste, position: besterPosition, frei: freiRadar, ligen: ligenAnsicht }[U.sub]()];
+  return [h('div', null, sub), { liste: rangliste, plan: planerAnsicht, merk: merkAnsicht, scout: scoutAnsicht, position: besterPosition, frei: freiRadar, ligen: ligenAnsicht }[U.sub]()];
 }
 function kaufFilter(p) {
   const U = App.kauf, x = p.$, E = App.E;
@@ -2353,7 +2661,7 @@ function rangliste() {
     { k: 'ds', t: 'Daten', breite: '62px', hm: 1, hilfe: 'Datensicherheit', wert: p => p.$.ds.wert, zelle: p => sicher(p.$.ds.stufe) },
     { k: 'u', t: 'Urteil', breite: '142px', hm: 1, wert: p => ({ 'KAUFEN': 3, 'BEOBACHTEN': 2, 'FINGER WEG': 1 }[p.$.u.urteil] * 1e12 + klemme(nz(p.$.k.erwartet), -4e11, 4e11)), zelle: p => stempel(p.$.u.urteil) }
   ];
-  if (matchMedia('(max-width:760px)').matches) { spalten[0].zelle = p => [h('div', { class: 'n' }, p.name), h('div', { class: 'u' }, [p.$.gruppen.join('/'), p.$.alter == null ? null : Math.floor(p.$.alter) + ' J.', p.verein].filter(Boolean).join(' · ')), h('div', { class: p.$.u.urteil === 'KAUFEN' ? 'gut klein' : p.$.u.urteil === 'BEOBACHTEN' ? 'mittel klein' : 'schlecht klein', style: 'font-weight:600' }, p.$.u.urteil)]; }
+  if (matchMedia('(max-width:760px)').matches) { spalten[0].zelle = p => [nameMitStern(p), h('div', { class: 'u' }, [p.$.gruppen.join('/'), p.$.alter == null ? null : Math.floor(p.$.alter) + ' J.', p.verein].filter(Boolean).join(' · ')), h('div', { class: p.$.u.urteil === 'KAUFEN' ? 'gut klein' : p.$.u.urteil === 'BEOBACHTEN' ? 'mittel klein' : 'schlecht klein', style: 'font-weight:600' }, p.$.u.urteil)]; }
   const zaehler = h('p', { class: 'leise', role: 'status' });
   const aktualisiere = oben => {
     const s = spalten.find(q => q.k === U.sort.k), l = K.markt.filter(kaufFilter), r = U.sort.r;
@@ -2434,6 +2742,11 @@ function ligenAnsicht() {
 function warnChips(w) { return h('div', { class: 'wchips' }, w.map(q => h('span', { class: 'wchip s' + q.stufe, title: q.text }, q.titel))); }
 function ansichtVerkaufen() {
   const K = App.K; if (!K || !K.eigene.length) return ohneDaten('Dein Kader fehlt noch');
+  const V = App.verkauf, sub = segment([['status', 'Verkaufsstatus'], ['leihe', 'Leih-Check'], ['plan', 'Kaderplan']], V.sub, v => { V.sub = v; zeichne(); }, 'Verkaufsbereich');
+  return [h('div', null, sub), { status: statusAnsicht, leihe: leihAnsicht, plan: kaderplanAnsicht }[V.sub]()];
+}
+function statusAnsicht() {
+  const K = App.K;
   const U = App.verkauf, reih = { 'JETZT VERKAUFEN': 0, 'ERST VERLÄNGERN': 1, 'HALTEN': 2 };
   const l = K.eigene.slice().sort((a, b) => reih[a.$.verkauf.status] - reih[b.$.verkauf.status] || (a.$.verkauf.status === 'JETZT VERKAUFEN' ? b.$.verkauf.wartenKostet - a.$.verkauf.wartenKostet : 0) || nz(b.$.wert) - nz(a.$.wert)), n = s => l.filter(p => p.$.verkauf.status === s);
   const v = n('JETZT VERKAUFEN'), e = n('ERST VERLÄNGERN'), ha = n('HALTEN'), sum = a => a.reduce((q, p) => q + (p.$.wert || 0), 0), f = U.status ? n(U.status) : l;
@@ -2460,7 +2773,7 @@ function ansichtKader() {
   const g3 = streudiagramm({ titel: 'Marktwert gegen fairen Wert', unter: 'Über der Linie: Der Markt unterschätzt ihn. Darunter: Der Markt zahlt zu viel. Skala in Vielfachen.', punkte: pkt(mitF, p => p.$.wert, p => p.$.fair, auffaellig(mitF, abw, 5), p => [['Marktwert', geld(p.$.wert)], ['Fairer Wert', geld(p.$.fair)], ['Markt zahlt', prozentV(p.$.wert / p.$.fair - 1)]]), xName: 'Marktwert', yName: 'Fairer Wert', xf: geld, yf: geld, logX: 1, logY: 1, linie: { name: 'Marktwert = fairer Wert', f: x => x }, hatStark: 1, klick, leer: 'Für den fairen Wert fehlt der Markt. Importiere eine Spielersuche.',
     fazit: mitF.length > 1 ? (o.$.wert > o.$.fair ? 'Für ' + o.name + ' zahlt der Markt am ehesten zu viel, das ist ein Verkaufskandidat. ' : 'Der Markt zahlt für keinen deiner Spieler zu viel. ') + (u.$.wert < u.$.fair ? 'Am stärksten unterschätzt wird ' + u.name + ', ihn solltest du nicht unter Wert abgeben.' : 'Unterschätzt wird keiner.') : null });
   const dA = schnitt(mitW.map(p => p.$.alter));
-  return [h('section', { class: 'blatt' }, h('h2', null, 'Dein Kader'), h('div', { class: 'gitter3' }, kachel('Kaderwert', geld(wS), mitW.length + ' Spieler mit Marktwert'), kachel('Fairer Wert', geld(mitF.reduce((a, p) => a + p.$.fair, 0)), 'laut Modell'), kachel('Durchschnittsalter', komma(dA, 1)), kachel('Gehälter', gehaltText(K.gehaltSumme), K.gehaltFehlt ? K.gehaltFehlt + ' Spieler ohne Angabe' : 'im Kader insgesamt'))), h('div', { class: 'gitter2' }, h('section', { class: 'blatt' }, g1), h('section', { class: 'blatt' }, g2)), h('section', { class: 'blatt' }, g3)];
+  return [h('section', { class: 'blatt' }, h('h2', null, 'Dein Kader'), h('div', { class: 'gitter3' }, kachel('Kaderwert', geld(wS), mitW.length + ' Spieler mit Marktwert'), kachel('Fairer Wert', geld(mitF.reduce((a, p) => a + p.$.fair, 0)), 'laut Modell'), kachel('Durchschnittsalter', komma(dA, 1)), kachel('Gehälter', geld(K.gehaltSumme / PRO_JAHR[anzeigeEinheit]), 'pro ' + EINHEIT_WORT[anzeigeEinheit] + (K.gehaltFehlt ? ', ' + K.gehaltFehlt + ' Spieler ohne Angabe' : ' im ganzen Kader')))), h('div', { class: 'gitter2' }, h('section', { class: 'blatt' }, g1), h('section', { class: 'blatt' }, g2)), h('section', { class: 'blatt' }, g3)];
 }
 
 /* ===================================================================
@@ -2495,7 +2808,7 @@ function oeffneSpieler(p, bleib, frei) {
   if (!neu) { const offen = [...alt.querySelectorAll('details')].map(d => d.open), sy = alt.scrollTop, k = alt.querySelector('.lb-inhalt'), teile = inhalt(); leere(k); fuege(k, [teile]); alt.querySelectorAll('details').forEach((d, i) => { if (offen[i]) d.open = true; }); alt.scrollTop = sy; return; }
   const zur = schliesse.zurueck || document.activeElement; if (alt) alt.remove(); else document.body.append(h('div', { class: 'vorhang', id: 'vorhang', onclick: schliesse })); schliesse.zurueck = zur; document.body.style.overflow = 'hidden';
   const meta = [x.gruppen.map(g => GRUPPE_NAME[g]).join(', ') || 'Position unbekannt', x.alter == null ? null : Math.floor(x.alter) + ' Jahre', x.vereinslos ? 'vereinslos' : p.verein, p.liga, p.nation].filter(Boolean).join(' · ');
-  const b = h('aside', { class: 'lade-blatt', id: 'blatt', role: 'dialog', 'aria-modal': 'true', 'aria-label': p.name, tabindex: -1 }, h('div', { class: 'lb-kopf' }, h('div', null, h('h2', null, p.name), h('p', { class: 'unter' }, meta)), h('button', { type: 'button', class: 'zu', onclick: schliesse }, 'Schließen')), h('div', { class: 'lb-inhalt' }, inhalt()));
+  const b = h('aside', { class: 'lade-blatt', id: 'blatt', role: 'dialog', 'aria-modal': 'true', 'aria-label': p.name, tabindex: -1 }, h('div', { class: 'lb-kopf' }, h('div', null, h('h2', null, p.name), h('p', { class: 'unter' }, meta)), h('div', { class: 'lb-knoepfe' }, !p.eigen && x.k ? merkKnopf(p) : null, h('button', { type: 'button', class: 'zu', onclick: schliesse }, 'Schließen'))), h('div', { class: 'lb-inhalt' }, inhalt()));
   document.body.append(b); b.scrollTop = 0; b.focus();
 }
 
@@ -2519,6 +2832,7 @@ function kaufBlatt(p) {
     h('div', { class: 'filter' }, feldBox('Ablöse', geldEingabe('dpreis', k.preis, w => setze('preis', w), { platz: 'fehlt' }), k.preisQuelle), feldBox('Gehalt ' + EINHEIT_KURZ[anzeigeEinheit], geldEingabe('dgehalt', k.gehalt, w => setze('gehalt', w), { faktor: f1, platz: 'fehlt' }), k.gehaltQuelle), feldBox('Handgeld', geldEingabe('dhand', k.handgeld, w => setze('handgeld', w), { platz: 'fehlt' })), feldBox('Berater', geldEingabe('dberat', k.berater, w => setze('berater', w), { platz: 'fehlt' })), feldBox('Weiterverkauf in %', zahlEingabe('dweiter', Math.round(k.wv * 1000) / 10, w => setze('weiterverkauf', w), { min: 0, max: 60 }))),
     b ? gewinnTabelle(k) : h('p', { class: 'leise' }, k.preis == null ? 'Trage eine Ablöse ein, dann rechne ich den Gewinn aus.' : 'Für eine Prognose fehlen Leistungsdaten oder Vergleichsspieler.'),
     h('div', { class: 'reihe' }, knopf('Kauf ins Handelsbuch eintragen', () => { const k = App.blattFrei ? rechneKauf(K, p, p.deal, true) : x.k; const w = { pos: g, spielerId: p.id, name: p.name, test: p.name.endsWith('(T)'), kauf: { datum: K.stichtag, abloese: k.preis, neben: k.neben != null ? k.neben : null, gehalt: k.gehalt }, prognose: k.proj ? { datum: K.stichtag, start: x.wert || x.fair, werte: k.proj.map(q => ({ h: q.h, v: q.v, r: q.r, o: q.o })) } : null, verkauf: null }; schliesse(); App.buchForm = { art: 'neu', b: w }; gehe('buch'); }))));
+  if (b && !k.frei) l.push(verhandlungKauf(p, k));
   if (x.proj || p.verlauf.some(v => v.w)) l.push(h('section', { class: 'blatt' }, wertkurve({ verlauf: p.verlauf, heute: K.stichtag, wertHeute: x.wert || x.fair, prognose: k.proj || x.proj, verkauf: b ? b.h : null, unter: k.warte ? 'Annahme: Er kommt nach Vertragsende ablösefrei und unterschreibt für ' + E.vertragsjahre + ' Jahre.' : x.vereinslos ? 'Start ist der faire Wert, weil vereinslose Spieler keinen Marktwert haben.' : 'Annahme: Er wechselt zu dir und unterschreibt für ' + E.vertragsjahre + ' Jahre.', fazit: b ? kurveFazit(p, x.wert || x.fair, b, k.proj) : null })));
   if (x.g[g]) l.push(profil(p, g));
   l.push(aufschluesselung(p, k, rs));
@@ -2583,7 +2897,7 @@ function projInnen(p, g, proj) {
   const K = App.K, x = p.$, E = App.E, Q = K.P[g], z = proj[0], rho = x.wert != null && x.fair ? x.wert / x.fair : null;
   return h('div', { style: 'display:grid;gap:12px;grid-template-columns:minmax(0,1fr)' }, h('p', null, 'Ich bewerte ihn so, als wäre er schon älter: mit den Marktwerten ähnlicher Spieler in diesem Alter. Heute steht er in seinem Jahrgang auf Rang ' + Math.round((z.q0 == null ? .5 : z.q0) * 100) + ' von 100.'),
     tabelle(['Zeitpunkt', { t: 'Alter', z: 1 }, { t: 'Restvertrag', z: 1 }, { t: 'vorsichtig', z: 1 }, { t: 'realistisch', z: 1 }, { t: 'optimistisch', z: 1 }], proj.map(q => ['in ' + jahrText(q.h), Math.floor(x.alter + q.h), q.frei ? 'abgelaufen' : komma(q.rest, 1) + ' J.', geld(q.v), geld(q.r), geld(q.o)])),
-    h('ul', { style: 'margin:0;padding-left:20px;display:grid;gap:5px' }, h('li', null, 'Realistisch hält er seinen Rang im Jahrgang fast, ' + E.rueckfall + ' % pro Jahr rutscht er zur Mitte. Vorsichtig und optimistisch liegen etwa 12 Ränge darunter und darüber.'), h('li', null, 'Fortschritte zählen nur mit Spielzeit' + (x.sz ? ': erwartet sind etwa ' + Math.round(x.sz.anteil * 100) + ' % der Minuten.' : '. Ohne Kaderimport nehme ich halbe Entwicklung an.')), rho != null ? h('li', null, 'Sein Marktwert liegt heute ' + (rho < 1 ? Math.round((1 - rho) * 100) + ' % unter' : Math.round((rho - 1) * 100) + ' % über') + ' dem fairen Wert. Dieser Abstand schrumpft realistisch um 40 % pro Jahr.') : null, !p.eigen && Math.abs(x.liga.f - K.ligaF) > .02 ? h('li', null, 'Der Wechsel von Ligafaktor ' + komma(x.liga.f, 2) + ' zu ' + komma(K.ligaF, 2) + ' wirkt erst nach und nach auf den Preis.') : null, proj.some(q => q.fern) ? h('li', { class: 'mittel' }, 'Für dieses Alter gibt es im Datensatz kaum Vergleichsspieler. Die Prognose ist deshalb unsicher.') : null));
+    h('ul', { style: 'margin:0;padding-left:20px;display:grid;gap:5px' }, K.L ? h('li', null, 'Eingerechnet ist, was das Programm aus deinen früheren Importen gelernt hat: Spieler ' + LERN_ALTER[lernGruppe(x.alter)] + ' entwickelten sich ' + prozentV(Math.exp(K.L.korrektur[lernGruppe(x.alter)]) - 1) + ' pro Jahr gegenüber der Grundrechnung.') : null, h('li', null, 'Realistisch hält er seinen Rang im Jahrgang fast, ' + E.rueckfall + ' % pro Jahr rutscht er zur Mitte. Vorsichtig und optimistisch liegen etwa 12 Ränge darunter und darüber.'), h('li', null, 'Fortschritte zählen nur mit Spielzeit' + (x.sz ? ': erwartet sind etwa ' + Math.round(x.sz.anteil * 100) + ' % der Minuten.' : '. Ohne Kaderimport nehme ich halbe Entwicklung an.')), rho != null ? h('li', null, 'Sein Marktwert liegt heute ' + (rho < 1 ? Math.round((1 - rho) * 100) + ' % unter' : Math.round((rho - 1) * 100) + ' % über') + ' dem fairen Wert. Dieser Abstand schrumpft realistisch um ' + Math.round((K.L ? K.L.aufholen.r : AUFHOLEN.r) * 100) + ' % pro Jahr.') : null, !p.eigen && Math.abs(x.liga.f - K.ligaF) > .02 ? h('li', null, 'Der Wechsel von Ligafaktor ' + komma(x.liga.f, 2) + ' zu ' + komma(K.ligaF, 2) + ' wirkt erst nach und nach auf den Preis.') : null, proj.some(q => q.fern) ? h('li', { class: 'mittel' }, 'Für dieses Alter gibt es im Datensatz kaum Vergleichsspieler. Die Prognose ist deshalb unsicher.') : null));
 }
 function spielzeitInnen(p) {
   const x = p.$, s = x.sz; if (!s) return h('p', null, App.K.eigene.length ? 'Ohne Leistungswert nicht berechenbar.' : 'Importiere deinen Kader, dann vergleiche ich ihn mit deinem Stammspieler.');
@@ -2603,6 +2917,7 @@ function verkaufsBlatt(p) {
   const neu = s.status === 'ERST VERLÄNGERN' || (s.halteWeg && s.halteWeg === s.bestNeu), haupt = s.halten ? (neu ? s.neu : s.halten) : null;
   l.push(h('section', { class: 'blatt' }, wertkurve({ verlauf: p.verlauf, heute: K.stichtag, wertHeute: x.wert, prognose: haupt, zweite: s.halten ? { name: neu ? 'realistisch ohne Verlängerung' : 'realistisch mit neuem Vertrag', werte: neu ? s.halten : s.neu } : null, verkauf: s.zeitpunkt, unter: s.halten ? (neu ? 'Prognose mit neuem Vertrag über ' + E.vertragsjahre + ' Jahre.' : 'Prognose mit dem jetzigen Vertrag.') : null, fazit: s.halten ? sellFazit(p, s) : null })));
   if (x.g[g]) l.push(profil(p, g));
+  if (s.halten && !s.leihe) l.push(verhandlungVerkauf(p, s));
   l.push(nachfolgerTeil(p, s)); l.push(aufschluesselung(p, null, x.g[g] ? risiko(K, p, g, s.zeitpunkt || 1) : null));
   if (!s.leihe) l.push(h('div', { class: 'reihe' }, knopf('Verkauf ins Handelsbuch eintragen', () => { const alt = App.buch.find(b => b.spielerId === p.id && !b.verkauf); schliesse(); App.buchForm = { art: 'verkauf', b: alt || { pos: g, spielerId: p.id, name: p.name, test: p.name.endsWith('(T)'), kauf: { datum: null, abloese: null, neben: null, gehalt: p.gehalt == null ? null : mitte(p.gehalt) }, prognose: null, verkauf: null }, preis: s.wunsch ? Math.round(x.wert) : null }; gehe('buch'); }, 'stark')));
   return l;
@@ -2649,6 +2964,7 @@ function ansichtBuch() {
   if (zu.length) { const w = zu.slice().sort((a, b) => b.r.ohne - a.r.ohne), top = w[0], fl = w[w.length - 1]; g.push(h('section', { class: 'blatt' }, balken({ titel: 'Gewinn pro Verkauf', unter: 'ohne Gehalt', vorzeichen: 1, werte: w.map(q => ({ name: q.b.name, w: q.r.ohne, tip: [['Einsatz', geld(q.r.ein)], ['Erlös', geld(q.r.wert)], ['Gewinn ohne Gehalt', geldV(q.r.ohne)], ['mit Gehalt', geldV(q.r.mit)]] })), fmt: geldV, wertTitel: 'Gewinn', nameTitel: 'Spieler', fazit: punkt((top.r.ohne > 0 ? 'Dein bestes Geschäft war ' + top.b.name + ' mit ' + geldV(top.r.ohne) + '. ' : 'Bisher hat kein Verkauf Gewinn gebracht. ') + (fl.r.ohne < 0 ? 'Am meisten verloren hast du bei ' + fl.b.name + '.' : 'Kein Verkauf war ein Verlust.')) }))); }
   const pr = R.filter(q => q.r.prog && q.r.ist); if (pr.length) { const ab = pr.map(q => q.r.ist / q.r.prog - 1), m = median(ab.map(Math.abs)), t = median(ab); g.push(h('section', { class: 'blatt' }, hantel({ titel: 'Prognose gegen Wirklichkeit', unter: 'Realistische Prognose zum selben Zeitpunkt gegen Verkaufspreis oder heutigen Marktwert', werte: pr.map(q => ({ name: q.b.name, p: q.r.prog, i: q.r.ist })), fazit: 'Die Prognosen lagen im Mittel ' + prozent(m) + ' daneben. ' + (Math.abs(t) < .05 ? 'Sie waren weder zu hoch noch zu niedrig.' : t > 0 ? 'Meist war die Wirklichkeit besser als vorhergesagt.' : 'Meist war die Wirklichkeit schlechter als vorhergesagt, plane also vorsichtiger.') }))); }
   if (g.length) teile.push(h('div', { class: 'gitter2' }, g));
+  const le = buchLehren(App.buch, App.db.spieler, App.E); if (le.length) teile.push(lehrenBlatt(le));
   return teile;
 }
 function buchFormular(f) {
@@ -2664,7 +2980,7 @@ function buchFormular(f) {
       if (!w.name.trim()) { melde('Bitte einen Spielernamen eintragen.'); return; } if (w.ka == null) { melde('Bitte die Ablöse eintragen, bei ablösefrei 0.'); return; } if (!neu && (w.va == null || !w.vd)) { melde('Bitte Verkaufspreis und Datum eintragen.'); return; } if ((!neu || b.verkauf) && w.kd && w.vd < w.kd) { melde('Das Verkaufsdatum liegt vor dem Kaufdatum.'); return; }
       const p = b.spielerId ? null : App.db.spieler.find(q => q.name === w.name.trim());
       Object.assign(b, { name: w.name.trim(), kauf: { datum: w.kd, abloese: w.ka, neben: w.kn, gehalt: w.kg } }); if (p) { b.spielerId = p.id; if (!b.prognose && p.$ && p.$.proj && w.kd === App.db.stichtag) b.prognose = { datum: w.kd, start: p.$.wert, werte: p.$.proj.map(q => ({ h: q.h, v: q.v, r: q.r, o: q.o })) }; }
-      if (!neu || b.verkauf) b.verkauf = { datum: w.vd, abloese: w.va, abzug: w.vz };
+      if (!neu || b.verkauf) { const s = b.spielerId && App.db.spieler.find(q => q.id === b.spielerId), mw = b.verkauf && b.verkauf.wert != null ? b.verkauf.wert : s && s.eigen && s.$ && Math.abs(tage(w.vd, App.db.stichtag)) <= 120 ? s.$.wert : null; b.verkauf = { datum: w.vd, abloese: w.va, abzug: w.vz, wert: mw }; }
       if (!b.id) { b.id = Date.now().toString(36); App.buch.push(b); } App.buchForm = null; sichereBuch(); zeichneKopf(); zeichne(); melde(neu ? 'Gespeichert.' : 'Verkauf gespeichert.');
     }, 'stark'), knopf('Abbrechen', () => { App.buchForm = null; zeichne(); })), namensListe());
 }
@@ -2682,7 +2998,7 @@ const SPALTEN_BEDARF = [
   ['Hilfreich', 'Preisforderung, Ausstiegsklausel, Gehaltsforderung, Verletzungsrisiko oder Verletzungstage, Geliehen von', 'Machen Preis und Risiko genauer.'],
   ['Nicht nötig', 'CA, PA, Fähigkeits- und Potenzialsterne', 'Versteckte Werte werden nie verwendet, Sterne nur angezeigt.']
 ];
-const ANNAHMEN = E => [
+const ANNAHMEN = (E, auf) => [
   ['Ligafaktoren', 'Die Stärke jeder Liga ist geschätzt (Premier League = 1,00). Statistik wird damit abgewertet, je nach Wert stärker oder schwächer: Tore voll, Passquote kaum. Attribute bleiben unverändert.', 'änderbar'],
   ['Wenig Spielzeit', 'Bei ' + E.glaettung * 90 + ' Minuten zählt die eigene Statistik zur Hälfte, der Rest ist der Positionsschnitt seiner Liga.', 'änderbar'],
   ['Rollengewichte', 'Welche Statistik und Attribute je Rolle wie viel zählen, habe ich nach Fußballverstand festgelegt, nicht aus dem Spielcode.', 'fest'],
@@ -2691,24 +3007,30 @@ const ANNAHMEN = E => [
   ['Nebenkosten', 'Handgeld ' + E.handgeld + ' % des Jahresgehalts (ablösefrei ' + E.handgeldFrei + ' %), Berater ' + E.berater + ' % der Ablöse, Weiterverkaufsbeteiligung ' + E.weiterverkauf + ' % des Verkaufspreises, Gehalt plus ' + E.gehaltsaufschlag + ' %.', 'änderbar'],
   ['Entwicklung', 'Ein Spieler hält seinen Rang im Jahrgang fast. Pro Jahr rutscht er ' + E.rueckfall + ' % zur Mitte. Vorsichtig und optimistisch liegen etwa 12 Ränge darunter und darüber.', 'Rückfall änderbar'],
   ['Entwicklungskurve', 'Sie vergleicht verschiedene Spieler verschiedenen Alters, nicht dieselben Spieler über Jahre. Wer aufgehört hat, fehlt. Ältere wirken dadurch etwas zu gut.', 'fest'],
-  ['Fehlbewertung', 'Ist ein Spieler zu billig oder zu teuer, verschwindet der Abstand realistisch um 40 % pro Jahr, vorsichtig um 10 %, optimistisch um 70 %. Bei zu teuren Spielern umgekehrt. Genauso wirkt ein Ligawechsel.', 'fest'],
+  ['Fehlbewertung', 'Ist ein Spieler zu billig oder zu teuer, verschwindet der Abstand realistisch um ' + Math.round(auf.r * 100) + ' % pro Jahr, vorsichtig um ' + Math.round(auf.v * 100) + ' %, optimistisch um ' + Math.round(auf.o * 100) + ' %. Bei zu teuren Spielern umgekehrt.', App.K && App.K.L ? 'gelernt' : 'wird gelernt'],
+  ['Ligawechsel', 'Der Marktwert gleicht sich realistisch um 40 % pro Jahr an die neue Liga an.', 'fest'],
   ['Spielzeit', 'Der Anteil der Minuten folgt aus dem Leistungsabstand zum Konkurrenten auf seinem Platz. Bei Gleichstand etwa die Hälfte. Unter ' + E.minSpielzeit + ' % entwickelt er sich langsamer.', 'Schwelle änderbar'],
   ['Neuer Vertrag', 'Er unterschreibt bei dir für ' + E.vertragsjahre + ' Jahre. Ob er zu dir kommen will, weiß nur der FM.', 'änderbar'],
   ['Erreichbarkeit', 'Spieler, die mehr als das ' + komma(E.niveau, E.niveau % 1 ? 1 : 0) + '-Fache deines teuersten Spielers wert sind oder so viel mehr verdienen wollen als dein Topverdiener, gelten als unerreichbar.', 'änderbar'],
   ['Ablösefrei', 'Wer erst nach Vertragsende kommt, kostet bis dahin nichts und kann frühestens ein halbes Jahr später verkauft werden.', 'fest'],
   ['Warten kostet', 'Geld in einem Jahr ist ' + E.zins + ' % weniger wert als heute. Daraus folgt der beste Verkaufszeitpunkt.', 'änderbar'],
   ['Behalten oder verkaufen', 'Das Gehalt zählt hier nicht mit, weil auch ein Ersatzspieler Gehalt kostet. Einen Stammspieler zu ersetzen kostet Kaufaufschlag plus Berater (' + (E.kaufaufschlag + E.berater) + ' %). Erst wenn Warten teurer ist, heißt es JETZT VERKAUFEN.', 'über Kosten änderbar'],
-  ['Kein Inflationsmodell', 'Steigende Preise über die Spieljahre sind nicht eingerechnet. Neue Importe gleichen das aus.', 'fest']
+  ['Preisanstieg', 'Steigende Preise über die Spieljahre fließen erst ein, wenn du zwei Marktimporte mit mindestens fünf Monaten Abstand hast. Vorher rechne ich ohne Anstieg.', 'wird gelernt'],
+  ['Einkaufsplaner', 'Er zählt den erwarteten Gewinn zusammen und zieht Ablöse, Handgeld und Berater vom Transferbudget ab. Geplante Verkäufe zählen mit dem Mindestpreis.', 'Verkäufe wählbar'],
+  ['Leihe', 'Ein verliehener Spieler kommt auf ' + LEIH_ANTEIL * 100 + ' % der Minuten. Leihgebühr und Gehaltsanteil sind nicht eingerechnet.', 'fest'],
+  ['Kaderplan', 'Mit ' + PLAN_ALTER + ' Jahren gilt ein Spieler als zu alt für die Planung.', 'fest'],
+  ['Verhandlung', 'Raten und Boni zählen mit ' + E.zins + ' % Abzug pro Jahr. Wie der andere Verein im FM reagiert, ist nicht bekannt.', 'Zins änderbar']
 ];
 function ansichtModell() {
   const K = App.K, E = App.E, teile = [];
   teile.push(h('section', { class: 'blatt' }, h('h2', null, 'So rechnet das Modell'), h('ol', { style: 'margin-bottom:0;padding-left:22px;display:grid;gap:8px;max-width:82ch' }, [['Leistung. ', 'Statistik je 90 Minuten und Attribute werden für jede Rolle gewichtet und mit allen Spielern derselben Position verglichen. Ergebnis ist ein Prozentrang von 0 bis 100.'], ['Fairer Wert. ', 'Für jeden Spieler suche ich die 18 ähnlichsten und rechne ihre Marktwerte auf ihn um. So arbeiten auch Immobiliengutachter.'], ['Verkaufspreis. ', 'Dieselbe Suche, nur mit Spielern, die ein, zwei oder drei Jahre älter sind. Drei Fälle zeigen, wie unsicher das ist.'], ['Gewinn. ', 'Verkaufspreis minus Ablöse, Handgeld, Berater und Beteiligung, einmal ohne und einmal mit Gehalt.'], ['Spielzeit, Risiko und Datensicherheit ', 'entscheiden mit, ob aus einem Gewinn auf dem Papier ein KAUFEN wird.']].map(([a, b]) => h('li', null, h('strong', null, a), b)))));
+  teile.push(lernBlatt());
   if (K && !K.leer) {
     const m = modellguete(K), z = GRUPPEN.filter(g => K.P[g].b).map(g => { const Q = K.P[g], b = Q.b, f = (a, c) => { const t = vv => teilwert(Q, vv[0], vv[1], vv[2], vv[3]); return Math.exp(t(c) - t(a)) - 1; }, L = Math.log(.6); return [GRUPPE_NAME[g], zahl(Q.n), prozentV(f([0, 22, L, 3], [.33, 22, L, 3])), prozentV(f([.5, 24, L, 3], [.5, 29, L, 3])), prozentV(f([.5, 22, L, 3], [.5, 22, Math.log(.66), 3])), prozentV(f([.5, 22, L, 2], [.5, 22, L, 1])), Q.spitze ? 'etwa ' + Math.round(Q.spitze) : '–', komma(Q.r2, 2)]; });
     teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Was der Markt in deinen Daten bezahlt'), h('p', { class: 'leise' }, 'Diese Preisregeln hat das Programm aus deinem Import gelernt.' + (m ? ' Im Mittel weicht der faire Wert ' + prozent(m.median) + ' vom Marktwert ab, geprüft an ' + zahl(m.n) + ' Spielern, jeweils ohne den Spieler selbst.' : '')), z.length ? tabelle(['Position', { t: 'Spieler', z: 1 }, { t: '10 Ränge besser', z: 1 }, { t: '29 statt 24 Jahre', z: 1 }, { t: 'Ligafaktor +0,06', z: 1 }, { t: '1 statt 2 Jahre Vertrag', z: 1 }, { t: 'Teuerstes Alter', z: 1 }, { t: 'Erklärte Streuung (R²)', z: 1 }], z) : h('p', null, 'Noch zu wenige Spieler: Je Position brauche ich mindestens 30 mit Marktwert.')));
     const J = K.J.IV || K.J.TW; if (J) teile.push(h('section', { class: 'blatt' }, entwicklungsBild(K)));
   }
-  teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Annahmen im Modell'), h('p', { class: 'leise' }, 'Der echte Marktalgorithmus des FM ist nicht öffentlich. Diese Annahmen stecken in den Zahlen.'), tabelle(['Annahme', 'Bedeutung', 'Änderbar?'], ANNAHMEN(E).map(a => [h('strong', null, a[0]), a[1], a[2]]))));
+  teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Annahmen im Modell'), h('p', { class: 'leise' }, 'Der echte Marktalgorithmus des FM ist nicht öffentlich. Diese Annahmen stecken in den Zahlen.'), tabelle(['Annahme', 'Bedeutung', 'Änderbar?'], ANNAHMEN(E, App.K && App.K.L ? App.K.L.aufholen : AUFHOLEN).map(a => [h('strong', null, a[0]), a[1], a[2]]))));
   teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Welche FM-Spalten du brauchst'), tabelle(['Wichtigkeit', 'Spalten', 'Wofür'], SPALTEN_BEDARF.map(a => [h('strong', null, a[0]), a[1], a[2]])), h('p', null, 'Exportiere im FM auch ältere Spieler bis etwa 32 Jahre. Nur so kann das Modell ableiten, was ein junger Spieler später kostet.')));
   return teile;
 }
@@ -2730,9 +3052,175 @@ function ansichtEinst() {
   return [h('section', { class: 'blatt' }, h('h2', null, 'Verein'), h('p', { class: 'leise' }, 'Budgets und Grenzen sind Startwerte. Trage die Zahlen aus deinem Spielstand ein.'), h('div', { class: 'filter' }, h('div', { class: 'breit' }, feldBox('Verein', h('input', { type: 'text', id: 'e_verein', value: E.verein, onchange: e => aendere('verein', e.target.value.trim() || STANDARD.verein) }))), h('div', { class: 'breit' }, feldBox('Liga', h('input', { type: 'text', id: 'e_liga', value: E.liga, list: 'ligen', onchange: e => { aendere('liga', e.target.value.trim() || STANDARD.liga); nachEingabe(() => { if (App.ansicht === 'einst') zeichne(); }); } }), lf.bekannt ? 'Ligafaktor ' + komma(lf.f, 2) : 'Unbekannte Liga: Faktor unten eintragen')), g('transferbudget', 'Transferbudget'), g('gehaltsbudget', 'Gehaltsbudget ' + EINHEIT_KURZ[anzeigeEinheit], null, f1), feldBox('Formation', auswahl('e_formation', Object.keys(FORMATIONEN), E.formation, v => aendere('formation', v))), feldBox('Gehälter anzeigen', auswahl('e_einheit', [['woche', 'pro Woche'], ['monat', 'pro Monat'], ['jahr', 'pro Jahr']], E.gehaltEinheit, v => { E.gehaltEinheit = anzeigeEinheit = v; sichereEinst(); zeichneKopf(); zeichne(); }), 'Gilt auch für importierte Gehälter ohne Angabe'))),
     h('section', { class: 'blatt' }, h('h2', null, 'Kaufregeln'), h('div', { class: 'filter' }, z('altersgrenze', 'Altersgrenze', 'älter kaufst du nie', { min: 16, max: 40 }), g('mindestgewinn', 'Mindestgewinn', 'im realistischen Fall'), z('budgetanteil', 'Höchster Budgetanteil in %', 'pro Spieler', { min: 1, max: 100 }), z('maxVerlust', 'Höchster Verlust in %', 'im vorsichtigen Fall', P), z('minSpielzeit', 'Nötige Spielzeit in %', 'der möglichen Minuten', { min: 5, max: 95 }), z('niveau', 'Erreichbar bis', 'mal so teuer wie dein bester Spieler, 0 = aus', { min: 0, max: 50 }), z('vertragsjahre', 'Vertrag bei dir', 'Jahre', { min: 2, max: 6 }), z('verlaengernAb', 'Verlängern ab', 'Monate vor Vertragsende', { min: 3, max: 36 })), sch('regelMitGehalt', 'Mindestgewinn nach Abzug des Gehalts prüfen'), sch('verlustMitGehalt', 'Gehalt auch bei der Verlustgrenze mitrechnen (strenger)')),
     h('section', { class: 'blatt' }, h('h2', null, 'Gewichtungen'), h('div', { class: 'filter' }, z('gewStat', 'Statistik', 'Anteil an der Leistung', P), z('gewAttr', 'Attribute', 'Anteil an der Leistung', P), z('glaettung', 'Glättung in Spielen', 'ab hier zählt Statistik über die Hälfte', { min: 0, max: 40 }), z('gewV', 'Fall vorsichtig', 'im erwarteten Gewinn', P), z('gewR', 'Fall realistisch', 'im erwarteten Gewinn', P), z('gewO', 'Fall optimistisch', 'im erwarteten Gewinn', P)), h('h3', null, 'Risiko'), h('div', { class: 'filter' }, Object.keys(E.risiko).map(k => feldBox(RISIKO_NAME[k], zahlEingabe('r_' + k, E.risiko[k], v => { E.risiko = Object.assign({}, E.risiko, { [k]: v || 0 }); aendere('risiko', E.risiko); }, P))))),
-    h('section', { class: 'blatt' }, h('h2', null, 'Kosten und Prognose'), h('div', { class: 'filter' }, z('kaufaufschlag', 'Aufschlag beim Kauf in %', 'auf den Marktwert ohne Spanne', { min: 0, max: 200 }), z('gehaltsaufschlag', 'Gehaltsaufschlag in %', 'auf das jetzige Gehalt', { min: -50, max: 200 }), z('handgeld', 'Handgeld in %', 'vom Jahresgehalt', { min: 0, max: 300 }), z('handgeldFrei', 'Handgeld ablösefrei in %', 'vom Jahresgehalt', { min: 0, max: 300 }), z('berater', 'Berater in %', 'von der Ablöse', P), z('weiterverkauf', 'Weiterverkauf in %', 'geht an den alten Verein', P), z('verkaufsabschlag', 'Abschlag beim Verkauf in %', 'falls du unter Wert verkaufst', P), z('zins', 'Warten kostet in %', 'pro Jahr', { min: 0, max: 50 }), z('rueckfall', 'Rückfall zur Mitte in %', 'pro Jahr', { min: 0, max: 50 }))),
+    h('section', { class: 'blatt' }, h('h2', null, 'Kosten und Prognose'), sch('lernen', 'Aus meinem Spielstand lernen (braucht zwei Marktimporte mit mindestens fünf Monaten Abstand)'), h('div', { class: 'filter' }, z('kaufaufschlag', 'Aufschlag beim Kauf in %', 'auf den Marktwert ohne Spanne', { min: 0, max: 200 }), z('gehaltsaufschlag', 'Gehaltsaufschlag in %', 'auf das jetzige Gehalt', { min: -50, max: 200 }), z('handgeld', 'Handgeld in %', 'vom Jahresgehalt', { min: 0, max: 300 }), z('handgeldFrei', 'Handgeld ablösefrei in %', 'vom Jahresgehalt', { min: 0, max: 300 }), z('berater', 'Berater in %', 'von der Ablöse', P), z('weiterverkauf', 'Weiterverkauf in %', 'geht an den alten Verein', P), z('verkaufsabschlag', 'Abschlag beim Verkauf in %', 'falls du unter Wert verkaufst', P), z('zins', 'Warten kostet in %', 'pro Jahr', { min: 0, max: 50 }), z('rueckfall', 'Rückfall zur Mitte in %', 'pro Jahr', { min: 0, max: 50 }))),
     h('section', { class: 'blatt' }, h('h2', null, 'Ligafaktoren'), h('p', { class: 'leise' }, 'Geschätzte Stärke, Premier League = 1,00. Unbekannte Ligen stehen oben und brauchen deinen Wert.'), tabelle(['Liga', { t: 'Spieler im Datensatz', z: 1 }, { t: 'Faktor', z: 1 }], ligen.concat(zeigAlle ? weitere : []).map(l => [h('span', null, l.name, l.bekannt ? null : h('span', { class: 'schlecht' }, ' unbekannt')), zahl(l.n), h('div', { style: 'width:110px;margin-left:auto' }, h('input', { type: 'number', 'aria-label': 'Faktor ' + l.name, step: .01, min: .05, max: 1.5, value: l.f, onchange: e => { const v = parseFloat(e.target.value); const n = Object.assign({}, E.ligen); if (v > 0) n[l.k] = v; else delete n[l.k]; aendere('ligen', n); } }))])), h('button', { type: 'button', class: 'textknopf', onclick: () => { App.hilfe.ligen = !zeigAlle; const y = scrollY; zeichne(); scrollTo(0, y); } }, zeigAlle ? 'Nur Ligen im Datensatz zeigen' : 'Alle ' + LIGEN.length + ' bekannten Ligen zeigen')),
     h('section', { class: 'blatt' }, h('div', { class: 'reihe' }, knopf('Startwerte wiederherstellen', () => { if (!confirm('Alle Einstellungen auf die Startwerte setzen? Gelernte Spalten bleiben erhalten.')) return; const sp = E.spalten; App.E = mitStandard(); App.E.spalten = sp; anzeigeEinheit = App.E.gehaltEinheit; sichereEinst(); rechne(true); zeichneKopf(); zeichne(); }), Object.keys(E.spalten).length ? knopf('Gelernte Spalten vergessen (' + Object.keys(E.spalten).length + ')', () => { E.spalten = {}; sichereEinst(); zeichne(); }) : null))];
+}
+
+/* ===================================================================
+   16 · MERKLISTE und SCOUTING
+   =================================================================== */
+function merkNeu() { return Object.values(App.merk).filter(m => merkMeldungen(m).length).length; }
+function merke(p, ziel) {
+  const m = App.merk[p.id] || (App.merk[p.id] = { id: p.id, name: p.name, test: p.name.endsWith('(T)') || undefined, seit: App.K.stichtag, ziel: null, staende: [merkStand(App.K, p)] });
+  if (ziel !== undefined) m.ziel = ziel; sichereMerk(); return m;
+}
+function merkKnopf(p) {
+  const b = h('button', { type: 'button', class: 'merkk', id: 'merkknopf', onclick: () => { if (App.merk[p.id]) { delete App.merk[p.id]; sichereMerk(); } else merke(p); mal(); if (App.ansicht === 'kaufen') zeichne(); } });
+  const mal = () => { const an = !!App.merk[p.id]; b.setAttribute('aria-pressed', String(an)); fuege(leere(b), [zeichen('stern', 'currentColor', 16, an), an ? 'Gemerkt' : 'Merken']); }; mal(); return b;
+}
+const MELD_ART = { gut: ['ja', 'var(--gut)'], schlecht: ['warn', 'var(--schlecht)'], info: ['info', 'var(--tinte2)'] };
+function merkAnsicht() {
+  const K = App.K, da = new Map(K.spieler.map(p => [p.id, p]));
+  const l = Object.values(App.merk).map(m => ({ m, p: da.get(m.id), s: m.staende[m.staende.length - 1] || {}, n: merkMeldungen(m) })).sort((a, b) => (b.n.length > 0) - (a.n.length > 0) || b.n.filter(x => x.art === 'gut').length - a.n.filter(x => x.art === 'gut').length || a.m.name.localeCompare(b.m.name, 'de'));
+  const neu = l.filter(q => q.n.length).length;
+  if (!l.length) return h('section', { class: 'blatt leer' }, h('h2', null, 'Deine Merkliste ist leer'), h('p', null, 'Öffne einen Spieler und tippe auf „Merken“. Nach jedem neuen Import siehst du hier, was sich geändert hat: Preis, Vertrag, Leistung, Verein und Urteil.'), knopf('Zur Rangliste', () => { App.kauf.sub = 'liste'; zeichne(); }, 'stark'));
+  const zweiter = l.some(q => q.m.staende.length > 1);
+  return h('section', { class: 'blatt' }, h('h2', null, neu ? (neu === 1 ? 'Bei einem gemerkten Spieler hat sich etwas getan' : 'Bei ' + neu + ' gemerkten Spielern hat sich etwas getan') : 'Keine Änderungen auf deiner Merkliste'),
+    h('p', { class: 'leise' }, zweiter ? 'Verglichen wird mit dem Stand davor. Mit einem Zielpreis bekommst du eine Meldung, sobald er so günstig ist.' : 'Meldungen gibt es ab dem nächsten Import. Mit einem Zielpreis bekommst du eine Meldung, sobald er so günstig ist.'),
+    h('div', { class: 'merkl' }, l.map(q => h('article', { class: 'merk1' },
+      h('div', { class: 'kopfzeile' }, h('div', null, q.p && q.p.$ ? h('button', { type: 'button', class: 'textknopf', style: 'font-weight:600;font-size:16px', onclick: () => oeffneSpieler(q.p) }, q.m.name) : h('strong', null, q.m.name), h('div', { class: 'klein leise' }, q.p && q.p.$ ? [q.p.$.gruppen.join('/'), q.p.$.alter == null ? null : Math.floor(q.p.$.alter) + ' J.', q.p.$.vereinslos ? 'vereinslos' : q.p.verein, 'gemerkt seit ' + datumText(q.m.seit)].filter(Boolean).join(' · ') : 'gemerkt seit ' + datumText(q.m.seit))), q.s.urteil ? stempel(q.s.urteil) : null),
+      q.n.length ? h('ul', { class: 'gruende' }, q.n.map(n => h('li', null, zeichen(MELD_ART[n.art][0], MELD_ART[n.art][1], 17), h('span', null, n.text)))) : h('p', { class: 'leise klein' }, 'Nichts Neues.'),
+      h('div', { class: 'merkw' }, q.s.preis != null ? h('div', null, h('span', null, 'Preis'), h('b', null, q.s.preis ? geld(q.s.preis) : 'frei')) : null, q.s.max && q.s.preis ? h('div', null, h('span', null, 'Maximalgebot'), h('b', null, geld(q.s.max))) : null, q.s.erw != null ? h('div', null, h('span', null, 'Erwarteter Gewinn'), h('b', null, farbig(q.s.erw))) : null,
+        q.s.eigen ? null : h('label', null, h('span', null, 'Zielpreis'), geldEingabe('ziel_' + q.m.id, q.m.ziel, v => { q.m.ziel = v; sichereMerk(); nachEingabe(zeichne); }, { platz: 'keiner' })), h('button', { type: 'button', class: 'textknopf klein', onclick: () => { delete App.merk[q.m.id]; sichereMerk(); zeichne(); } }, 'Entfernen'))))));
+}
+
+/* ---------- Scouting ---------- */
+function scoutAnsicht() {
+  const K = App.K, { liste: l, ohne } = scoutListe(K), n = l.filter(q => q.nurDaten || q.kauf).length;
+  const danach = q => q.kauf ? h('span', { class: 'gut' }, 'KAUFEN, vor dem Gebot absichern') : q.nurDaten ? h('span', { class: 'gut' }, 'KAUFEN möglich, nur Daten fehlen') : h('span', { class: 'leise' }, 'offen: ' + liste(q.aus.map(r => r.name)));
+  return [h('section', { class: 'blatt' }, h('h2', null, l.length ? l.length === 1 ? 'Einen Spieler solltest du scouten' : l.length > 40 ? 'Die 40 lohnendsten Scouting-Aufträge' : l.length + ' Spieler solltest du scouten' : 'Zurzeit lohnt sich kein Scouting-Auftrag'),
+    h('p', { class: 'leise' }, 'Bezahlbare Spieler mit positivem erwartetem Gewinn, bei denen noch wichtige Angaben fehlen oder nur als Spanne bekannt sind. Oben steht, wo ein Scout am meisten bringt. Danach exportierst du sie noch einmal.' + (n ? ' Bei ' + (n === 1 ? 'einem Spieler' : n + ' Spielern') + ' spricht sonst nichts gegen einen Kauf.' : '')), ohne ? h('p', { class: 'klein leise' }, (ohne === 1 ? 'Ein weiterer bezahlbarer Spieler hat' : zahl(ohne) + ' weitere bezahlbare Spieler haben') + ' gar keine Leistungsdaten und lassen sich nicht einschätzen.') : null),
+  l.length ? h('section', { class: 'blatt' }, tabelle(['Spieler', 'Was fehlt', { t: 'Preis', z: 1 }, { t: 'Gewinn realistisch', z: 1 }, { t: 'Gewinn optimistisch', z: 1 }, 'Datensicherheit', 'Nach dem Scouting'], l.slice(0, 40).map(q => ({ klick: () => oeffneSpieler(q.p), z: [h('div', null, h('strong', null, q.p.name), h('div', { class: 'klein leise' }, q.p.$.gruppen.join('/') + ' · ' + Math.floor(q.p.$.alter) + ' J. · ' + (q.p.$.vereinslos ? 'vereinslos' : q.p.verein))), liste(q.luecke), q.p.$.k.preis ? geld(q.p.$.k.preis) : 'frei', farbig(q.r), farbig(q.o), h('span', null, sicher(q.p.$.ds.stufe), ' (' + q.p.$.ds.wert + ')'), danach(q)] })))) : null];
+}
+
+/* ===================================================================
+   17 · EINKAUFSPLANER
+   =================================================================== */
+function planerAnsicht() {
+  const K = App.K, E = App.E, P = E.plan, V = App.plan;
+  if (!K.eigene.length) return h('section', { class: 'blatt leer' }, h('h2', null, 'Dein Kader fehlt noch'), h('p', null, 'Der Planer prüft, wer bei dir auf genug Einsätze kommt. Importiere dafür deinen Kader.'), knopf('Zum Import', () => gehe('daten'), 'stark'));
+  V.verkauf = V.verkauf.filter(id => K.eigene.some(p => p.id === id));
+  const ziel = h('div', { id: 'planerg', style: 'display:grid;gap:20px;grid-template-columns:minmax(0,1fr)' });
+  const neu = async () => {
+    const o = Object.assign({}, P, { verkauf: V.verkauf.slice() }), key = JSON.stringify(o), nr = V.nr = (V.nr || 0) + 1;
+    if (!App.planErg || App.planErg.key !== key) { fuege(leere(ziel), [h('section', { class: 'blatt leer' }, h('p', null, 'Suche die beste Kombination …'))]); const r = await einkaufsplan(K, o, () => new Promise(z => setTimeout(z))); if (nr !== V.nr || App.K !== K) return; App.planErg = { key, r }; }
+    fuege(leere(ziel), [planErgebnis(App.planErg.r)]);
+  };
+  const setze = (k, w) => { if (P[k] === w) return; P[k] = w; sichereEinst(); nachEingabe(neu); };
+  const kopf = h('span', { class: 'wert' }), verk = K.eigene.filter(p => !p.leihe && p.$.verkauf.mindest != null).sort((a, b) => (b.$.verkauf.status === 'JETZT VERKAUFEN') - (a.$.verkauf.status === 'JETZT VERKAUFEN') || (b.$.verkauf.wartenKostet || 0) - (a.$.verkauf.wartenKostet || 0));
+  const summe = () => { const l = verk.filter(p => V.verkauf.includes(p.id)); fuege(leere(kopf), [l.length ? l.length + (l.length === 1 ? ' Spieler, +' : ' Spieler, +') + geld(l.reduce((a, p) => a + p.$.verkauf.mindest, 0)) : 'keine']); }; summe();
+  setTimeout(neu);
+  return [h('section', { class: 'blatt' }, h('h2', null, 'Einkaufsplaner'), h('p', { class: 'leise' }, 'Sucht aus allen Spielern mit Urteil KAUFEN die Kombination mit dem höchsten erwarteten Gewinn. Ablöse, Handgeld und Berater müssen ins Transferbudget passen, die Gehälter ins Gehaltsbudget. Alle Zugänge müssen auch gemeinsam auf genug Einsätze kommen.'),
+    h('div', { class: 'filter' }, feldBox('Höchstens Zugänge', zahlEingabe('plananzahl', P.anzahl, v => setze('anzahl', v || 4), { min: 1, max: 8 })), feldBox('Reserve in %', zahlEingabe('planreserve', P.reserve, v => setze('reserve', v || 0), { min: 0, max: 90 }), 'vom Transferbudget zurückhalten')),
+    h('label', { class: 'schalter' }, h('input', { type: 'checkbox', id: 'plandruck', checked: P.druecken, onchange: e => setze('druecken', e.target.checked) }), 'Auch Spieler, die sich nur zu einem niedrigeren Preis lohnen (gerechnet mit dem Maximalgebot)'),
+    verk.length ? h('details', { id: 'planverk' }, h('summary', null, h('span', null, 'Geplante Verkäufe einrechnen'), kopf), h('div', { class: 'innen' }, h('p', { class: 'klein leise' }, 'Der Mindestpreis kommt zum Transferbudget dazu, das Gehalt wird frei, und auf seinem Platz entsteht Spielzeit.'), h('div', { class: 'planv' }, verk.map(p => h('label', { class: 'schalter' }, h('input', { type: 'checkbox', checked: V.verkauf.includes(p.id), 'data-id': p.id, onchange: e => { V.verkauf = V.verkauf.filter(i => i !== p.id); if (e.target.checked) V.verkauf.push(p.id); summe(); neu(); } }), h('span', null, h('strong', null, p.name), ' · ' + p.$.gruppen.join('/') + ' · mindestens ' + geld(p.$.verkauf.mindest), p.$.verkauf.status === 'JETZT VERKAUFEN' ? h('span', { class: 'schlecht' }, ' · Verkaufskandidat') : null)))))) : null), ziel];
+}
+function planErgebnis(r) {
+  const K = App.K, E = App.E, n = r.wahl.length;
+  if (!n) return h('section', { class: 'blatt leer' }, h('h3', null, 'Zurzeit gibt es keinen lohnenden Plan'), h('p', null, r.gehaltFrei <= 0 ? 'Dein Gehaltsbudget ist aufgebraucht. Plane Verkäufe ein oder passe es in den Einstellungen an.' : E.plan.druecken ? 'Auch mit niedrigeren Preisen erfüllt kein Spieler alle Kaufregeln. Plane Verkäufe ein, dann entstehen Budget und freie Plätze.' : 'Kein bezahlbarer Spieler erfüllt alle Kaufregeln. Lass auch Spieler mit zu hohem Preis zu oder plane Verkäufe ein.'), !E.plan.druecken && r.gehaltFrei > 0 ? knopf('Auch zu teure Spieler prüfen', () => { E.plan.druecken = true; sichereEinst(); zeichne(); }, 'stark') : null);
+  const e = r.einzeln, viele = n > 1;
+  const satz = viele ? 'Der beste einzelne Kauf brächte nur ' + geldV(e.wert) + ', die Kombination ' + geldV(r.wert) + '. Außerdem verteilt sich das Risiko auf ' + n + ' Spieler.' : 'Mehr lohnende Zugänge passen zurzeit nicht zusammen in Budget, Gehalt und Spielzeit. ' + (E.plan.druecken ? 'Mit geplanten Verkäufen kann mehr möglich werden.' : 'Prüfe auch Spieler mit zu hohem Preis oder plane Verkäufe ein.');
+  return [h('section', { class: 'blatt' }, h('h2', null, viele ? n + ' Zugänge für zusammen ' + geld(r.kosten) : 'Ein Zugang für ' + geld(r.kosten)),
+    h('div', { class: 'gitter3' }, kachel('Erwarteter Gewinn', farbig(r.wert), 'alle drei Fälle gewichtet'), kachel('Vorsichtig bis optimistisch', geldV(r.v), 'bis ' + geldV(r.o) + ', realistisch ' + geldV(r.r)), kachel('Bleibt im Transferbudget', geld(r.budget - r.kosten), r.erloes ? 'mit ' + geld(r.erloes) + ' aus Verkäufen' : 'von ' + geld(r.budget)), kachel('Neue Gehälter', geld(r.gehalt / PRO_JAHR[anzeigeEinheit]), 'pro ' + EINHEIT_WORT[anzeigeEinheit] + ', frei sind ' + geld(r.gehaltFrei / PRO_JAHR[anzeigeEinheit]))),
+    h('p', { class: 'fazit', style: 'margin-top:14px' }, satz)),
+  h('section', { class: 'blatt' }, tabelle(['Spieler', 'Platz', { t: 'Ablöse', z: 1 }, { t: 'Mit Nebenkosten', z: 1 }, { t: 'Gehalt', z: 1 }, { t: 'Spielzeit', z: 1 }, { t: 'Erwarteter Gewinn', z: 1 }], r.wahl.map(q => ({ klick: () => oeffneSpieler(q.p), z: [h('div', null, h('strong', null, q.p.name), h('div', { class: 'klein leise' }, Math.floor(q.p.$.alter) + ' J. · ' + (q.p.$.vereinslos ? 'vereinslos' : q.p.verein))), platzName(q.typ), q.k.frei ? 'frei' : q.gedrueckt ? h('div', null, 'höchstens ' + geld(q.k.preis), h('div', { class: 'klein leise' }, 'verlangt werden etwa ' + geld(q.gedrueckt))) : geld(q.k.preis), geld(q.kosten), gehaltText(q.gehalt), Math.round((q.szPlan || q.sz).anteil * 100) + ' %', farbig(q.wert)] }))),
+    r.wahl.some(q => q.gedrueckt) ? h('p', { class: 'warn' }, zeichen('info', 'var(--tinte2)'), h('span', null, 'Bei „höchstens“ musst du den Preis erst herunterhandeln. Ob der andere Verein mitmacht, kann das Programm nicht wissen.')) : null,
+    r.luecken.length ? h('p', { class: 'warn' }, zeichen('warn', 'var(--mittel)'), h('span', null, 'Nach dem Plan fehlt dir ein passender Spieler auf: ' + liste(r.luecken.map(platzName)) + '.')) : null,
+    h('div', { class: 'reihe' }, knopf('Alle auf die Merkliste setzen', () => { for (const q of r.wahl) merke(q.p, q.gedrueckt ? Math.round(q.k.preis) : undefined); melde(n === 1 ? 'Gemerkt.' : n + ' Spieler gemerkt.'); }), h('span', { class: 'klein leise' }, zahl(r.kandidaten) + (r.kandidaten === 1 ? ' Kandidat' : ' Kandidaten') + ' geprüft' + (r.genau ? '.' : ', beste gefundene Lösung.'))))];
+}
+
+/* ===================================================================
+   18 · LEIH-CHECK und KADERPLAN
+   =================================================================== */
+const initialName = n => { const t = n.replace(/ \(T\)$/, '').split(' '); return t.length < 2 ? t[0] : t[0][0] + '. ' + t.slice(1).join(' '); };
+function leihAnsicht() {
+  const K = App.K, l = leihCheck(K), v = l.filter(q => q.rat === 'VERLEIHEN'), e = l.filter(q => q.rat === 'ERST VERLÄNGERN'), n = v.length;
+  const kopf = h('section', { class: 'blatt' }, h('h2', null, n ? n === 1 ? v[0].p.name + ' solltest du verleihen' : n + ' Spieler solltest du verleihen' : e.length ? 'Vor einer Leihe erst verlängern' : 'Zurzeit lohnt sich keine Leihe'),
+    h('p', { class: 'leise' }, 'Geprüft werden Spieler unter 25, die bei dir auf weniger als ' + K.E.minSpielzeit + ' % der Minuten kommen. Verglichen wird ihr Wert in einem Jahr: hier auf der Bank oder nach einer Leihe mit ' + LEIH_ANTEIL * 100 + ' % der Minuten. Leihgebühr und Gehaltsanteil sind nicht eingerechnet.'));
+  if (!l.length) return [kopf, h('section', { class: 'blatt leer' }, h('p', null, 'Kein junger Ersatzspieler mit genug Daten im Kader.'))];
+  return [kopf, h('section', { class: 'blatt' }, tabelle(['Spieler', 'Empfehlung', { t: 'Spielzeit bei dir', z: 1 }, { t: 'Marktwert heute', z: 1 }, { t: 'In einem Jahr hier', z: 1 }, { t: 'Nach der Leihe', z: 1 }, { t: 'Leihe bringt', z: 1 }, 'Passendes Niveau'], l.map(q => ({ klick: () => oeffneSpieler(q.p), z: [h('div', null, h('strong', null, q.p.name), h('div', { class: 'klein leise' }, q.p.$.gruppen.join('/') + ' · ' + Math.floor(q.p.$.alter) + ' J. · Leistung ' + zahl(q.p.$.L))), stempel(q.rat), Math.round(q.anteil * 100) + ' %', geld(q.p.$.wert), geld(q.heim.r), geld(q.weg.r), farbig(q.plus), q.ligen.length ? q.ligen.map(x => x.liga).join(', ') : h('span', { class: 'leise' }, 'tiefer als alle importierten Ligen')] }))),
+    h('p', { class: 'klein leise' }, 'Passendes Niveau heißt: Dort wäre er stärker als die Hälfte der Stammspieler auf seiner Position. Am besten ist die stärkste Liga, in der er noch sicher spielt.' + (l.some(q => q.neu) ? ' Bei „Erst verlängern“ läuft der Vertrag zu bald aus, gerechnet ist mit einem neuen.' : '')))];
+}
+
+function kaderplanAnsicht() {
+  const K = App.K, o = { ohneVerkauf: !!App.verkauf.ohneVerkauf }, k = kaderplan(K, o), st = K.stichtag, sp = [0, 1, 2, 3].map(i => i ? fensterText(st, i) : 'Heute');
+  const L = k.luecken, bald = [...new Set(L.filter(q => q.h <= 1).map(q => q.typ))], wann = q => q.h ? 'ab ' + fensterText(st, q.h) : 'schon heute';
+  const zelle = (z, i) => { const f = z.felder[i]; if (!f) return h('span', { class: 'luecke' }, zeichen('warn', 'currentColor', 14), 'Lücke'); const alt = z.felder[0], d = i && alt ? f.L - alt.L : 0; return h('div', null, initialName(f.p.name), h('div', { class: 'klein ' + (d <= -PLAN_ABFALL ? 'schlecht' : 'leise') }, 'Leistung ' + zahl(f.L) + (d <= -PLAN_ABFALL ? ' (heute ' + zahl(alt.L) + ')' : ''))); };
+  const such = q => h('button', { type: 'button', class: 'textknopf', onclick: () => { App.kauf.sub = 'position'; App.kauf.platz = q.typ; App.kauf.wahl = null; gehe('kaufen'); } }, 'Kandidaten zeigen');
+  return [h('section', { class: 'blatt' }, h('h2', null, !L.length ? 'Deine Stammelf steht für drei Jahre' : bald.length ? 'Auf ' + (bald.length === 1 ? 'einem Platz' : bald.length + ' Plätzen') + ' musst du bald handeln' : 'Handeln musst du erst im ' + fensterText(st, L[0].h)),
+    h('p', { class: 'leise' }, 'Wer ist in den nächsten drei Jahren noch da? Ein Spieler fällt weg, wenn sein Vertrag endet, seine Leihe ausläuft oder er ' + PLAN_ALTER + ' wird. Zugänge und Verlängerungen sind nicht eingeplant.'),
+    h('label', { class: 'schalter' }, h('input', { type: 'checkbox', id: 'planohne', checked: o.ohneVerkauf, onchange: e => { App.verkauf.ohneVerkauf = e.target.checked; zeichne(); } }), 'Verkaufskandidaten schon herausrechnen'),
+    L.length ? tabelle(['Platz', 'Wann', 'Was passiert', 'Wer fehlt', ''], L.map(q => [h('strong', null, q.name), wann(q), q.faellt ? 'Leistung fällt von ' + zahl(q.faellt[0]) + ' auf ' + zahl(q.faellt[1]) : h('span', { class: 'luecke' }, zeichen('warn', 'currentColor', 14), q.n > 1 ? q.n + ' Lücken' : 'Lücke'), q.wer.length ? liste(q.wer) : q.faellt ? '–' : 'kein passender Spieler im Kader', such(q)])) : null),
+  h('section', { class: 'blatt' }, h('h3', null, 'Stammelf Jahr für Jahr'), h('p', { class: 'leise klein' }, 'Die stärksten verbleibenden Spieler je Platz im ' + K.E.formation + ', mit erwarteter Leistung als Prozentrang.'), tabelle(['Platz'].concat(sp), k.zeilen.map(z => [h('strong', null, z.name)].concat([0, 1, 2, 3].map(i => zelle(z, i)))))),
+  k.enden.length ? h('section', { class: 'blatt' }, vertragsBild(k.enden)) : h('section', { class: 'blatt leer' }, h('p', null, 'Für die Vertragsübersicht fehlt die Spalte „Vertragsende“ in deinem Kaderimport.'))];
+}
+/* Ein Balken je Spieler: von heute bis Vertragsende, der Teil ab 31 Jahren in zweiter Farbe */
+function vertragsBild(l) {
+  const K = App.K, zh = 26, max = klemme(Math.max(...l.map(q => q.rest)), 2, 6) + .15, eins = l.filter(q => q.rest <= 1), w = eins.reduce((a, q) => a + (q.p.$.wert || 0), 0), spaet = l.filter(q => q.p.$.alter != null && q.p.$.alter + q.rest > PLAN_ALTER + .5);
+  return grafik({ titel: 'Vertragslaufzeiten', unter: 'Sortiert nach Vertragsende', hoehe: () => l.length * zh + 30, legende: () => legende([['var(--s1)', 'Vertrag', 'q'], ['var(--s2)', 'Vertrag im Alter ab ' + PLAN_ALTER, 'q']]), tabelle: () => tabelle(['Spieler', { t: 'Alter', z: 1 }, 'Vertragsende', { t: 'Marktwert', z: 1 }], l.map(q => [q.p.name, q.p.$.alter == null ? '–' : Math.floor(q.p.$.alter), datumText(q.p.vertrag), geld(q.p.$.wert)])),
+    fazit: (eins.length ? 'In den nächsten zwölf Monaten ' + (eins.length === 1 ? 'endet ein Vertrag' : 'enden ' + eins.length + ' Verträge') + ' mit ' + geld(w) + ' Marktwert. ' : 'In den nächsten zwölf Monaten endet kein Vertrag. ') + (spaet.length ? (spaet.length === 1 ? 'Ein Vertrag läuft' : spaet.length + ' Verträge laufen') + ' weit über den ' + PLAN_ALTER + '. Geburtstag hinaus, das bindet Gehalt.' : 'Kein Vertrag läuft weit über den ' + PLAN_ALTER + '. Geburtstag hinaus.'),
+    male(svg, b, ho) {
+      const eng = b < 480, li = eng ? 128 : 200, re = 46, u = l.length * zh, fx = v => li + v / max * (b - li - re);
+      const st = K.stichtag; for (let j = +st.slice(0, 4); j <= +st.slice(0, 4) + 7; j++) { const v = jahre(st, j + '-07-01'); if (v < -.02 || v > max) continue; svg.append(sv('line', { x1: fx(Math.max(0, v)), x2: fx(Math.max(0, v)), y1: 0, y2: u, stroke: v < .02 ? 'var(--achse)' : 'var(--gitter)' }), sv('text', { x: fx(Math.max(0, v)), y: u + 20, 'text-anchor': 'middle' }, (eng ? '' : 'Juli ') + j)); }
+      const pts = []; l.forEach((q, i) => {
+        const y = i * zh + zh / 2, r = Math.min(q.rest, max), a = q.p.$.alter, k = a == null ? r : klemme(PLAN_ALTER - a, 0, r), mz = Math.floor((li - 12) / 7.2), nm = q.p.name.length > mz ? q.p.name.slice(0, mz - 1) + '…' : q.p.name;
+        svg.append(sv('text', { x: 0, y: y + 4, style: 'fill:var(--tinte);font-size:13px' }, nm)); if (k > 0) svg.append(sv('rect', { x: fx(0), y: y - 6, width: Math.max(2, fx(k) - fx(0) - (k < r ? 1 : 0)), height: 12, rx: 3, fill: 'var(--s1)' })); if (k < r) svg.append(sv('rect', { x: fx(k) + (k > 0 ? 1 : 0), y: y - 6, width: Math.max(2, fx(r) - fx(k) - 1), height: 12, rx: 3, fill: 'var(--s2)' }));
+        svg.append(sv('text', { x: fx(r) + 6, y: y + 4, class: q.rest <= 1 ? 't' : '' }, (q.p.vertrag || '').slice(0, 4))); pts.push({ px: fx(r), py: y, titel: q.p.name, tip: [['Vertrag bis', datumText(q.p.vertrag)], ['Alter dann', a == null ? '–' : Math.floor(a + q.rest)], ['Marktwert', geld(q.p.$.wert)], ['Status', q.p.$.verkauf.status]], p: q.p }); });
+      const naheZeile = (e) => { const r = svg.getBoundingClientRect(), i = Math.floor((e.clientY - r.top) * ho / r.height / zh); return i >= 0 && i < pts.length ? i : -1; };
+      l.forEach((q, i) => svg.append(sv('rect', { x: 0, y: i * zh, width: b, height: zh, fill: 'transparent', tabindex: 0, style: 'cursor:pointer', 'aria-label': q.p.name + ', Vertrag bis ' + datumText(q.p.vertrag), onpointermove: e => { const n = naheZeile(e); if (n >= 0) Tip.zeig(e.clientX, e.clientY, pts[n].titel, pts[n].tip); }, onpointerleave: () => Tip.weg(), onfocus: e => { const r = e.target.getBoundingClientRect(); Tip.zeig(r.left + r.width / 2, r.top, pts[i].titel, pts[i].tip); }, onblur: () => Tip.weg(), onclick: () => oeffneSpieler(q.p), onkeydown: e => { if (e.key === 'Enter') oeffneSpieler(q.p); } })));
+    } });
+}
+
+/* ===================================================================
+   19 · VERHANDLUNGSHILFE im Spielerblatt und LERNEN sichtbar machen
+   =================================================================== */
+function verhandlungsFelder(p, start, felder, ergebnis) {
+  const a = Object.assign({}, start, App.verh.get(p.id)), aus = h('div', { id: 'verhaus', style: 'display:grid;gap:12px;grid-template-columns:minmax(0,1fr)' });
+  const mal = () => fuege(leere(aus), [ergebnis(a)]), setze = (k, v, leer) => { a[k] = v == null ? leer : v; App.verh.set(p.id, Object.assign({}, App.verh.get(p.id), { [k]: a[k] })); mal(); };
+  mal(); const F = { sofort: () => feldBox('Sofort', geldEingabe('vsofort', a.sofort, v => setze('sofort', v, 0))), raten: () => feldBox('In Raten zusammen', geldEingabe('vraten', a.raten || null, v => setze('raten', v, 0), { platz: '0' })), jahre: () => feldBox('Raten über', zahlEingabe('vjahre', a.jahre, v => setze('jahre', v, 3), { min: 1, max: 5 }), 'Jahre'), bonus: () => feldBox('Bonus', geldEingabe('vbonus', a.bonus || null, v => setze('bonus', v, 0), { platz: '0' }), 'zum Beispiel nach 50 Einsätzen'), bonusP: () => feldBox('Bonus wird fällig zu %', zahlEingabe('vbonusp', a.bonusP, v => setze('bonusP', v, 50), { min: 0, max: 100 }), 'deine Schätzung'), wv: () => feldBox('Weiterverkauf in %', zahlEingabe('vwv', a.wv, v => setze('wv', v, 0), { min: 0, max: 60 })), wvP: () => feldBox('Chance auf Weiterverkauf %', zahlEingabe('vwvp', a.wvP, v => setze('wvP', v, 50), { min: 0, max: 100 }), 'deine Schätzung') };
+  return [h('div', { class: 'filter' }, felder.map(f => F[f]())), aus];
+}
+function wertZeilen(w, basisWv) { return schritte([['Sofort', geld(w.sofort)], w.raten ? ['Raten, auf heute umgerechnet', geld(w.raten)] : null, w.bonus ? ['Bonus nach Wahrscheinlichkeit', geld(w.bonus)] : null, Math.abs(w.wv) > .5 ? [basisWv == null ? 'Weiterverkaufsbeteiligung' : 'Weiterverkauf gegenüber ' + komma(basisWv, 0) + ' % (schon eingerechnet)', geldV(w.wv)] : null, ['Heutiger Gegenwert', geld(w.summe), 'erg']]); }
+function verhandlungKauf(p, k) {
+  const E = App.E, b = k.best, sG = E.gewV + E.gewR + E.gewO || 1, spaeter = (E.gewV * b.v.erloes + E.gewR * b.r.erloes + E.gewO * b.o.erloes) / sG, basis = Math.round(k.wv * 1000) / 10, z = E.zins, x = p.$;
+  const zehn = angebotsWert({ wv: .1 }, z, spaeter, b.h).wv, rate = angebotsWert({ raten: 1e5, jahre: 3 }, z).raten;
+  const erg = a => {
+    const w = angebotsWert({ sofort: a.sofort, raten: a.raten, jahre: a.jahre, bonus: a.bonus, bonusP: a.bonusP / 100, wv: (a.wv - basis) / 100 }, z, spaeter, b.h), d = k.maxGebot - w.summe, ok = d >= -.5 && k.maxGebot > 0;
+    return [wertZeilen(w, basis), h('p', { class: 'warn' }, zeichen(ok ? 'ja' : 'nein', ok ? 'var(--gut)' : 'var(--schlecht)', 18), h('span', null, h('strong', null, ok ? 'Dieses Angebot passt. ' : 'Zu teuer. '), !k.maxGebot ? 'Für ihn gibt es kein Gebot, das alle Geldregeln erfüllt.' : ok ? d < 1000 ? 'Es schöpft dein Maximalgebot von ' + geld(k.maxGebot) + ' ganz aus.' : 'Es liegt ' + geld(d) + ' unter deinem Maximalgebot von ' + geld(k.maxGebot) + '.' : 'Es liegt ' + geld(-d) + ' über deinem Maximalgebot von ' + geld(k.maxGebot) + '.'))];
+  };
+  const g = k.maxGebot > 0 ? gleichwertig(k.maxGebot, z, spaeter, b.h) : [];
+  return h('section', { class: 'blatt', id: 'verhandeln' }, h('h3', null, 'Verhandlungshilfe'), h('p', { class: 'leise klein' }, 'Rechnet Raten, Bonus und Weiterverkauf auf einen heutigen Betrag um. So vergleichst du verschiedene Angebote.'),
+    verhandlungsFelder(p, { sofort: k.preis, raten: 0, jahre: 3, bonus: 0, bonusP: x.sz ? Math.round(x.sz.anteil * 100) : 50, wv: basis }, ['sofort', 'raten', 'jahre', 'bonus', 'bonusP', 'wv'], erg),
+    h('ul', { class: 'faust' }, h('li', null, '10 % mehr Weiterverkaufsbeteiligung kosten dich so viel wie ' + geld(zehn) + ' Ablöse.'), h('li', null, '€100 Tsd. in drei Jahresraten kosten dich nur so viel wie ' + geld(rate) + ' heute.')),
+    g.length ? [h('h4', null, 'Gleich teure Angebote an deiner Obergrenze'), tabelle(['Angebot', { t: 'Sofort', z: 1 }, { t: 'Raten zusammen', z: 1 }, { t: 'Weiterverkauf', z: 1 }], g.map(q => [q.name, geld(q.sofort), q.raten ? geld(q.raten) : '–', komma(basis + (q.wv || 0) * 100, 0) + ' %']))] : null);
+}
+function verhandlungVerkauf(p, s) {
+  const E = App.E, z = E.zins, spaeter = s.neu[1].r, zehn = angebotsWert({ wv: .1, wvP: .5 }, z, spaeter, 2).wv;
+  const erg = a => {
+    const w = angebotsWert({ sofort: a.sofort, raten: a.raten, jahre: a.jahre, bonus: a.bonus, bonusP: a.bonusP / 100, wv: a.wv / 100, wvP: a.wvP / 100 }, z, spaeter, 2), d = w.summe - s.mindest, ok = d >= -.5;
+    return [wertZeilen(w), h('p', { class: 'warn' }, zeichen(ok ? 'ja' : 'nein', ok ? 'var(--gut)' : 'var(--schlecht)', 18), h('span', null, h('strong', null, ok ? w.summe >= s.wunsch ? 'Annehmen. ' : 'Annehmbar. ' : 'Ablehnen oder nachverhandeln. '), ok ? w.summe >= s.wunsch ? 'Es erreicht deinen Wunschpreis von ' + geld(s.wunsch) + '.' : 'Es liegt ' + (d < 1000 ? 'genau auf' : geld(d) + ' über') + ' deinem Mindestpreis, bis zum Wunschpreis fehlen ' + geld(s.wunsch - w.summe) + '.' : 'Es fehlen ' + geld(-d) + ' bis zum Mindestpreis von ' + geld(s.mindest) + '.'))];
+  };
+  return h('section', { class: 'blatt', id: 'verhandeln' }, h('h3', null, 'Angebot prüfen'), h('p', { class: 'leise klein' }, 'Trage ein Angebot für ihn ein. Raten, Bonus und Beteiligung rechne ich auf einen heutigen Betrag um. Für den Weiterverkauf nehme ich seinen realistischen Wert in zwei Jahren: ' + geld(spaeter) + '.'),
+    verhandlungsFelder(p, { sofort: Math.round(p.$.wert), raten: 0, jahre: 3, bonus: 0, bonusP: 50, wv: 0, wvP: 50 }, ['sofort', 'raten', 'jahre', 'bonus', 'bonusP', 'wv', 'wvP'], erg), h('ul', { class: 'faust' }, h('li', null, '10 % Weiterverkaufsbeteiligung sind für dich etwa ' + geld(zehn) + ' wert, wenn die Chance auf einen Weiterverkauf bei 50 % liegt.')));
+}
+
+/* ---------- Was hat das Programm gelernt? ---------- */
+function lernBlatt() {
+  const L = App.lern, E = App.E, kopf = h('h3', null, 'Lernen aus deinem Spielstand'), b = (...k) => h('section', { class: 'blatt', id: 'lernen' }, kopf, ...k);
+  if (!E.lernen) return b(h('p', null, 'Das Lernen ist ausgeschaltet. Es gelten die Startwerte.'), knopf('Einschalten', () => { E.lernen = true; sichereEinst(); rechne(); }));
+  if (!L || L.grund === 'import') return b(h('p', null, 'Noch nichts gelernt. Dafür brauche ich zwei Marktimporte mit mindestens fünf Monaten Abstand im Spiel, am besten einem Jahr. Exportiere einfach dieselbe Spielersuche später noch einmal.'), h('p', { class: 'leise' }, 'Dann prüfe ich, was ich damals vorhergesagt hätte und wie es wirklich kam, und passe die Annahmen an.'));
+  if (L.grund === 'wenige') return b(h('p', null, 'Noch nichts gelernt: Nur ' + zahl(L.n) + ' bewertbare Spieler stehen in beiden Marktimporten, nötig sind ' + LERN_MIN + '. Verwende im FM jedes Mal dieselbe große Spielersuche.'));
+  const zeit = L.paare.filter(q => q.n).map(q => datumText(q.von) + ' bis ' + datumText(q.bis)).join(', '), besser = L.fehlerNach < L.fehlerVor * .995, p = v => { const x = Math.exp(v) - 1; return Math.abs(x) < .005 ? '0 %' : prozentV(x); };
+  const kacheln = h('div', { class: 'gitter3' }, kachel('Verglichene Spieler', zahl(L.n), zeit), kachel('Fehler ohne Lernen', prozent(L.fehlerVor), 'mittlere Abweichung der Vorhersage'), kachel('Fehler mit Lernen', prozent(L.fehlerNach), 'an Spielern gemessen, die beim Lernen fehlten'), kachel('Zum Vergleich', prozent(L.fehlerGleich), 'Fehler, wenn man nur den alten Wert fortschreibt'));
+  if (!L.aktiv) return b(h('p', null, 'Ich habe deine Importe verglichen, aber die Startwerte waren treffsicherer. Deshalb bleibt alles beim Alten.'), kacheln);
+  return b(h('p', { class: 'leise' }, 'Ich habe mich auf den alten Import zurückversetzt, die Marktwerte vorhergesagt und mit dem späteren Import verglichen. Daraus kommen diese Werte, sie gelten ab sofort in allen Prognosen.'), kacheln,
+    tabelle(['Annahme', { t: 'Startwert', z: 1 }, { t: 'In deinem Spielstand', z: 1 }, 'Bedeutung'], [[h('strong', null, 'Fehlbewertung verschwindet'), Math.round(AUFHOLEN.r * 100) + ' % pro Jahr', Math.round(L.aufholen.r * 100) + ' % pro Jahr', 'So schnell nähern sich zu billige und zu teure Spieler dem fairen Wert.']].concat(LERN_ALTER.map((n, i) => [h('strong', null, 'Spieler ' + n), '0 %', p(L.korrektur[i]) + ' pro Jahr', L.je[i] < 10 ? 'Zu wenige Spieler, Startwert bleibt.' : 'So viel anders entwickelt sich ihr Marktwert als in der Grundrechnung. Aus ' + zahl(L.je[i]) + ' Spielern.']), [[h('strong', null, 'Abstand des vorsichtigen Falls'), '100 %', Math.round(L.breiteV * 100) + ' %', 'In höchstens etwa einem von fünf Fällen soll es schlechter kommen.'], [h('strong', null, 'Abstand des optimistischen Falls'), '100 %', Math.round(L.breiteO * 100) + ' %', 'In höchstens etwa einem von fünf Fällen soll es besser kommen.']])),
+    h('p', { class: 'fazit' }, (besser ? 'Durch das Lernen sinkt der mittlere Fehler von ' + prozent(L.fehlerVor) + ' auf ' + prozent(L.fehlerNach) + '. ' : 'Das Lernen macht die Prognosen kaum genauer, deine Startwerte passten schon gut. ') + (L.fehlerNach < L.fehlerGleich ? 'Damit ist das Programm besser, als nur den alten Marktwert fortzuschreiben.' : 'Achtung: Wer nur den alten Marktwert fortschreibt, liegt hier nicht schlechter. Verlass dich weniger auf die Prognosen.')),
+    h('p', { class: 'klein leise' }, 'Spieler, die im zweiten Import fehlen, zählen nicht mit. Filtert deine Suche nach Marktwert, verfälscht das das Ergebnis.'));
+}
+function lehrenBlatt(l) {
+  return h('section', { class: 'blatt', id: 'lehren' }, h('h3', null, 'Was deine Geschäfte zeigen'), h('p', { class: 'leise klein' }, 'Mittlerer Unterschied zwischen Marktwert und tatsächlichem Preis.'), tabelle(['Annahme', { t: 'Eingestellt', z: 1 }, { t: 'Bei dir wirklich', z: 1 }, { t: 'Geschäfte', z: 1 }, ''], l.map(q => [h('strong', null, q.name), q.soll + ' %', q.ist + ' %', q.n, q.ist === q.soll ? h('span', { class: 'gut' }, 'passt') : h('button', { type: 'button', class: 'textknopf', onclick: () => { aendere(q.k, q.ist); melde(q.name + ' ist jetzt ' + q.ist + ' %.'); zeichne(); } }, 'Übernehmen')])));
 }
 
 for (const l of LIGEN) $id('ligen').append(h('option', { value: l[0] }));

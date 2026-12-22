@@ -337,9 +337,11 @@ function prognose(K, p, g, h, lnF, restDann, anteil) {
   const vv = vergleichswert(Q, zv, a, fv, restDann, p), vr = vergleichswert(Q, zr, a, fr, restDann, p), vo = vergleichswert(Q, zo, a, fo, restDann, p);
   if (!vv || !vr || !vo) return null;
   const rho = x.wert != null && x.fair ? Math.log(klemme(x.wert / x.fair, .2, 5)) : 0;
-  const rr = rho * bleibt(AUFHOLEN.r), rv = rho * bleibt(rho < 0 ? AUFHOLEN.v : AUFHOLEN.o), ro = rho * bleibt(rho < 0 ? AUFHOLEN.o : AUFHOLEN.v);
-  const r = Math.exp(vr.ln + rr), v = Math.min(r, Math.exp(vv.ln + rv)), o = Math.max(r, Math.exp(vo.ln + ro));
-  return { h, v, r, o, zv, zr, zo, q0: phi(u), qR: phi(uR), fr: Math.exp(fr), rest: restDann, fern: vr.fenster > 5 || a > Q.alterMax || !kv || a > kv.max + .5 };
+  /* L = aus früheren Importen gelernt: Tempo der Angleichung, Korrektur nach Alter, Breite der Fälle */
+  const L = K.L, A = L ? L.aufholen : AUFHOLEN, plus = L ? lernKorrektur(L, x.alter, h) : 0;
+  const lr = vr.ln + rho * bleibt(A.r) + plus; let lv = Math.min(lr, vv.ln + rho * bleibt(rho < 0 ? A.v : A.o) + plus), lo = Math.max(lr, vo.ln + rho * bleibt(rho < 0 ? A.o : A.v) + plus);
+  if (L) { lv = lr - (lr - lv) * L.breiteV; lo = lr + (lo - lr) * L.breiteO; }
+  return { h, v: Math.exp(lv), r: Math.exp(lr), o: Math.exp(lo), lv, lo, basis: vr.ln, plus, zv, zr, zo, q0: phi(u), qR: phi(uR), fr: Math.exp(fr), rest: restDann, fern: vr.fenster > 5 || a > Q.alterMax || !kv || a > kv.max + .5 };
 }
 
 /* ===== Schritt F: Preis, Kosten, Gewinn ===== */
@@ -483,7 +485,7 @@ function urteile(K, p, k) {
   const gR = b.r[art];
   regel('gewinn', 'Mindestgewinn realistisch', gR != null && gR >= E.mindestgewinn, gR == null ? 'Gehalt fehlt, Gewinn mit Gehalt nicht berechenbar' : geldV(gR) + ' (nötig ' + geld(E.mindestgewinn) + ')');
   const mitG = E.verlustMitGehalt && b.v.mit != null, ein = k.invest + (mitG ? k.gehalt * b.j : 0), vl = ein > 0 ? -(mitG ? b.v.mit : b.v.ohne) / ein : -1;
-  regel('verlust', 'Verlust im vorsichtigen Fall', vl <= E.maxVerlust / 100 + 1e-9, vl <= 0 ? 'kein Verlust' : Math.round(vl * 100) + ' % (erlaubt ' + E.maxVerlust + ' %)');
+  regel('verlust', 'Verlust im vorsichtigen Fall', vl <= E.maxVerlust / 100 + 1e-9, (vl <= 0 ? 'kein Verlust' : Math.round(vl * 100) + ' % (erlaubt ' + E.maxVerlust + ' %)') + (mitG ? ', mit Gehalt gerechnet' : ', ohne Gehalt gerechnet'));
   regel('spielzeit', 'Genug Spielzeit bei dir', !!x.sz && x.sz.anteil * 100 >= E.minSpielzeit, x.sz ? 'etwa ' + Math.round(x.sz.anteil * 100) + ' % der Minuten (nötig ' + E.minSpielzeit + ' %)' : 'Eigener Kader fehlt: nicht prüfbar');
   regel('daten', 'Datensicherheit', x.ds.stufe !== 'niedrig', x.ds.stufe + ' (' + x.ds.wert + ' von 100)');
   const gr = E.transferbudget * E.budgetanteil / 100;
@@ -620,10 +622,10 @@ function leistungsTrend(p, K) {
 }
 
 /* ===== Gesamtablauf (in Häppchen, damit die Oberfläche flüssig bleibt) ===== */
-async function berechne(db, E, melde) {
+async function berechne(db, E, melde, lern) {
   const pause = () => new Promise(r => setTimeout(r));
   const spieler = db.spieler, stichtag = db.stichtag;
-  const K = { E, stichtag, spieler, t0: performance.now() };
+  const K = { E, stichtag, spieler, L: lern && lern.aktiv && E.lernen !== false ? lern : null, t0: performance.now() };
   if (!spieler.length) return Object.assign(K, { leer: true, M: null, eigene: [], markt: [], P: {}, elf: stammelf([], E) });
   grunddaten(spieler, E, stichtag);
   if (melde) { melde(.05, 'Leistung vergleichen'); await pause(); }

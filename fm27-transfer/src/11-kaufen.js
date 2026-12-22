@@ -1,14 +1,15 @@
 /* ===================================================================
    11 · KAUFEN: Rangliste, Bester für die Position, Radar, Ligen
    =================================================================== */
-const nameZelle = p => [h('div', { class: 'n' }, p.name), h('div', { class: 'u' }, [p.$.haupt ? p.$.gruppen.join('/') : p.pos || '?', p.$.alter == null ? null : Math.floor(p.$.alter) + ' J.', p.$.vereinslos ? 'vereinslos' : p.verein].filter(Boolean).join(' · '))];
+const nameMitStern = p => h('div', { class: 'n' }, App.merk[p.id] ? h('span', { class: 'gemerkt', title: 'Auf deiner Merkliste' }, zeichen('stern', 'var(--mittel)', 13, true)) : null, p.name);
+const nameZelle = p => [nameMitStern(p), h('div', { class: 'u' }, [p.$.haupt ? p.$.gruppen.join('/') : p.pos || '?', p.$.alter == null ? null : Math.floor(p.$.alter) + ' J.', p.$.vereinslos ? 'vereinslos' : p.verein].filter(Boolean).join(' · '))];
 const zweiZeilen = (a, b, art) => [h('div', { class: art || '' }, a), b ? h('div', { class: 'u' }, b) : null];
 const nz = x => x == null || isNaN(x) ? -Infinity : x;
 function ansichtKaufen() {
   if (!App.K || App.K.leer) return ohneDaten('Noch keine Kaufkandidaten');
-  const U = App.kauf, sub = segment([['liste', 'Rangliste'], ['position', 'Bester für die Position'], ['frei', 'Ablösefrei-Radar'], ['ligen', 'Ligen-Vergleich']], U.sub, v => { U.sub = v; zeichne(); }, 'Kaufbereich');
+  const U = App.kauf, sub = segment([['liste', 'Rangliste'], ['plan', 'Einkaufsplaner'], ['merk', 'Merkliste' + (merkNeu() ? ' (' + merkNeu() + ')' : '')], ['scout', 'Scouting'], ['position', 'Bester für die Position'], ['frei', 'Ablösefrei-Radar'], ['ligen', 'Ligen-Vergleich']], U.sub, v => { U.sub = v; zeichne(); }, 'Kaufbereich');
   if (!App.K.markt.length) return [sub, h('section', { class: 'blatt leer' }, h('h2', null, 'Der Markt fehlt noch'), h('p', null, 'Bisher ist nur dein Kader importiert. Exportiere im FM eine Spielersuche und wähle beim Import „Markt“.'), knopf('Zum Import', () => gehe('daten'), 'stark'))];
-  return [h('div', null, sub), { liste: rangliste, position: besterPosition, frei: freiRadar, ligen: ligenAnsicht }[U.sub]()];
+  return [h('div', null, sub), { liste: rangliste, plan: planerAnsicht, merk: merkAnsicht, scout: scoutAnsicht, position: besterPosition, frei: freiRadar, ligen: ligenAnsicht }[U.sub]()];
 }
 function kaufFilter(p) {
   const U = App.kauf, x = p.$, E = App.E;
@@ -35,7 +36,7 @@ function rangliste() {
     { k: 'ds', t: 'Daten', breite: '62px', hm: 1, hilfe: 'Datensicherheit', wert: p => p.$.ds.wert, zelle: p => sicher(p.$.ds.stufe) },
     { k: 'u', t: 'Urteil', breite: '142px', hm: 1, wert: p => ({ 'KAUFEN': 3, 'BEOBACHTEN': 2, 'FINGER WEG': 1 }[p.$.u.urteil] * 1e12 + klemme(nz(p.$.k.erwartet), -4e11, 4e11)), zelle: p => stempel(p.$.u.urteil) }
   ];
-  if (matchMedia('(max-width:760px)').matches) { spalten[0].zelle = p => [h('div', { class: 'n' }, p.name), h('div', { class: 'u' }, [p.$.gruppen.join('/'), p.$.alter == null ? null : Math.floor(p.$.alter) + ' J.', p.verein].filter(Boolean).join(' · ')), h('div', { class: p.$.u.urteil === 'KAUFEN' ? 'gut klein' : p.$.u.urteil === 'BEOBACHTEN' ? 'mittel klein' : 'schlecht klein', style: 'font-weight:600' }, p.$.u.urteil)]; }
+  if (matchMedia('(max-width:760px)').matches) { spalten[0].zelle = p => [nameMitStern(p), h('div', { class: 'u' }, [p.$.gruppen.join('/'), p.$.alter == null ? null : Math.floor(p.$.alter) + ' J.', p.verein].filter(Boolean).join(' · ')), h('div', { class: p.$.u.urteil === 'KAUFEN' ? 'gut klein' : p.$.u.urteil === 'BEOBACHTEN' ? 'mittel klein' : 'schlecht klein', style: 'font-weight:600' }, p.$.u.urteil)]; }
   const zaehler = h('p', { class: 'leise', role: 'status' });
   const aktualisiere = oben => {
     const s = spalten.find(q => q.k === U.sort.k), l = K.markt.filter(kaufFilter), r = U.sort.r;

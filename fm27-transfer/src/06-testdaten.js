@@ -47,6 +47,8 @@ const Testdaten = (() => {
       const frei = !opt.liga && R() < .025;
       spieler.push({ uid: String(opt.uid0 + i * 7 + 13), name: wahl(VOR) + ' ' + wahl(NACH) + ' (T)', g, liga, f, geb, klub: opt.verein || 'Test ' + ORT[(klub + Math.round(f * 100)) % ORT.length] + ' ' + (klub + 1), ca, pa, talent, min, vertrag: frei ? null : jahr + '-06-30', frei,
         nat: wahl(NAT), pos: wahl(FM_POS[g]), ruf: N() * .42, lohn: N() * .3, form: N() * .5, bekannt: opt.verein ? 1 : R(), verl: gew([['Niedrig', 5], ['Mittel', 3], ['Hoch', 1.3]]), groesse: Math.round((g === 'TW' ? 190 : g === 'IV' ? 188 : 181) + N() * 5), saat: Math.floor(R() * 1e9) });
+      /* Gute Spieler sind selten vereinslos */
+      const s = spieler[spieler.length - 1]; if (s.frei && i % 12 && lnWert(s, heute) > 12.9) { s.frei = false; s.vertrag = jahr + '-06-30'; }
     }
     return spieler;
   }
@@ -64,6 +66,18 @@ const Testdaten = (() => {
     n.ca = klemme(s.ca + (a0 < 25 ? (s.pa - s.ca) * Math.min(1, weg / gesamt) * (spielt ? 1 : .4) : 0) + (a1 > 29 ? ABW(a1) - Math.min(0, a0 > 29 ? ABW(a0) : 0) : 0) + N() * 3 * Math.sqrt(h), 25, 197);
     n.pa = Math.max(n.ca, s.pa); n.ruf = s.ruf * Math.pow(.6, h) + N() * .42 * Math.sqrt(1 - Math.pow(.6, 2 * h)); n.form = N() * .5; n.saat = Math.floor(R() * 1e9);
     return n;
+  }
+  /* Derselbe Markt ein Jahr früher: Entwicklung und Ruf rückwärts gerechnet, damit sich zwei Marktimporte vergleichen lassen */
+  function einJahrFrueher(l, datum, saat) {
+    const R = zufall(saat), N = () => { let u = 0; for (let i = 0; i < 6; i++) u += R(); return (u - 3) / .7071; }, frueh = plusJahre(datum, -1), aus = [];
+    for (const s of l) {
+      const a1 = jahre(s.geb, datum), a0 = a1 - 1; if (a0 < 15.5) continue; const n = Object.assign({}, s), andere = l[Math.floor(R() * l.length)];
+      if (a0 < 25) { const k = Math.min(.5, Math.max(0, ABW(Math.min(a1, 25)) - ABW(a0)) / Math.max(1, -ABW(a0)) * (s.min > 1500 ? 1 : .4)); n.ca = (s.ca - k * s.pa) / (1 - k) + N() * 3; } else n.ca = s.ca - (a1 > 29 ? ABW(a1) - (a0 > 29 ? ABW(a0) : 0) : 0) + N() * 3;
+      n.ca = klemme(n.ca, 20, 197); n.ruf = s.ruf * .6 + N() * .42 * .8; n.form = N() * .5; n.saat = Math.floor(R() * 1e9); n.min = Math.round(klemme(s.min * .5 + 900 + N() * 600, 0, 3400));
+      if (s.frei) { n.frei = false; n.vertrag = datum.slice(0, 4) + '-06-30'; } else if (jahre(datum, s.vertrag) > 3.5 || R() < .12) n.vertrag = +datum.slice(0, 4) + Math.floor(R() * 2) + '-06-30';
+      if (R() < .1 && andere.liga === s.liga) n.klub = andere.klub; n.datum = frueh; aus.push(n);
+    }
+    return aus;
   }
   const de = (x, n) => x.toFixed(n).replace('.', ',');
   const geldDe = x => x >= 1e6 ? '€' + de(x / 1e6, x >= 1e7 ? 0 : 1).replace(',0', '') + ' Mio.' : x >= 1e3 ? '€' + Math.round(x / 1e3) + ' Tsd.' : '€' + Math.round(x);
@@ -112,7 +126,7 @@ const Testdaten = (() => {
     let nAV = 0, nFL = 0; for (const s of kader1) { if (s.g === 'AV') s.pos = nAV++ % 2 ? 'V/FV (R)' : 'V/FV (L)'; if (s.g === 'FL') s.pos = nFL++ % 2 ? 'M/OM (R)' : 'M/OM (L)'; }
     const kader2 = kader1.map(s => entwickle(s, D1, .5, s.min > 1500, R)), kader3 = kader2.map(s => { const n = entwickle(s, D2, .5, s.min > 1500, R); n.min = Math.round(klemme(s.min * (.6 + R() * .8), 0, 3300)); if (n.vertrag < '2028-06-30') n.vertrag = R() < .7 ? '2028-06-30' : '2029-06-30'; return n; });
     const markt = baue(s0 + 2, anzahl, { datum: D3, uid0: 2000000 });
-    return { D1, D2, D3, kader1, kader2, kader3, markt };
+    return { D1, D2, D3, kader1, kader2, kader3, markt, markt1: einJahrFrueher(markt, D3, s0 + 3) };
   }
   return { alles, tabelle, alsCSV, alsHTML, entwickle, lnWert, zufall, D1, D2, D3 };
 })();

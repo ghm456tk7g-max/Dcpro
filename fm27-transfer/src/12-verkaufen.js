@@ -4,6 +4,11 @@
 function warnChips(w) { return h('div', { class: 'wchips' }, w.map(q => h('span', { class: 'wchip s' + q.stufe, title: q.text }, q.titel))); }
 function ansichtVerkaufen() {
   const K = App.K; if (!K || !K.eigene.length) return ohneDaten('Dein Kader fehlt noch');
+  const V = App.verkauf, sub = segment([['status', 'Verkaufsstatus'], ['leihe', 'Leih-Check'], ['plan', 'Kaderplan']], V.sub, v => { V.sub = v; zeichne(); }, 'Verkaufsbereich');
+  return [h('div', null, sub), { status: statusAnsicht, leihe: leihAnsicht, plan: kaderplanAnsicht }[V.sub]()];
+}
+function statusAnsicht() {
+  const K = App.K;
   const U = App.verkauf, reih = { 'JETZT VERKAUFEN': 0, 'ERST VERLÄNGERN': 1, 'HALTEN': 2 };
   const l = K.eigene.slice().sort((a, b) => reih[a.$.verkauf.status] - reih[b.$.verkauf.status] || (a.$.verkauf.status === 'JETZT VERKAUFEN' ? b.$.verkauf.wartenKostet - a.$.verkauf.wartenKostet : 0) || nz(b.$.wert) - nz(a.$.wert)), n = s => l.filter(p => p.$.verkauf.status === s);
   const v = n('JETZT VERKAUFEN'), e = n('ERST VERLÄNGERN'), ha = n('HALTEN'), sum = a => a.reduce((q, p) => q + (p.$.wert || 0), 0), f = U.status ? n(U.status) : l;
@@ -30,5 +35,5 @@ function ansichtKader() {
   const g3 = streudiagramm({ titel: 'Marktwert gegen fairen Wert', unter: 'Über der Linie: Der Markt unterschätzt ihn. Darunter: Der Markt zahlt zu viel. Skala in Vielfachen.', punkte: pkt(mitF, p => p.$.wert, p => p.$.fair, auffaellig(mitF, abw, 5), p => [['Marktwert', geld(p.$.wert)], ['Fairer Wert', geld(p.$.fair)], ['Markt zahlt', prozentV(p.$.wert / p.$.fair - 1)]]), xName: 'Marktwert', yName: 'Fairer Wert', xf: geld, yf: geld, logX: 1, logY: 1, linie: { name: 'Marktwert = fairer Wert', f: x => x }, hatStark: 1, klick, leer: 'Für den fairen Wert fehlt der Markt. Importiere eine Spielersuche.',
     fazit: mitF.length > 1 ? (o.$.wert > o.$.fair ? 'Für ' + o.name + ' zahlt der Markt am ehesten zu viel, das ist ein Verkaufskandidat. ' : 'Der Markt zahlt für keinen deiner Spieler zu viel. ') + (u.$.wert < u.$.fair ? 'Am stärksten unterschätzt wird ' + u.name + ', ihn solltest du nicht unter Wert abgeben.' : 'Unterschätzt wird keiner.') : null });
   const dA = schnitt(mitW.map(p => p.$.alter));
-  return [h('section', { class: 'blatt' }, h('h2', null, 'Dein Kader'), h('div', { class: 'gitter3' }, kachel('Kaderwert', geld(wS), mitW.length + ' Spieler mit Marktwert'), kachel('Fairer Wert', geld(mitF.reduce((a, p) => a + p.$.fair, 0)), 'laut Modell'), kachel('Durchschnittsalter', komma(dA, 1)), kachel('Gehälter', gehaltText(K.gehaltSumme), K.gehaltFehlt ? K.gehaltFehlt + ' Spieler ohne Angabe' : 'im Kader insgesamt'))), h('div', { class: 'gitter2' }, h('section', { class: 'blatt' }, g1), h('section', { class: 'blatt' }, g2)), h('section', { class: 'blatt' }, g3)];
+  return [h('section', { class: 'blatt' }, h('h2', null, 'Dein Kader'), h('div', { class: 'gitter3' }, kachel('Kaderwert', geld(wS), mitW.length + ' Spieler mit Marktwert'), kachel('Fairer Wert', geld(mitF.reduce((a, p) => a + p.$.fair, 0)), 'laut Modell'), kachel('Durchschnittsalter', komma(dA, 1)), kachel('Gehälter', geld(K.gehaltSumme / PRO_JAHR[anzeigeEinheit]), 'pro ' + EINHEIT_WORT[anzeigeEinheit] + (K.gehaltFehlt ? ', ' + K.gehaltFehlt + ' Spieler ohne Angabe' : ' im ganzen Kader')))), h('div', { class: 'gitter2' }, h('section', { class: 'blatt' }, g1), h('section', { class: 'blatt' }, g2)), h('section', { class: 'blatt' }, g3)];
 }
