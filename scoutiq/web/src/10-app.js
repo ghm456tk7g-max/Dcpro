@@ -61,6 +61,7 @@ function aendere(k, w) { App.E[k] = w; sichereEinst(); if (k === 'transferbudget
 /* ---------- Bereiche ---------- */
 const BEREICHE = [
   ['start', 'Start', 'M3 11.5L12 4l9 7.5M5.5 9.7V20h13V9.7M10 20v-5.5h4V20'],
+  ['nachrichten', 'Nachrichten', 'M4 5h13v14H6.500A2.500 2.500 0 014 16.500zM17 9h3v7.500a2.500 2.500 0 01-2.500 2.500M7.500 9h6M7.500 12.500h6M7.500 16h3.500'],
   ['scout', 'Scout', 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.4 15.4L21 21'],
   ['talente', 'Talente', 'M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1.100 5.900L12 16.900l-5.300 2.800 1.100-5.900L3.500 9.700l5.900-.800z'],
   ['kaufen', 'Kaufen', 'M4 12h13M12 6.5l5.5 5.5-5.5 5.5M21 4v16'],
@@ -75,11 +76,11 @@ const BEREICHE = [
 const BRAUCHT_MODELL = new Set(['talente', 'kaufen', 'verkaufen', 'verein', 'modell', 'buch', 'start']);
 const bild = (d, gr) => sv('svg', { width: gr || 20, height: gr || 20, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, sv('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 function zeichneSeite() {
-  const s = leere($id('seite')), k = karriere(), neu = { kaufen: App.K && !App.K.leer ? merkNeu() : 0, scout: App.suchen.reduce((a, q) => a + (q.neu || 0), 0), talente: App.K && !App.laeuft && App.zeitDa ? neueTalente() : 0 };
-  const eintrag = ([v, t, d]) => h('button', { type: 'button', 'data-b': v, 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, bild(d), h('span', null, t), neu[v] ? h('em', { title: v === 'scout' ? 'Neue Treffer in deinen Suchen' : v === 'talente' ? 'Neue Wunderkinder und große Talente' : 'Meldungen auf deiner Merkliste' }, neu[v]) : null);
-  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.2')),
+  const s = leere($id('seite')), k = karriere(), neu = { kaufen: App.K && !App.K.leer ? merkNeu() : 0, scout: App.suchen.reduce((a, q) => a + (q.neu || 0), 0), talente: App.K && !App.laeuft && App.zeitDa ? neueTalente() : 0, nachrichten: neueNachrichten() };
+  const eintrag = ([v, t, d]) => h('button', { type: 'button', 'data-b': v, 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, bild(d), h('span', null, t), neu[v] ? h('em', { title: v === 'scout' ? 'Neue Treffer in deinen Suchen' : v === 'talente' ? 'Neue Wunderkinder und große Talente' : v === 'nachrichten' ? 'Wechsel und neue Verträge deiner Spieler' : 'Meldungen auf deiner Merkliste' }, neu[v]) : null);
+  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.3')),
     k ? h('button', { type: 'button', class: 'karriere', id: 'karriereknopf', title: 'Spielstand wechseln', onclick: karrierenDialog }, h('b', null, k.verein || k.name), h('small', null, k.datum ? datumText(k.datum) : 'noch nichts geladen'), sv('svg', { width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true' }, sv('path', { d: 'M3 4.500L6 7.500l3-3', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }))) : null,
-    h('nav', { 'aria-label': 'Bereiche' }, BEREICHE.slice(0, 9).map(eintrag)), h('nav', { class: 'unten', 'aria-label': 'Programm' }, BEREICHE.slice(9).map(eintrag))]);
+    h('nav', { 'aria-label': 'Bereiche' }, BEREICHE.slice(0, 10).map(eintrag)), h('nav', { class: 'unten', 'aria-label': 'Programm' }, BEREICHE.slice(10).map(eintrag))]);
 }
 function zeichneKopf() {
   zeichneSeite(); zeichneHinweise(); const k = $id('kopf'), S = App.laden, K = App.K, E = App.E; if (!k.firstChild) k.append(h('div', { class: 'suchbox' }), h('div', { class: 'geldlage' }), h('div', { class: 'ladebox' }));
@@ -109,7 +110,7 @@ function zeichne() {
   leere(m); m.className = 'b-' + App.ansicht; document.body.dataset.seite = App.paket ? App.ansicht : 'leer'; zeichneVergleichsleiste(); const name = BEREICHE.find(b => b[0] === App.ansicht)[1]; document.title = name + ' · ScoutIQ';
   if (!App.paket && !['start', 'einst', 'daten', 'buch'].includes(App.ansicht)) { fuege(m, [ohneDaten()]); return; }
   if (BRAUCHT_MODELL.has(App.ansicht) && App.paket && (App.laeuft || !App.K) && App.ansicht !== 'start') { fuege(m, [h('section', { class: 'blatt leer' }, h('h2', null, 'Ich bewerte gerade alle Spieler'), h('p', null, 'Das dauert ein paar Sekunden. Den Scout kannst du schon benutzen.'), knopf('Zum Scout', () => gehe('scout'), 'stark'))]); return; }
-  try { fuege(m, [{ start: bereichStart, scout: bereichScout, talente: bereichTalente, kaufen: bereichKaufen, verkaufen: bereichVerkaufen, verein: bereichVerein, vergleich: bereichVergleich, buch: bereichBuch, modell: ansichtModell, einst: bereichEinst, daten: bereichDaten }[App.ansicht]()]); const r = m.querySelector('.reiter'), a = r && r.querySelector('[aria-selected=true]'); if (a) r.scrollLeft = a.offsetLeft - r.offsetLeft - 40; }
+  try { fuege(m, [{ start: bereichStart, nachrichten: bereichNachrichten, scout: bereichScout, talente: bereichTalente, kaufen: bereichKaufen, verkaufen: bereichVerkaufen, verein: bereichVerein, vergleich: bereichVergleich, buch: bereichBuch, modell: ansichtModell, einst: bereichEinst, daten: bereichDaten }[App.ansicht]()]); const r = m.querySelector('.reiter'), a = r && r.querySelector('[aria-selected=true]'); if (a) r.scrollLeft = a.offsetLeft - r.offsetLeft - 40; }
   catch (e) { console.error(e); leere(m); fuege(m, [h('section', { class: 'blatt leer' }, h('h2', null, 'Diese Seite lässt sich nicht zeigen'), h('p', null, String(e && e.message || e)))]); }
 }
 function ohneDaten() { return h('section', { class: 'blatt leer' }, h('h2', null, 'Noch keine Spieler geladen'), h('p', null, 'Starte den Football Manager, lade deinen Spielstand und klicke hier.'), knopf('Aus dem Spiel laden', ladeAusSpiel, 'stark')); }
@@ -125,11 +126,11 @@ function bereichKaufen() {
 }
 function bereichVerkaufen() {
   const V = App.verkauf; if (!App.K.eigene.length) return ohneKader(); if (V.sub === 'plan') V.sub = 'status';
-  return [reiter([['status', 'Verkaufsstatus'], ['leihe', 'Leih-Check']], V.sub, v => { V.sub = v; zeichne(); }, 'Verkaufen'), { status: statusAnsicht, leihe: leihAnsicht }[V.sub]()];
+  return [reiter([['status', 'Verkaufsstatus'], ['kaeufer', 'Käufer finden'], ['leihe', 'Leih-Check']], V.sub, v => { V.sub = v; zeichne(); }, 'Verkaufen'), { status: statusAnsicht, kaeufer: kaeuferAnsicht, leihe: leihAnsicht }[V.sub]()];
 }
 function bereichVerein() {
   const V = App.verein; if (!App.K.eigene.length) return ohneKader();
-  return [reiter([['kader', 'Kader'], ['mb', 'MB Kader'], ['entwicklung', 'Entwicklung'], ['training', 'Training'], ['umschulung', 'Umschulung'], ['plan', 'Kaderplan']], V.sub, v => { V.sub = v; zeichne(); }, 'Mein Verein'), { kader: ansichtKader, mb: mbKader, entwicklung: entwicklungAnsicht, training: trainingAnsicht, umschulung: umschulAnsicht, plan: kaderplanAnsicht }[V.sub]()];
+  return [reiter([['kader', 'Kader'], ['saison', 'Saisonabschluss'], ['mb', 'MB Kader'], ['entwicklung', 'Entwicklung'], ['gehalt', 'Gehalts-Check'], ['training', 'Training'], ['umschulung', 'Umschulung'], ['plan', 'Kaderplan'], ['planspiel', 'Planspiel']], V.sub, v => { V.sub = v; zeichne(); }, 'Mein Verein'), { kader: ansichtKader, saison: saisonAnsicht, mb: mbKader, entwicklung: entwicklungAnsicht, gehalt: gehaltsAnsicht, training: trainingAnsicht, umschulung: umschulAnsicht, plan: kaderplanAnsicht, planspiel: planspielAnsicht }[V.sub]()];
 }
 const ohneKader = () => h('section', { class: 'blatt leer' }, h('h2', null, 'Dein Verein wurde nicht erkannt'), h('p', null, 'ScoutIQ hat im Spiel keinen Verein gefunden, den du trainierst. Lade neu, sobald du einen Verein hast.'));
 

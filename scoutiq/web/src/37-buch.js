@@ -13,6 +13,10 @@ function kaderWechsel() {
   return erg.filter(w => !weg[w.art + w.u + w.bis] && !(w.art === 'zu' ? gekauft(w.u) : verkauft(w.u))).slice(0, 40);
 }
 function bereichBuch() {
+  if (App.buchForm) App.buchSub = 'buch'; const sub = App.buchSub || 'buch', K = App.K, da = K && !K.leer && !App.laeuft;
+  return [reiter([['buch', 'Handelsbuch'], ['chronik', 'Chronik'], ['erfolge', 'Erfolge']], sub, v => { App.buchSub = v; zeichne(); }, 'Handelsbuch'), sub === 'buch' || !da ? handelsbuch() : sub === 'chronik' ? chronikAnsicht() : erfolgAnsicht()];
+}
+function handelsbuch() {
   const w = App.buchForm ? [] : kaderWechsel(), teile = ansichtBuch(), jetzt = App.paket;
   if (!w.length) return teile;
   const weg = q => { App.wechselWeg = Object.assign({}, App.wechselWeg, { [q.art + q.u + q.bis]: 1 }); Speicher.schreib('wechsel', App.wechselWeg); zeichne(); };

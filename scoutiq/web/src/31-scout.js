@@ -146,5 +146,5 @@ function speichereDatei(name, inhalt, art) { const u = URL.createObjectURL(new B
 function vergleiche(id) { const l = App.vergleich, i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else if (l.length >= 4) { melde('Mehr als vier Spieler auf einmal gehen nicht. Nimm erst einen heraus.'); return; } else l.push(id); zeichneVergleichsleiste(); }
 function zeichneVergleichsleiste() {
   let e = $id('vleiste'); if (e) e.remove(); if (!App.vergleich.length || App.ansicht === 'vergleich' || !App.paket) return; const p = App.paket;
-  document.body.append(h('div', { id: 'vleiste', role: 'region', 'aria-label': 'Vergleich' }, App.vergleich.map(id => { const i = p.platz(id); return marke(i < 0 ? '?' : p.name[i], () => { vergleiche(id); Scout.auffrischen(); }); }), knopf(App.vergleich.length < 2 ? 'Noch einen wählen' : 'Vergleichen', () => gehe('vergleich'), 'stark klein')));
+  document.body.append(h('div', { id: 'vleiste', role: 'region', 'aria-label': 'Vergleich' }, App.vergleich.map(id => { const i = p.platz(id); return marke(i < 0 ? '?' : p.name[i], () => { vergleiche(id); Scout.auffrischen(); }); }), knopf(App.vergleich.length < 2 ? 'Noch einen wählen' : 'Vergleichen', () => { App.vergleichSub = 'direkt'; gehe('vergleich'); }, 'stark klein')));
 }

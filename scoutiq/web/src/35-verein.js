@@ -15,7 +15,8 @@ function entwicklungAnsicht() {
 }
 
 /* ---------- Vergleich ---------- */
-function bereichVergleich() {
+function bereichVergleich() { const sub = App.vergleichSub || 'direkt'; return [reiter([['direkt', 'Direkter Vergleich'], ['blind', 'Blind-Scouting']], sub, v => { App.vergleichSub = v; zeichne(); }, 'Vergleich'), sub === 'blind' ? blindAnsicht() : direktVergleich()]; }
+function direktVergleich() {
   const P = App.paket, l = App.vergleich.map(id => ({ id, i: P.platz(id) })).filter(q => q.i >= 0);
   const eing = h('input', { type: 'search', id: 'vsuche', placeholder: 'Spieler dazunehmen', 'aria-label': 'Spieler dazunehmen', autocomplete: 'off', oninput: () => such() }), tr = h('div', { class: 'vtreffer' }), such = () => { leere(tr); if (normName(eing.value).length < 2) return; for (const i of Scout.nachName(normName(eing.value), 6)) tr.append(h('button', { type: 'button', class: 'szeile', onclick: () => { if (!App.vergleich.includes(P.id(i))) vergleiche(P.id(i)); zeichne(); } }, h('span', { class: 'n' }, P.name[i], h('small', null, [P.posText(i), P.alter(i) == null ? null : P.alter(i) + ' J.', P.verein(i) || 'vereinslos'].filter(Boolean).join(' · '))))); };
   const kopf = h('section', { class: 'blatt' }, h('h2', null, l.length > 1 ? 'Direkter Vergleich' : l.length ? 'Nimm noch einen Spieler dazu' : 'Vergleiche bis zu vier Spieler'), h('p', { class: 'leise' }, l.length ? 'Bei Bewertung, Statistik und Attributen ist der beste Wert fett. Der Streifen zeigt den Rang gegen alle auf seiner Position.' : 'Suche hier einen Namen, oder klicke im Scout auf das Plus vor einem Spieler.'), l.length < 4 ? h('div', { class: 'vsuch' }, eing, tr) : null);

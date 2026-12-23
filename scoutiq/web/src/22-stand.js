@@ -66,7 +66,7 @@ async function waehleKarriere(id, ohneStand) {
   App.P.aktiv = id; sichereProgramm(); Speicher.waehle(id);
   const l = async (k, sonst) => await Speicher.lies(k) || sonst;
   App.E = mitStandard(await l('einst', null)); anzeigeEinheit = App.E.gehaltEinheit;
-  [App.buch, App.deals, App.merk, App.lern, App.suchen, App.staende, App.kaderAlt, App.wechselWeg, App.ordner, App.training] = await Promise.all([l('buch', []), l('deals', {}), l('merk', {}), l('lern', null), l('suchen', []), l('staende', []), l('kader', []), l('wechsel', {}), l('ordner', []), l('training', {})]);
+  [App.buch, App.deals, App.merk, App.lern, App.suchen, App.staende, App.kaderAlt, App.wechselWeg, App.ordner, App.training, App.planspiel, App.blind, App.erfolge, App.saison] = await Promise.all([l('buch', []), l('deals', {}), l('merk', {}), l('lern', null), l('suchen', []), l('staende', []), l('kader', []), l('wechsel', {}), l('ordner', []), l('training', {}), l('planspiel', null), l('blind', null), l('erfolge', {}), l('saison', {})]);
   Object.assign(App, { paket: null, K: null, db: { spieler: [], stichtag: null }, zeit: [], zeitDa: false, planErg: null, buchForm: null, vergleich: [], extra: new Set() }); App.plan.verkauf = []; App.verh.clear(); Scout.neu();
   if (ohneStand) return;
   const s = App.staende[App.staende.length - 1]; if (!s) { zeichneKopf(); zeichne(); return; }
@@ -98,7 +98,7 @@ function modellImporte() {
 }
 function immerDabei() {
   const s = new Set(App.extra), u = id => { if (id && id[0] === 'u') s.add(+id.slice(1)); };
-  for (const id in App.merk) u(id); for (const b of App.buch) u(b.spielerId); for (const k of App.kaderAlt) for (const d of k.saetze) s.add(+d.uid); for (const q of App.vergleich) u(q); return s;
+  for (const id in App.merk) u(id); for (const b of App.buch) u(b.spielerId); for (const k of App.kaderAlt) for (const d of k.saetze) s.add(+d.uid); for (const q of App.vergleich) u(q); if (App.planspiel) for (const q of App.planspiel.zu) u(q.id); return s;
 }
 
 /* ---------- Verlauf: frühere Stände, klein gemacht ---------- */
@@ -112,9 +112,11 @@ async function hintergrund() {
   }
   if (App.hinter !== ich) return; App.zeitDa = true; zeitFertig(); await lerneNebenbei(ich);
 }
+const ZEIT_SPALTEN = ['verein', 'vereinId', 'besitzer', 'besitzerId', 'liga', 'vertrag', 'gehalt'];   /* für die Nachrichten: wo war er, bis wann lief sein Vertrag? */
 function verdichte(p) {
-  p.mittel(0); const n = p.n, ord = Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => p.uid(a) - p.uid(b)), z = { datum: p.datum, n, nAttr: p.nAttr, attrNr: p.attrNr, uid: new Uint32Array(n), wert: new Int32Array(n), min: new Int32Array(n), note: new Float32Array(n), mittel: new Float32Array(n), attr: new Uint8Array(n * p.nAttr), umfang: p.kopf.umfang };
-  ord.forEach((i, j) => { z.uid[j] = p.uid(i); z.wert[j] = p.S.wert[i]; z.min[j] = p.S.min[i]; z.note[j] = p.S.note[i]; z.mittel[j] = p.guete[i]; z.attr.set(p.S.attr.subarray(i * p.nAttr, (i + 1) * p.nAttr), j * p.nAttr); });
+  p.mittel(0); const n = p.n, ord = Uint32Array.from({ length: n }, (_, i) => i).sort((a, b) => p.uid(a) - p.uid(b)), z = { datum: p.datum, n, nAttr: p.nAttr, attrNr: p.attrNr, uid: new Uint32Array(n), wert: new Int32Array(n), min: new Int32Array(n), note: new Float32Array(n), mittel: new Float32Array(n), attr: new Uint8Array(n * p.nAttr), umfang: p.kopf.umfang, vereine: p.L.verein, ligen: p.L.liga };
+  for (const k of ZEIT_SPALTEN) z[k] = new Int32Array(n);
+  ord.forEach((i, j) => { z.uid[j] = p.uid(i); for (const k of ZEIT_SPALTEN) z[k][j] = p.S[k][i]; z.wert[j] = p.S.wert[i]; z.min[j] = p.S.min[i]; z.note[j] = p.S.note[i]; z.mittel[j] = p.guete[i]; z.attr.set(p.S.attr.subarray(i * p.nAttr, (i + 1) * p.nAttr), j * p.nAttr); });
   return z;
 }
 function zeitPlatz(z, uid) { let a = 0, b = z.n - 1; while (a <= b) { const m = (a + b) >> 1; if (z.uid[m] === uid) return m; if (z.uid[m] < uid) a = m + 1; else b = m - 1; } return -1; }

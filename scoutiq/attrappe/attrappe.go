@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"hash/fnv"
 	"math"
 	"os"
 	"strings"
@@ -107,6 +108,7 @@ type bauer struct {
 	frei    uint64
 	ende    uint64
 	namen   map[string]uint64
+	nummern map[uint32]bool
 	vereine map[string]uint64
 	teams   map[string]*team
 	ligen   map[string]uint64
@@ -174,7 +176,15 @@ func (b *bauer) verein(name string) uint64 {
 	}
 	if b.vereine[name] == 0 {
 		a := b.hol(0x100)
-		b.p32(a+0xC, uint32(1000+len(b.vereine)))
+		/* Wie im echten Spiel hat ein Verein in jedem Stand dieselbe Nummer. Hier entsteht sie aus dem Namen */
+		f := fnv.New32a()
+		f.Write([]byte(name))
+		uid := 1000 + f.Sum32()%2e9
+		for b.nummern[uid] {
+			uid++
+		}
+		b.nummern[uid] = true
+		b.p32(a+0xC, uid)
 		b.p64(a, b.vt[".?AVCLUB@db@@"][0])
 		if len(b.vereine)%2 == 0 { // manche haben nur einen langen Namen
 			b.p64(a+0xC8, b.text(name))
@@ -225,7 +235,7 @@ func (w *Welt) Baue() *Abbild {
 		w.Zeit, w.Groesse = 0x6AF5C8C6, 0x179AD000
 	}
 	a := &Abbild{Groesse: int(w.Groesse), Stuecke: map[uint64][]byte{}}
-	b := &bauer{a: a, namen: map[string]uint64{}, vereine: map[string]uint64{}, teams: map[string]*team{}, ligen: map[string]uint64{}, liga: map[string]string{}}
+	b := &bauer{a: a, namen: map[string]uint64{}, vereine: map[string]uint64{}, nummern: map[uint32]bool{}, teams: map[string]*team{}, ligen: map[string]uint64{}, liga: map[string]string{}}
 	a.DLL, b.vt = Modul(w.Zeit, w.Groesse)
 	for _, s := range w.Spieler {
 		if s.Leihe == "" && s.Verein != "" && s.Liga != "" {
