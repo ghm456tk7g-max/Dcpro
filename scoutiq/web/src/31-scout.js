@@ -14,6 +14,7 @@ const SPALTEN = {
   physis: ['Attribute: Physis', ['pos', 'alter', 'wert', 'groesse', 'fuss'].concat(FELDER.filter(f => f.bereich === 'Attribute: Physis').map(f => f.key))],
   torattr: ['Attribute: Torwart', ['alter', 'wert'].concat(FELDER.filter(f => f.bereich === 'Attribute: Torwart').map(f => f.key))],
   entwicklung: ['Entwicklung', ['pos', 'alter', 'wert', 'dWert', 'mittel', 'dAttr', 'min', 'note', 'L']],
+  talente: ['Talente', ['pos', 'alter', 'talent', 'mit24', 'beste', 'wert', 'rest', 'min', 'dAttr']],
   person: ['Person', ['pos', 'alter', 'nation', 'verein', 'liga', 'groesse', 'fuss', 'starts', 'einw', 'tore', 'vorlagen']]
 };
 /* Views: dieselben Spalten wie im Spiel. Der Verein steht hier schon unter dem Namen, und wonach sortiert wird, rückt nach vorn */
@@ -49,7 +50,7 @@ function zeichneFilter(el, such, w) {
   const gruppen = F.pos.length ? [...new Set(F.pos.map(j => POS_GRUPPE[j]))] : [...Array(8).keys()];
   const rollen = rollenWahl('sf_rolle', gruppen.map(g => GRUPPEN[g]), F.rolle, v => { F.rolle = v; if (F.rolle) SU.sort = { k: F.rolle, r: -1 }; else if (/^r_/.test(SU.sort.k)) SU.sort = { k: 'wert', r: -1 }; such(true); }, 'Alle Rollen');
   const innen = h('div', { class: 'srollen' });
-  innen.append(h('div', { class: 'feld' }, spielfeld(j => F.pos.includes(j), j => { F.pos = F.pos.includes(j) ? F.pos.filter(x => x !== j) : F.pos.concat(j); if (F.rolle && F.pos.length && !F.pos.some(x => F.rolle.startsWith('r_' + GRUPPEN[POS_GRUPPE[x]]))) { F.rolle = ''; if (/^r_/.test(SU.sort.k)) SU.sort = { k: 'wert', r: -1 }; } such(); }), F.pos.length ? h('label', { class: 'schalter' }, h('input', { type: 'checkbox', id: 'sf_haupt', checked: F.nurHaupt, onchange: e => { F.nurHaupt = e.target.checked; such(true); } }), h('span', null, 'Nur wenn es seine beste Position ist')) : null),
+  fuege(innen, [h('div', { class: 'feld' }, spielfeld(j => F.pos.includes(j), j => { F.pos = F.pos.includes(j) ? F.pos.filter(x => x !== j) : F.pos.concat(j); if (F.rolle && F.pos.length && !F.pos.some(x => F.rolle.startsWith('r_' + GRUPPEN[POS_GRUPPE[x]]))) { F.rolle = ''; if (/^r_/.test(SU.sort.k)) SU.sort = { k: 'wert', r: -1 }; } such(); }), F.pos.length ? h('label', { class: 'schalter' }, h('input', { type: 'checkbox', id: 'sf_haupt', checked: F.nurHaupt, onchange: e => { F.nurHaupt = e.target.checked; such(true); } }), h('span', null, 'Nur wenn es seine beste Position ist')) : null),
     feldBox('Rolle', rollen, F.rolle ? 'Eignung: seine Attribute, gewichtet für diese Rolle' : null),
     h('div', { class: 'feld' }, h('span', null, 'Alter'), h('div', { class: 'mm' }, zl('aMin', { platz: 'von', max: 60 }), zl('aMax', { platz: 'bis', max: 60 }))),
     h('div', { class: 'feld' }, h('span', null, 'Marktwert'), h('div', { class: 'mm' }, geldEingabe('sf_wMin', F.wMin, setze('wMin'), { platz: 'von' }), geldEingabe('sf_wMax', F.wMax, setze('wMax'), { platz: 'bis' }))),
@@ -61,7 +62,7 @@ function zeichneFilter(el, such, w) {
     h('div', { class: 'feld' }, h('span', null, 'Größe in cm'), h('div', { class: 'mm' }, zl('grMin', { platz: 'von', max: 230 }), zl('grMax', { platz: 'bis', max: 230 }))),
     Object.keys(App.merk).length || F.merk ? feldBox('Merkliste', auswahl('sf_merk', [['', 'egal'], ['*', 'nur gemerkte Spieler']].concat(merkOrdner().map(o => ['o:' + o, 'Ordner „' + o + '“'])), F.merk, setze('merk'))) : null,
     h('div', { class: 'schalterliste' }, [['vereinslos', 'Nur Vereinslose'], ['leihe', 'Ausgeliehene weglassen'], ['eigene', 'Meine Spieler auch zeigen']].map(([k, t]) => h('label', { class: 'schalter' }, h('input', { type: 'checkbox', id: 'sf_' + k, checked: F[k], onchange: e => { F[k] = e.target.checked; such(true); } }), h('span', null, t)))),
-    regelTeil(F, such), suchenTeil(F, such));
+    regelTeil(F, such), suchenTeil(F, such)]);
   el.append(h('div', { class: 'sfk' }, h('h2', null, 'Filter'), h('button', { type: 'button', class: 'textknopf', onclick: () => { SU.F = kopie(Scout.LEER); SU.name = ''; if (/^r_/.test(SU.sort.k)) SU.sort = { k: 'wert', r: -1 }; such(); } }, 'Zurücksetzen')), h('input', { type: 'search', id: 'sf_text', placeholder: 'Name oder Verein', 'aria-label': 'Name oder Verein', value: F.text, oninput: e => { F.text = e.target.value; such(true, 180); } }), innen); innen.scrollTop = oben;
 }
 /* Mehrere Werte aus einer Liste wählen */

@@ -62,6 +62,7 @@ function aendere(k, w) { App.E[k] = w; sichereEinst(); if (k === 'transferbudget
 const BEREICHE = [
   ['start', 'Start', 'M3 11.5L12 4l9 7.5M5.5 9.7V20h13V9.7M10 20v-5.5h4V20'],
   ['scout', 'Scout', 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.4 15.4L21 21'],
+  ['talente', 'Talente', 'M12 3.500l2.600 5.400 5.900.800-4.300 4.100 1.100 5.900L12 16.900l-5.300 2.800 1.100-5.900L3.500 9.700l5.900-.800z'],
   ['kaufen', 'Kaufen', 'M4 12h13M12 6.5l5.5 5.5-5.5 5.5M21 4v16'],
   ['verkaufen', 'Verkaufen', 'M20 12H7M12 6.5L6.500 12l5.500 5.500M3 4v16'],
   ['verein', 'Mein Verein', 'M12 3l7.500 2.600v5.900c0 4.600-3.100 7.900-7.500 9.500-4.400-1.600-7.500-4.900-7.500-9.500V5.600z'],
@@ -71,14 +72,14 @@ const BEREICHE = [
   ['einst', 'Einstellungen', 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5zM9 19.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z'],
   ['daten', 'Daten', 'M12 9.500c4.400 0 8-1.300 8-3s-3.600-3-8-3-8 1.300-8 3 3.600 3 8 3zM4 6.500V12c0 1.700 3.600 3 8 3s8-1.300 8-3V6.500M4 12v5.500c0 1.700 3.600 3 8 3s8-1.300 8-3V12']
 ];
-const BRAUCHT_MODELL = new Set(['kaufen', 'verkaufen', 'verein', 'modell', 'buch', 'start']);
+const BRAUCHT_MODELL = new Set(['talente', 'kaufen', 'verkaufen', 'verein', 'modell', 'buch', 'start']);
 const bild = (d, gr) => sv('svg', { width: gr || 20, height: gr || 20, viewBox: '0 0 24 24', 'aria-hidden': 'true' }, sv('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 function zeichneSeite() {
-  const s = leere($id('seite')), k = karriere(), neu = { kaufen: App.K && !App.K.leer ? merkNeu() : 0, scout: App.suchen.reduce((a, q) => a + (q.neu || 0), 0) };
-  const eintrag = ([v, t, d]) => h('button', { type: 'button', 'data-b': v, 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, bild(d), h('span', null, t), neu[v] ? h('em', { title: v === 'scout' ? 'Neue Treffer in deinen Suchen' : 'Meldungen auf deiner Merkliste' }, neu[v]) : null);
-  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.1')),
+  const s = leere($id('seite')), k = karriere(), neu = { kaufen: App.K && !App.K.leer ? merkNeu() : 0, scout: App.suchen.reduce((a, q) => a + (q.neu || 0), 0), talente: App.K && !App.laeuft && App.zeitDa ? neueTalente() : 0 };
+  const eintrag = ([v, t, d]) => h('button', { type: 'button', 'data-b': v, 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, bild(d), h('span', null, t), neu[v] ? h('em', { title: v === 'scout' ? 'Neue Treffer in deinen Suchen' : v === 'talente' ? 'Neue Wunderkinder und große Talente' : 'Meldungen auf deiner Merkliste' }, neu[v]) : null);
+  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.2')),
     k ? h('button', { type: 'button', class: 'karriere', id: 'karriereknopf', title: 'Spielstand wechseln', onclick: karrierenDialog }, h('b', null, k.verein || k.name), h('small', null, k.datum ? datumText(k.datum) : 'noch nichts geladen'), sv('svg', { width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true' }, sv('path', { d: 'M3 4.500L6 7.500l3-3', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }))) : null,
-    h('nav', { 'aria-label': 'Bereiche' }, BEREICHE.slice(0, 8).map(eintrag)), h('nav', { class: 'unten', 'aria-label': 'Programm' }, BEREICHE.slice(8).map(eintrag))]);
+    h('nav', { 'aria-label': 'Bereiche' }, BEREICHE.slice(0, 9).map(eintrag)), h('nav', { class: 'unten', 'aria-label': 'Programm' }, BEREICHE.slice(9).map(eintrag))]);
 }
 function zeichneKopf() {
   zeichneSeite(); zeichneHinweise(); const k = $id('kopf'), S = App.laden, K = App.K, E = App.E; if (!k.firstChild) k.append(h('div', { class: 'suchbox' }), h('div', { class: 'geldlage' }), h('div', { class: 'ladebox' }));
@@ -108,7 +109,7 @@ function zeichne() {
   leere(m); m.className = 'b-' + App.ansicht; document.body.dataset.seite = App.paket ? App.ansicht : 'leer'; zeichneVergleichsleiste(); const name = BEREICHE.find(b => b[0] === App.ansicht)[1]; document.title = name + ' · ScoutIQ';
   if (!App.paket && !['start', 'einst', 'daten', 'buch'].includes(App.ansicht)) { fuege(m, [ohneDaten()]); return; }
   if (BRAUCHT_MODELL.has(App.ansicht) && App.paket && (App.laeuft || !App.K) && App.ansicht !== 'start') { fuege(m, [h('section', { class: 'blatt leer' }, h('h2', null, 'Ich bewerte gerade alle Spieler'), h('p', null, 'Das dauert ein paar Sekunden. Den Scout kannst du schon benutzen.'), knopf('Zum Scout', () => gehe('scout'), 'stark'))]); return; }
-  try { fuege(m, [{ start: bereichStart, scout: bereichScout, kaufen: bereichKaufen, verkaufen: bereichVerkaufen, verein: bereichVerein, vergleich: bereichVergleich, buch: bereichBuch, modell: ansichtModell, einst: bereichEinst, daten: bereichDaten }[App.ansicht]()]); const r = m.querySelector('.reiter'), a = r && r.querySelector('[aria-selected=true]'); if (a) r.scrollLeft = a.offsetLeft - r.offsetLeft - 40; }
+  try { fuege(m, [{ start: bereichStart, scout: bereichScout, talente: bereichTalente, kaufen: bereichKaufen, verkaufen: bereichVerkaufen, verein: bereichVerein, vergleich: bereichVergleich, buch: bereichBuch, modell: ansichtModell, einst: bereichEinst, daten: bereichDaten }[App.ansicht]()]); const r = m.querySelector('.reiter'), a = r && r.querySelector('[aria-selected=true]'); if (a) r.scrollLeft = a.offsetLeft - r.offsetLeft - 40; }
   catch (e) { console.error(e); leere(m); fuege(m, [h('section', { class: 'blatt leer' }, h('h2', null, 'Diese Seite lässt sich nicht zeigen'), h('p', null, String(e && e.message || e)))]); }
 }
 function ohneDaten() { return h('section', { class: 'blatt leer' }, h('h2', null, 'Noch keine Spieler geladen'), h('p', null, 'Starte den Football Manager, lade deinen Spielstand und klicke hier.'), knopf('Aus dem Spiel laden', ladeAusSpiel, 'stark')); }
@@ -119,8 +120,8 @@ async function uhr() { try { if (!document.hidden && !App.laden.an) { const u = 
 function reiter(liste, wert, tun, name) { return h('div', { class: 'reiter', role: 'tablist', 'aria-label': name }, liste.map(([v, t, n]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(v === wert), onclick: () => tun(v) }, t, n ? h('em', null, n) : null))); }
 function bereichKaufen() {
   const U = App.kauf; if (App.K.leer || !App.K.markt.length) return ohneDaten();
-  return [reiter([['liste', 'Rangliste'], ['plan', 'Einkaufsplaner'], ['position', 'Bester für die Position'], ['frei', 'Ablösefrei'], ['ligen', 'Ligen-Vergleich'], ['merk', 'Merkliste', merkNeu()]], U.sub, v => { U.sub = v; zeichne(); }, 'Kaufen'),
-    { liste: rangliste, plan: planerAnsicht, merk: merkListe, position: besterPosition, frei: freiRadar, ligen: ligenAnsicht }[U.sub]()];
+  return [reiter([['liste', 'Rangliste'], ['schnaeppchen', 'Schnäppchen'], ['plan', 'Einkaufsplaner'], ['position', 'Bester für die Position'], ['frei', 'Ablösefrei'], ['ligen', 'Ligen-Vergleich'], ['merk', 'Merkliste', merkNeu()]], U.sub, v => { U.sub = v; zeichne(); }, 'Kaufen'),
+    { liste: rangliste, schnaeppchen: schnaeppchenAnsicht, plan: planerAnsicht, merk: merkListe, position: besterPosition, frei: freiRadar, ligen: ligenAnsicht }[U.sub]()];
 }
 function bereichVerkaufen() {
   const V = App.verkauf; if (!App.K.eigene.length) return ohneKader(); if (V.sub === 'plan') V.sub = 'status';
@@ -152,11 +153,11 @@ async function karrierenDialog() {
 /* ---------- Suche oben: jeder Spieler im Spiel ---------- */
 function sucheFeld() {
   const liste = h('div', { class: 'treffer', id: 'treffer', role: 'listbox', hidden: true }); let akt = -1, l = [];
-  const feld = h('input', { type: 'search', id: 'suche', placeholder: 'Spieler suchen', autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'treffer', 'aria-label': 'Spieler suchen', oninput: () => such(), onfocus: () => such(), onblur: () => setTimeout(zu, 150), onkeydown: e => {
+  const feld = h('input', { type: 'search', id: 'suche', placeholder: 'Name oder Beschreibung', autocomplete: 'off', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'treffer', 'aria-label': 'Spieler suchen', oninput: () => such(), onfocus: () => such(), onblur: () => setTimeout(zu, 150), onkeydown: e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); akt = l.length ? (akt + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length : -1; mal(); } else if (e.key === 'Enter' && l.length) { nimm(l[Math.max(0, akt)]); } else if (e.key === 'Escape') { feld.value = ''; feld.blur(); zu(); } } });
-  const zu = () => { liste.hidden = true; feld.setAttribute('aria-expanded', 'false'); }, nimm = i => { zu(); feld.value = ''; feld.blur(); oeffneSpieler(spielerZu(App.paket.id(i))); };
+  const zu = () => { liste.hidden = true; feld.setAttribute('aria-expanded', 'false'); }, nimm = i => { zu(); feld.value = ''; feld.blur(); if (typeof i === 'object') { sucheWorte(i); return; } oeffneSpieler(spielerZu(App.paket.id(i))); };
   const mal = () => { [...liste.children].forEach((e, j) => e.setAttribute('aria-selected', String(j === akt))); };
-  function such() { const p = App.paket, t = normName(feld.value); akt = -1; if (!p || t.length < 2) { zu(); return; } l = Scout.nachName(t, 9); leere(liste); for (const i of l) liste.append(h('button', { type: 'button', role: 'option', tabindex: -1, onpointerdown: e => { e.preventDefault(); nimm(i); } }, h('b', null, p.name[i]), h('span', null, [p.posText(i), p.alter(i) == null ? null : p.alter(i) + ' J.', p.verein(i) || 'vereinslos', p.wert(i) == null ? null : geld(p.wert(i))].filter(Boolean).join(' · ')))); if (!l.length) liste.append(h('p', null, 'Niemand gefunden.')); liste.hidden = false; feld.setAttribute('aria-expanded', 'true'); }
+  function such() { const p = App.paket, t = normName(feld.value); akt = -1; if (!p || t.length < 2) { zu(); return; } l = Scout.nachName(t, 9); leere(liste); const d = deuteWorte(feld.value); if (d) { if (!l.length || t.includes(' ')) l.unshift(d); else l.push(d); } for (const i of l) liste.append(i === d ? h('button', { type: 'button', role: 'option', class: 'wsuche', tabindex: -1, onpointerdown: e => { e.preventDefault(); nimm(d); } }, h('b', null, 'Im Scout suchen: ' + d.was.join(' · ')), d.rest.length ? h('span', null, 'Nicht verstanden: ' + d.rest.join(', ')) : h('span', null, 'Zeigt alle passenden Spieler')) : h('button', { type: 'button', role: 'option', tabindex: -1, onpointerdown: e => { e.preventDefault(); nimm(i); } }, h('b', null, p.name[i]), h('span', null, [p.posText(i), p.alter(i) == null ? null : p.alter(i) + ' J.', p.verein(i) || 'vereinslos', p.wert(i) == null ? null : geld(p.wert(i))].filter(Boolean).join(' · ')))); if (!l.length) liste.append(h('p', null, 'Niemand gefunden. Du kannst auch beschreiben, wen du suchst, zum Beispiel „schneller Linksaußen unter 21 bis 2 Mio.“')); liste.hidden = false; feld.setAttribute('aria-expanded', 'true'); }
   return [bild('M10.500 17a6.500 6.500 0 100-13 6.500 6.500 0 000 13zM15.400 15.400L21 21', 17), feld, h('kbd', null, 'Strg K'), liste];
 }
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); const s = $id('suche'); if (s) { s.focus(); s.select(); } } });

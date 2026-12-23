@@ -1,7 +1,7 @@
 1 ICON "scoutiq.ico"
 1 VERSIONINFO
-FILEVERSION 2,1,0,0
-PRODUCTVERSION 2,1,0,0
+FILEVERSION 2,2,0,0
+PRODUCTVERSION 2,2,0,0
 FILEOS 0x40004
 FILETYPE 0x1
 {
@@ -9,10 +9,10 @@ FILETYPE 0x1
   {
     BLOCK "040704B0"
     {
-      VALUE "FileDescription", "ScoutIQ 2.1"
-      VALUE "FileVersion", "2.1.0"
+      VALUE "FileDescription", "ScoutIQ 2.2"
+      VALUE "FileVersion", "2.2.0"
       VALUE "ProductName", "ScoutIQ"
-      VALUE "ProductVersion", "2.1.0"
+      VALUE "ProductVersion", "2.2.0"
       VALUE "LegalCopyright", "GNU GPL, Version 3 oder neuer"
       VALUE "OriginalFilename", "ScoutIQ.exe"
     }

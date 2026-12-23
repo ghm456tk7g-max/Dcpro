@@ -44,6 +44,9 @@ const Scout = (() => {
   m('preis', 'Voraussichtlicher Preis', 'Preis', q => q.$.k && q.$.k.preis, v => v === 0 ? 'frei' : geld(v), 100, { geld: 1 }); m('erw', 'Erwarteter Gewinn', 'Erw. Gewinn', q => q.$.k && q.$.k.erwartet, geldV, 112, { geld: 1 });
   dazu({ k: 'mittel', name: 'Schnitt aller Attribute', kurz: 'Attr.-Schnitt', gr: 'Bewertung', f: i => p.mittel(i), fmt: zahlen(0, 1), b: 88, d: 1 });
   dazu({ k: 'beste', name: 'Eignung in seiner besten Rolle', kurz: 'Beste Rolle', gr: 'Bewertung', f: i => besteRolle(i).e, fmt: zahlen(0, 1), b: 176, d: 1, zeig: i => { const r = besteRolle(i); return isNaN(r.e) ? '–' : [h('b', null, komma(r.e, 1)), h('span', { class: 'u' }, r.n)]; } });
+  dazu({ k: 'talent', name: 'Talentwert (0 bis 100, bis 23 Jahre)', kurz: 'Talent', gr: 'Talent', talent: 1, f: i => Talent.wert(i), fmt: zahlen(), b: 78 });
+  dazu({ k: 'tplatz', name: 'Platz im Jahrgang (bis 23 Jahre)', kurz: 'Platz', gr: 'Talent', talent: 1, f: i => { const r = isNaN(Talent.wert(i)) ? null : Talent.rang(i); return r ? r.platz : NaN; }, fmt: zahlen(), b: 70 });
+  dazu({ k: 'mit24', name: 'Eignung mit 24 (Prognose)', kurz: 'Mit 24', gr: 'Talent', talent: 1, f: i => Talent.mit24(i), fmt: zahlen(0, 1), b: 78, d: 1 });
   let einst = null; const damals = i => { if (einst === null) { const z = vergleichsStand(365); einst = z ? { z, w: new Float64Array(p.n).fill(NaN), g: new Float64Array(p.n).fill(NaN) } : 0; if (einst) for (let i = 0; i < p.n; i++) { const j = zeitPlatz(z, p.uid(i)); if (j >= 0) { einst.g[i] = z.mittel[j]; if (z.wert[j] > 0) einst.w[i] = z.wert[j]; } } } return einst; };
   dazu({ k: 'dAttr', name: 'Attribute besser geworden um', kurz: 'Attribute ±', gr: 'Entwicklung', zeit: 1, f: i => damals() ? p.mittel(i) - einst.g[i] : NaN, fmt: v => (v > .004 ? '+' : v < -.004 ? '−' : '') + komma(Math.abs(v), 2), b: 94, d: 2 });
   dazu({ k: 'dWert', name: 'Marktwert gestiegen um (%)', kurz: 'Marktwert ±', gr: 'Entwicklung', zeit: 1, f: i => damals() && p.S.wert[i] > 0 ? 100 * (p.S.wert[i] / einst.w[i] - 1) : NaN, fmt: v => prozentV(v / 100), b: 98, einheit: '%' });
@@ -57,6 +60,7 @@ const Scout = (() => {
 
   const feld = k => FELDER_S.get(k);
   function werte(k) { let w = speicher.get(k); if (!w) { const f = feld(k).f; w = new Float64Array(p.n); for (let i = 0; i < p.n; i++) w[i] = f(i); speicher.set(k, w); } return w; }
+  function talentNeu() { Talent.neu(); for (const f of FELDER_S.values()) if (f.talent) { speicher.delete(f.k); for (const k of [...ref.keys()]) if (k.startsWith(f.k + '|')) ref.delete(k); } }
   /* Spieler im Bewertungsmodell zu einer Zeile */
   function modellZu(i) { if (!modell) { modell = new Map(); if (App.K && !App.K.leer) for (const q of App.K.spieler) if (q.stand === App.K.stichtag) modell.set(q.id, q); } return modell.get(p.id(i)); }
 
@@ -124,10 +128,10 @@ const Scout = (() => {
   }
   return {
     LEER, feld, get felder() { return [...FELDER_S.values()]; }, werte, rang, vergleich, eignung, besteRolle, nachName, filtere, sortiere, modellZu, pruefeSuchen,
-    neu() { p = App.paket; namen = null; einst = null; modell = null; speicher = new Map(); ref = new Map(); reihenfolge = new Map(); this.alles = true; },
-    rollenNeu() { rollenFelder(); rollenPlan.clear(); for (const k of [...speicher.keys()]) if (k === 'beste' || k.startsWith('r_')) speicher.delete(k); for (const k of [...ref.keys()]) if (k.startsWith('beste|') || k.startsWith('r_')) ref.delete(k); this.alles = true; },
-    modellNeu() { modell = null; for (const f of FELDER_S.values()) if (f.modell) speicher.delete(f.k); this.alles = false; }, alles: true,
-    zeitNeu() { einst = null; for (const f of FELDER_S.values()) if (f.zeit) speicher.delete(f.k); }, get damals() { return damals(0) ? einst.z.datum : null; },
+    neu() { p = App.paket; Talent.neu(); namen = null; einst = null; modell = null; speicher = new Map(); ref = new Map(); reihenfolge = new Map(); this.alles = true; },
+    rollenNeu() { talentNeu(); rollenFelder(); rollenPlan.clear(); for (const k of [...speicher.keys()]) if (k === 'beste' || k.startsWith('r_')) speicher.delete(k); for (const k of [...ref.keys()]) if (k.startsWith('beste|') || k.startsWith('r_')) ref.delete(k); this.alles = true; },
+    modellNeu() { modell = null; talentNeu(); for (const f of FELDER_S.values()) if (f.modell) speicher.delete(f.k); this.alles = false; }, alles: true,
+    zeitNeu() { einst = null; talentNeu(); for (const f of FELDER_S.values()) if (f.zeit) speicher.delete(f.k); }, get damals() { return damals(0) ? einst.z.datum : null; },
     auffrischen() { if (this.zeig) this.zeig(); }
   };
 })();
