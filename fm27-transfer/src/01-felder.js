@@ -336,5 +336,5 @@ const STANDARD = {
   kaufaufschlag: 15, gehaltsaufschlag: 10, handgeld: 15, handgeldFrei: 40, berater: 5, weiterverkauf: 5, verkaufsabschlag: 0,
   zins: 8, rueckfall: 5, verlaengernAb: 18,
   risiko: { verletzung: 20, minuten: 20, attribute: 15, ligasprung: 15, alter: 15, streuung: 15 },
-  plan: { anzahl: 4, reserve: 0, druecken: false }, gehaltEinheit: 'woche', ligen: {}, spalten: {}
+  plan: { anzahl: 4, reserve: 0, druecken: false }, gehaltEinheit: 'woche', spielUmfang: 20000, spielJugend: false, ligen: {}, spalten: {}
 };

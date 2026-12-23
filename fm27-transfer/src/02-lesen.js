@@ -199,7 +199,9 @@ function erkenneSpalten(koepfe, zeilen, gelernt) {
   });
   const belegt = new Map();
   const setze = (s, key, status) => { s.feld = key; s.status = status; if (key) belegt.set(key, s); };
+  if (istScoutIQ(spalten)) for (const s of spalten) { const k = SCOUTIQ_KOPF[s.norm] || (ALIAS.get(normKopf(s.kopf.replace(/\(.*\)/, ''))) || []).find(x => SCOUTIQ_STAMM.has(x)); if (k && !belegt.has(k)) setze(s, k, 'erkannt'); else s.status = 'egal'; }
   for (const s of spalten) {
+    if (s.status === 'egal' || s.feld) continue;
     if (gelernt && s.norm in gelernt) {
       const k = gelernt[s.norm];
       if (!k) { s.status = 'gelernt'; continue; }
@@ -307,7 +309,9 @@ const LEER_HEISST_KEIN = new Set(['verein', 'leihe', 'klausel', 'forderung']);
 function zuDatensaetzen(tab, opt) {
   const sp = tab.spalten.filter(s => s.feld);
   const kopfEinheit = {}; for (const s of sp) if (FELD[s.feld].typ === 'gehalt') kopfEinheit[s.nr] = gehaltsEinheit(s.kopf) || opt.gehaltEinheit;
+  /* Steht die Währung nur im Spaltenkopf, gilt sie für alle Zeilen */
   const saetze = [], unlesbar = {}, waehr = {}; let ohneName = 0, excel = 0;
+  for (const s of sp) if (FELD[s.feld].typ === 'geld' || FELD[s.feld].typ === 'gehalt') { const c = waehrung(s.kopf); if (c && c !== '€') waehr[c] = (waehr[c] || 0) + 1; }
   for (const z of tab.zeilen) {
     const d = {};
     for (const s of sp) {

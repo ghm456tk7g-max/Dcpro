@@ -11,6 +11,22 @@ Transfer-Programm für den Football Manager 27: Spieler billig kaufen, entwickel
    - eine große **Spielersuche** als „Markt“, am besten 2.000 Spieler oder mehr, 16 bis 32 Jahre alt, aus mehreren Ligen
 4. Unter **Einstellungen** Budget, Gehaltsbudget, Formation und Grenzen eintragen.
 
+## Direkt aus dem Spiel laden (Windows)
+
+Mit **`Transferbuero.exe`** holt sich das Programm die Daten selbst, ohne Export und ohne Dateien. Ausgelesen wird das Spiel von **ScoutIQ**, einem eigenen Programm, das hier nicht enthalten ist.
+
+1. `Transferbuero.exe` und `ScoutIQ_FM27.exe` in denselben Ordner legen.
+2. Football Manager 27 starten und den Spielstand laden.
+3. `Transferbuero.exe` doppelklicken und auf **Aus dem Spiel laden** klicken.
+
+Kader, Markt, Verein, Liga und Spieldatum kommen automatisch. ScoutIQ startet dafür unsichtbar und wird danach wieder beendet. Läuft es schon, wird es mitbenutzt.
+
+- **Umfang:** Im Spiel sind meist über 50.000 Spieler. Übernommen werden die 20.000 besten, aus jedem Jahrgang derselbe Anteil. Unter **Daten** lässt sich das ändern.
+- **Mehrmals laden:** Am selben Spieltag ersetzt der neue Stand den alten. Vom Markt bleibt ein Stand je zwei Monate Spielzeit, vom Kader jeder.
+- **Bisherige Daten mitnehmen:** In der HTML-Datei **Sicherung speichern**, in Transferbuero.exe **Sicherung laden**. Beide speichern getrennt.
+- **Attribute:** ScoutIQ liest die genauen Werte, auch bei Spielern, die du im Spiel noch nicht gescoutet hast.
+- **CSV aus ScoutIQ:** Auch die Datei aus ScoutIQ (**World Scout → CSV exportieren**) lässt sich hier importieren. Kader und Markt werden getrennt. Attribute stehen nicht darin.
+
 ## Was es kann
 
 | Bereich | Funktionen |
@@ -62,3 +78,5 @@ Der echte Marktalgorithmus des FM ist nicht öffentlich. Die vollständige Liste
 - `src/` enthält den Quelltext, `node bauen.js` macht daraus `FM27-Transfer.html`.
 - `node beispiele.js` erzeugt die erfundenen Dateien in `beispieldaten/`.
 - `node tests/rechnen.js` prüft Lesen und Rechnen, `node tests/plaene.js` Lernen, Planer und Merkliste, `node tests/browser.js` bedient die fertige Datei in Chromium (braucht Playwright).
+- `sh bruecke/bauen.sh` baut `Transferbuero.exe` (braucht Go). `node tests/spiel.js` prüft sie mit einer ScoutIQ-Attrappe und erfundenen Spielern.
+- `Transferbuero.exe` ist nur auf dem eigenen PC erreichbar (127.0.0.1, fester Port 8747) und liest selbst nichts aus dem Spiel. Der Port muss gleich bleiben, sonst findet der Browser die gespeicherten Daten nicht wieder.

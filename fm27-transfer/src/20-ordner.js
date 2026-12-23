@@ -47,12 +47,14 @@ async function ladeAusOrdner(l) {
   if (d.length) await nimmDateien(d); else melde('Die Dateien sind nicht mehr da.');
 }
 /* Der Knopf oben: verbundener Ordner zuerst, sonst Dateien auswählen */
+const importZeichen = () => sv('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, sv('path', { d: 'M8 2v8M4.6 6.8L8 10.2l3.4-3.4M2.5 13.5h11', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 function importKnopf() {
+  if (BRUECKE) return spielKnopf();
   const n = App.ordner ? ordnerNeu().length : 0;
   return h('button', { type: 'button', class: 'impknopf', id: 'importknopf', title: App.ordner ? 'Neue Exporte aus „' + App.ordner.name + '“ laden' : 'CSV- oder HTML-Dateien auswählen', onclick: () => {
     if (App.laeuft) { melde('Ich rechne noch, einen Moment.'); return; }
     if (imp) { gehe('daten'); return; } if (App.ordner) return holeNeue(); gehe('daten'); const f = $id('dateien'); if (f) f.click();
-  } }, sv('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, sv('path', { d: 'M8 2v8M4.6 6.8L8 10.2l3.4-3.4M2.5 13.5h11', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })), 'Import', n ? h('span', { class: 'neuzahl' }, n + ' neu') : null);
+  } }, importZeichen(), 'Import', n ? h('span', { class: 'neuzahl' }, n + ' neu') : null);
 }
 function ordnerBlatt() {
   if (!KANN_ORDNER && !App.ordner) return h('p', { class: 'klein leise', id: 'ordner' }, 'Tipp: In Chrome oder Edge am PC kannst du den Export-Ordner verbinden. Dann holt der Knopf „Import“ neue Dateien selbst.');
@@ -66,6 +68,12 @@ function ordnerBlatt() {
 for (const e of ['focus', 'visibilitychange']) addEventListener(e, () => { if (!document.hidden && !App.laeuft) ordnerBlick(); });
 
 /* ---------- Kader und Markt auseinanderhalten, wenn mehrere Dateien zusammen kommen ---------- */
+/* Die CSV-Datei von ScoutIQ enthält alle Spieler auf einmal: eigenen Kader herauslösen */
+function teileScoutIQ(tabs) {
+  const mein = normName(App.E.verein);
+  return tabs.flatMap(t => { const s = istScoutIQ(t.spalten) && t.spalten.find(q => q.feld === 'verein'); if (!s) return [t]; const a = [], b = []; for (const z of t.zeilen) (normName(z[s.nr] || '') === mein ? a : b).push(z); return a.length && b.length ? [{ ...t, zeilen: a, spalten: t.spalten.map(q => ({ ...q })) }, { ...t, zeilen: b }] : [t]; });
+}
+const datumScoutIQ = tabs => tabs.map(t => (istScoutIQ(t.spalten) && /^scoutiq_(\d{4}-\d\d-\d\d)_/i.exec(t.datei) || [])[1]).filter(Boolean).sort().pop();
 function teileNachArt(tabs) {
   const mein = normName(App.E.verein), art = tabs.map(t => { const s = t.spalten.find(q => q.feld === 'verein'); if (!s) return null; let m = 0, n = 0; for (const z of t.zeilen) { const v = normName(z[s.nr] || ''); if (v) n++; if (v === mein) m++; } return !n ? null : m > t.zeilen.length * .6 ? 'verein' : 'markt'; });
   if (!art.includes('verein') || !art.includes('markt')) return null;

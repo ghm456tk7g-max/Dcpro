@@ -39,6 +39,12 @@ a{color:var(--link)}
 .impknopf{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#fff;color:var(--petrol);font:600 16px/1 var(--ziffer);cursor:pointer;margin-right:auto}
 .impknopf:hover{background:#dcecee}.impknopf:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .neuzahl{background:var(--petrol);color:#fff;border-radius:99px;padding:4px 9px;font-size:13px}
+.impknopf:disabled{opacity:.7;cursor:default}
+#spiellade{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:75;width:min(92vw,420px);background:var(--blatt);color:var(--tinte);border:1px solid var(--linie2);border-radius:10px;box-shadow:var(--schatten);padding:14px 18px;display:grid;gap:9px;font-weight:600}
+.spielbalken{height:8px;border-radius:4px;background:var(--linie);overflow:hidden}.spielbalken i{display:block;height:100%;width:0;background:var(--s1);border-radius:4px;transition:width .2s}
+.spielbalken.offen i{width:30%;animation:wandern 1.3s ease-in-out infinite alternate}@keyframes wandern{to{transform:translateX(233%)}}
+@media(prefers-reduced-motion:reduce){.spielbalken.offen i{animation:none;width:100%;opacity:.5}}
+#spielfehler{background:var(--schlechtBg);border-radius:8px;padding:12px 14px}
 .kopf .unter{color:var(--aufPetrol2);font-size:13px;margin-top:3px}
 .kennz{display:flex;gap:26px;flex-wrap:wrap}
 .kennz div{display:flex;flex-direction:column-reverse}

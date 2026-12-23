@@ -17,7 +17,7 @@ async function start() {
   App.buch = await Speicher.lies('buch') || []; App.deals = await Speicher.lies('deals') || {}; App.merk = await Speicher.lies('merk') || {}; App.lern = await Speicher.lies('lern') || null;
   for (const k of await Speicher.schluessel()) if (String(k).startsWith('imp:')) { const i = await Speicher.lies(k); if (i) App.importe.push(i); }
   if (App.importe.length) App.ansicht = 'kaufen';
-  zeichneKopf(); zeichne(); if (App.importe.length) await rechne(true); await ordnerStart();
+  zeichneKopf(); zeichne(); if (App.importe.length) await rechne(true); if (!BRUECKE) await ordnerStart();
 }
 const sichereEinst = () => Speicher.schreib('einst', App.E);
 const sichereBuch = () => Speicher.schreib('buch', App.buch);
@@ -78,10 +78,11 @@ function ansichtDaten() {
   const teile = [];
   if (imp) teile.push(importDialog());
   else {
+    if (BRUECKE) teile.push(spielBlatt());
     const datei = h('input', { type: 'file', id: 'dateien', multiple: true, accept: '.csv,.html,.htm,.txt', style: 'display:none', onchange: e => nimmDateien([...e.target.files]) });
-    teile.push(h('section', { class: 'ablage', id: 'ablage' }, h('h2', null, 'FM-Tabellen hierher ziehen'), h('p', { class: 'leise' }, 'CSV- und HTML-Dateien, auch mehrere zusammen. Gleiche Spieler aus verschiedenen Dateien werden zusammengeführt.'), datei, h('div', { class: 'reihe', style: 'justify-content:center' }, knopf('Dateien auswählen', () => datei.click(), 'stark'), knopf('Testdaten laden', () => ladeTestdaten())), h('p', { class: 'klein leise' }, 'Am wichtigsten ist eine große Spielersuche mit Spielern jeden Alters: Aus ihr lernt das Modell die Preise. Dazu kommt dein eigener Kader.')));
+    teile.push(h('section', { class: 'ablage', id: 'ablage' }, h('h2', null, 'FM-Tabellen hierher ziehen'), h('p', { class: 'leise' }, 'CSV- und HTML-Dateien, auch mehrere zusammen. Gleiche Spieler aus verschiedenen Dateien werden zusammengeführt.'), datei, h('div', { class: 'reihe', style: 'justify-content:center' }, knopf('Dateien auswählen', () => datei.click(), BRUECKE ? '' : 'stark'), knopf('Testdaten laden', () => ladeTestdaten())), h('p', { class: 'klein leise' }, 'Am wichtigsten ist eine große Spielersuche mit Spielern jeden Alters: Aus ihr lernt das Modell die Preise. Dazu kommt dein eigener Kader.')));
   }
-  if (!imp) teile.push(ordnerBlatt());
+  if (!imp && !BRUECKE) teile.push(ordnerBlatt(), spielBlatt());
   if (App.importe.length) {
     teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Gespeicherte Importe'), tabelle(['Datum im Spiel', 'Art', 'Dateien', { t: 'Spieler', z: 1 }, { t: 'Doppelte vereint', z: 1 }, ''], sortiereImporte(App.importe).reverse().map(i => [datumText(i.datum), i.typ === 'verein' ? 'Mein Verein' : 'Markt', i.dateien.join(', '), zahl(i.spieler != null ? i.spieler : i.saetze.length), zahl(i.doppelt || 0), h('button', { type: 'button', class: 'textknopf', onclick: () => loescheImport(i) }, 'Löschen')]))));
     teile.push(spaltenCheck());
@@ -100,10 +101,11 @@ async function nimmDateien(dateien) {
     catch (e) { console.error(e); fehler.push(d.name + ': ' + e.message); }
   }
   if (!tabs.length) { melde('Nichts gelesen. ' + fehler.join('; ')); return; }
-  const teile = imp ? null : teileNachArt(tabs); if (teile) { startImport(Object.assign(teile[0], { fehler, rest: teile.slice(1), nr: 1, von: teile.length })); return; }
+  if (!imp) tabs.splice(0, tabs.length, ...teileScoutIQ(tabs)); const datum = datumScoutIQ(tabs);
+  const teile = imp ? null : teileNachArt(tabs); if (teile) { startImport(Object.assign(teile[0], { datum, fehler, rest: teile.slice(1), nr: 1, von: teile.length })); return; }
   const vereine = {}; for (const t of tabs) { const s = t.spalten.find(q => q.feld === 'verein'); if (s) for (const z of t.zeilen) { const v = normName(z[s.nr] || ''); vereine[v] = (vereine[v] || 0) + 1; } }
   const n = tabs.reduce((a, t) => a + t.zeilen.length, 0), mein = vereine[normName(App.E.verein)] || 0;
-  startImport(Object.assign(imp || {}, { tabs, fehler, typ: imp && imp.typ || (mein > n * .6 || (n <= 60 && !Object.keys(vereine).length) ? 'verein' : 'markt') }));
+  startImport(Object.assign(imp || { datum }, { tabs, fehler, typ: imp && imp.typ || (mein > n * .6 || (n <= 60 && !Object.keys(vereine).length) ? 'verein' : 'markt') }));
 }
 function startImport(neu, leise) {
   const letzte = App.importe.filter(i => !i.test).map(i => i.datum).sort().pop();
@@ -135,7 +137,7 @@ function importDialog() {
     imp.tabs.map((t, ti) => {
       const pruef = t.spalten.filter(s => s.status === 'vorschlag' || s.status === 'unbekannt' || s.status === 'doppelt'), zeig = t.alle ? t.spalten : pruef, ok = t.spalten.filter(s => s.feld).length;
       return h('div', null, h('div', { class: 'kopfzeile', style: 'margin:10px 0 4px' }, h('h4', null, t.datei), h('span', { class: 'klein leise' }, ok + ' von ' + t.spalten.length + ' Spalten zugeordnet'), h('button', { type: 'button', class: 'textknopf klein', onclick: () => { t.alle = !t.alle; zeichne(); } }, t.alle ? 'Nur offene Spalten zeigen' : 'Alle Spalten zeigen')),
-        zeig.length ? tabelle(['Spalte in der Datei', 'Beispielwerte', 'Bedeutung', 'Erkannt'], zeig.map(s => [h('strong', null, s.kopf || '(ohne Kopf)'), h('span', { class: 'leise' }, s.proben.slice(0, 3).map(p => p.slice(0, 28)).join(' · ') || 'leer'), feldAuswahl(t, s, ti + '_' + s.nr), s.status === 'erkannt' ? h('span', { class: 'gut' }, 'automatisch') : s.status === 'gelernt' ? h('span', { class: 'gut' }, 'von dir') : s.status === 'vorschlag' ? h('span', { class: 'mittel' }, 'Vorschlag, bitte prüfen') : h('span', { class: 'leise' }, s.hinweis || 'unbekannt')])) : h('p', { class: 'gut klein' }, 'Alle Spalten wurden erkannt.'));
+        zeig.length ? tabelle(['Spalte in der Datei', 'Beispielwerte', 'Bedeutung', 'Erkannt'], zeig.map(s => [h('strong', null, s.kopf || '(ohne Kopf)'), h('span', { class: 'leise' }, s.proben.slice(0, 3).map(p => p.slice(0, 28)).join(' · ') || 'leer'), feldAuswahl(t, s, ti + '_' + s.nr), s.status === 'erkannt' ? h('span', { class: 'gut' }, 'automatisch') : s.status === 'gelernt' ? h('span', { class: 'gut' }, 'von dir') : s.status === 'egal' ? h('span', { class: 'leise' }, 'nicht nötig') : s.status === 'vorschlag' ? h('span', { class: 'mittel' }, 'Vorschlag, bitte prüfen') : h('span', { class: 'leise' }, s.hinweis || 'unbekannt')])) : h('p', { class: 'gut klein' }, t.spalten.some(s => s.status === 'egal') ? 'Datei von ScoutIQ erkannt. Alle nötigen Spalten sind zugeordnet. Attribute stehen in dieser Datei nicht.' : 'Alle Spalten wurden erkannt.'));
     }),
     ohneName.length ? h('p', { class: 'schlecht' }, 'In „' + ohneName.map(t => t.datei).join('“, „') + '“ fehlt die Spalte mit dem Spielernamen. Ordne sie oben zu.') : null,
     h('div', { class: 'reihe' }, h('button', { type: 'button', class: 'knopf stark', disabled: ohneName.length > 0, onclick: uebernimmImport }, 'Import übernehmen'), knopf(imp.rest && imp.rest.length ? 'Überspringen' : 'Abbrechen', () => { const a = imp; imp = null; if (a.rest && a.rest.length) return naechsterImport(a); if (a.fertig) fertigImport(a.fertig, a.bericht); else { zeichneKopf(); zeichne(); } })));

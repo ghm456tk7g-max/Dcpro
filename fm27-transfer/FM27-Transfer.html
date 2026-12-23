@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta name="bruecke" content="">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FM27 Transferbüro</title>
 <style>
@@ -46,6 +47,12 @@ a{color:var(--link)}
 .impknopf{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#fff;color:var(--petrol);font:600 16px/1 var(--ziffer);cursor:pointer;margin-right:auto}
 .impknopf:hover{background:#dcecee}.impknopf:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .neuzahl{background:var(--petrol);color:#fff;border-radius:99px;padding:4px 9px;font-size:13px}
+.impknopf:disabled{opacity:.7;cursor:default}
+#spiellade{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:75;width:min(92vw,420px);background:var(--blatt);color:var(--tinte);border:1px solid var(--linie2);border-radius:10px;box-shadow:var(--schatten);padding:14px 18px;display:grid;gap:9px;font-weight:600}
+.spielbalken{height:8px;border-radius:4px;background:var(--linie);overflow:hidden}.spielbalken i{display:block;height:100%;width:0;background:var(--s1);border-radius:4px;transition:width .2s}
+.spielbalken.offen i{width:30%;animation:wandern 1.3s ease-in-out infinite alternate}@keyframes wandern{to{transform:translateX(233%)}}
+@media(prefers-reduced-motion:reduce){.spielbalken.offen i{animation:none;width:100%;opacity:.5}}
+#spielfehler{background:var(--schlechtBg);border-radius:8px;padding:12px 14px}
 .kopf .unter{color:var(--aufPetrol2);font-size:13px;margin-top:3px}
 .kennz{display:flex;gap:26px;flex-wrap:wrap}
 .kennz div{display:flex;flex-direction:column-reverse}
@@ -545,7 +552,7 @@ const STANDARD = {
   kaufaufschlag: 15, gehaltsaufschlag: 10, handgeld: 15, handgeldFrei: 40, berater: 5, weiterverkauf: 5, verkaufsabschlag: 0,
   zins: 8, rueckfall: 5, verlaengernAb: 18,
   risiko: { verletzung: 20, minuten: 20, attribute: 15, ligasprung: 15, alter: 15, streuung: 15 },
-  plan: { anzahl: 4, reserve: 0, druecken: false }, gehaltEinheit: 'woche', ligen: {}, spalten: {}
+  plan: { anzahl: 4, reserve: 0, druecken: false }, gehaltEinheit: 'woche', spielUmfang: 20000, spielJugend: false, ligen: {}, spalten: {}
 };
 
 /* ===================================================================
@@ -749,7 +756,9 @@ function erkenneSpalten(koepfe, zeilen, gelernt) {
   });
   const belegt = new Map();
   const setze = (s, key, status) => { s.feld = key; s.status = status; if (key) belegt.set(key, s); };
+  if (istScoutIQ(spalten)) for (const s of spalten) { const k = SCOUTIQ_KOPF[s.norm] || (ALIAS.get(normKopf(s.kopf.replace(/\(.*\)/, ''))) || []).find(x => SCOUTIQ_STAMM.has(x)); if (k && !belegt.has(k)) setze(s, k, 'erkannt'); else s.status = 'egal'; }
   for (const s of spalten) {
+    if (s.status === 'egal' || s.feld) continue;
     if (gelernt && s.norm in gelernt) {
       const k = gelernt[s.norm];
       if (!k) { s.status = 'gelernt'; continue; }
@@ -857,7 +866,9 @@ const LEER_HEISST_KEIN = new Set(['verein', 'leihe', 'klausel', 'forderung']);
 function zuDatensaetzen(tab, opt) {
   const sp = tab.spalten.filter(s => s.feld);
   const kopfEinheit = {}; for (const s of sp) if (FELD[s.feld].typ === 'gehalt') kopfEinheit[s.nr] = gehaltsEinheit(s.kopf) || opt.gehaltEinheit;
+  /* Steht die Währung nur im Spaltenkopf, gilt sie für alle Zeilen */
   const saetze = [], unlesbar = {}, waehr = {}; let ohneName = 0, excel = 0;
+  for (const s of sp) if (FELD[s.feld].typ === 'geld' || FELD[s.feld].typ === 'gehalt') { const c = waehrung(s.kopf); if (c && c !== '€') waehr[c] = (waehr[c] || 0) + 1; }
   for (const z of tab.zeilen) {
     const d = {};
     for (const s of sp) {
@@ -890,6 +901,68 @@ function schaetzeSpieldatum(saetze) {
     if (a > von) von = a; if (b < bis) bis = b; n++;
   }
   return n >= 5 && von < bis ? { von, bis, n } : null;
+}
+
+/* ===================================================================
+   02b · SCOUTIQ: Spielerdaten und CSV-Datei von ScoutIQ verstehen
+   =================================================================== */
+/* Statistikname bei ScoutIQ → eigenes Feld, dazu der Faktor. Quoten kommen als 0 bis 100 */
+const SPIEL_STAT = { 'G/90': 'tore90', 'xG/90': 'xg90', 'npxG/90': 'npxg90', 'Shots/90': 'schuss90', 'SoT/90': 'stor90', 'SoT%': 'storq', 'npG/Shot': ['konv', 100], 'Ast/90': 'vorl90', 'xA/90': 'xa90', 'KP/90': 'kp90', 'CCC/90': 'chc90', 'Drb/90': 'drb90', 'PrPass/90': 'prog90', 'Pas%': 'passq', 'CrC/90': 'fl90', 'Cr%': 'flq', 'TckWon/90': 'tck90', 'Tck%': 'tckq', 'Int/90': 'int90', 'Blk/90': 'blk90', 'Clr/90': 'klar90', 'HdrWon/90': 'kopf90', 'Hdr%': 'kopfq', 'PossWon/90': 'gew90', 'PossLost/90': 'verl90', 'PresC/90': 'press90', 'Sprints/90': 'sprint90', 'xGP/90': 'xgp90', 'Sv%': 'svq', 'Conc/90': 'gg90', 'CS/90': 'zn90' };
+/* CSV aus ScoutIQ: eigene Kurznamen zuordnen. Prozentränge und Urteile von ScoutIQ braucht das Modell nicht, es rechnet selbst */
+const SCOUTIQ_KOPF = {}; for (const k in SPIEL_STAT) if (!Array.isArray(SPIEL_STAT[k])) SCOUTIQ_KOPF[normKopf(k)] = SPIEL_STAT[k];
+const SCOUTIQ_STAMM = new Set(['uid', 'name', 'pos', 'alter', 'verein', 'liga', 'wert', 'gehalt', 'vertrag', 'min']);
+const istScoutIQ = spalten => { const n = new Set(spalten.map(s => s.norm)); return n.has('spielerid') && n.has('statistikprofil') && n.has('profilwert'); };
+const NUR_TW = new Set(['xgp90', 'svq', 'gg90', 'zn90']);
+/* Reihenfolge der 15 Positionswerte. Ab 15 beherrscht ein Spieler die Position */
+const SPIEL_POS = [['TW'], ['IV'], ['V', 'L'], ['V', 'Z'], ['V', 'R'], ['DM'], ['M', 'L'], ['M', 'Z'], ['M', 'R'], ['OM', 'L'], ['OM', 'Z'], ['OM', 'R'], ['ST'], ['FV', 'L'], ['FV', 'R']];
+const SPIEL_FUSS = { Left: 'Links', Right: 'Rechts', Either: 'Beidfüßig' };
+const JUGEND = /\bU ?-?\d\d\b|youth|jugend|junior/i;
+
+function spielPosition(r) {
+  const w = r.ratings; if (!Array.isArray(w) || w.length !== SPIEL_POS.length) return r.pos || null;
+  let ab = 15; const hoch = Math.max(...w); if (!(hoch > 0)) return r.pos || null; if (hoch < 15) ab = hoch;
+  const l = new Map(); SPIEL_POS.forEach(([p, s], i) => { if (w[i] >= ab) { if (!l.has(p)) l.set(p, ''); if (s) l.set(p, l.get(p) + s); } });
+  return [...l].map(([p, s]) => p + (s ? ' (' + 'RLZ'.replace(/./g, x => s.includes(x) ? x : '') + ')' : '')).join(', ');
+}
+/* Ergebnis: Kader, Markt und was weggelassen wurde. Fehlendes bleibt fehlend */
+function ausScoutIQ(paket, o) {
+  const { meta, rows } = paket.daten || {}, kurs = +paket.eurRate;
+  if (!meta || !Array.isArray(rows) || !rows.length) throw new Error('ScoutIQ hat keine Spieler geliefert.');
+  if (!/^\d{4}-\d\d-\d\d/.test(meta.date || '')) throw new Error('Das Datum im Spiel ist nicht lesbar.');
+  if (!(kurs > 0)) throw new Error('Der Umrechnungskurs fehlt.');
+  const attr = new Map(); for (const f of FELDER) if (f.attr) for (const a of f.aliasse) attr.set(normKopf(a), f);
+  const af = (meta.attr_names || []).map(n => attr.get(normKopf(n)) || null), sf = (meta.stat_keys || []).map(k => { const z = SPIEL_STAT[k]; return z ? Array.isArray(z) ? z : [z, 1] : null; });
+  const ti = {}; (meta.total_keys || []).forEach((k, i) => { ti[k] = i; });
+  const klub = (meta.my_clubs || [])[0] || null, mein = r => klub && (r.club_id === klub.uid || r.loan_from_id === klub.uid);
+  const zahlOk = v => typeof v === 'number' && isFinite(v), rund = v => Math.round(v * 1000) / 1000;
+  const satz = r => {
+    const d = { uid: String(r.id), name: r.name, leer: [] }, t = k => r.t && zahlOk(r.t[ti[k]]) ? r.t[ti[k]] : null;
+    if (r.dob) d.geb = r.dob.slice(0, 10); if (zahlOk(r.age)) d.alter = r.age; if (r.nation || r.nat) d.nation = r.nation || r.nat;
+    const pos = spielPosition(r); if (pos) d.pos = pos;
+    if (r.club) { d.verein = r.club; if (r.loan_from) d.leihe = r.loan_from; else d.leer.push('leihe'); } else d.leer.push('verein', 'leihe');
+    /* Verliehene eigene Spieler gehören weiter zum Kader */
+    if (klub && r.loan_from_id === klub.uid && r.club_id !== klub.uid) { d.verein = klub.name; delete d.leihe; d.leer = ['leihe']; d.info = 'Verliehen an ' + (r.club || 'unbekannt'); }
+    if (r.league) d.liga = r.league; if (r.height > 0) d.groesse = r.height; if (SPIEL_FUSS[r.foot]) d.fuss = SPIEL_FUSS[r.foot];
+    if (r.value > 0) d.wert = Math.round(r.value * kurs); if (r.wage > 0) d.gehalt = Math.round(r.wage * kurs * 52); if (r.contract_end) d.vertrag = r.contract_end.slice(0, 10);
+    if (zahlOk(r.mins)) d.min = r.mins; if (t('Starts') != null) { d.starts = t('Starts'); d.einw = t('Subs') || 0; } if (t('AvRat') > 0) d.note = rund(t('AvRat'));
+    if (r.mins > 0 && Array.isArray(r.s)) sf.forEach((z, i) => { if (z && zahlOk(r.s[i]) && (r.gk || !NUR_TW.has(z[0]))) d[z[0]] = rund(r.s[i] * z[1]); });
+    /* Attribute stehen im Speicher als 1 bis 100, im Spiel als 1 bis 20 */
+    if (Array.isArray(r.attrs)) af.forEach((f, i) => { const v = r.attrs[i]; if (f && v > 0 && (r.gk || f.bereich !== 'Attribute: Torwart')) d[f.key] = klemme(Math.round(v / 5), 1, 20); });
+    if (!d.leer.length) delete d.leer; return d;
+  };
+  /* Güte nur zum Auswählen: Mittel der Attribute, ohne Attribute der Marktwert */
+  const guete = r => { if (!Array.isArray(r.attrs)) return r.value > 0 ? Math.log(r.value) / 100 : 0; let s = 0, n = 0; af.forEach((f, i) => { if (f && r.attrs[i] > 0 && (f.bereich === 'Attribute: Torwart') === !!r.gk) { s += r.attrs[i]; n++; } }); return n ? s / n : 0; };
+  const kader = [], jugend = [], rest = []; for (const r of rows) { if (!r.name) continue; if (mein(r)) (!o.jugend && r.loan_from_id !== klub.uid && JUGEND.test(r.team || '') ? jugend : kader).push(r); else rest.push(r); }
+  /* Aus jedem Jahrgang derselbe Anteil, damit der Vergleich zwischen jungen und älteren Spielern stimmt */
+  let markt = rest; const teil = o.umfang ? o.umfang / rest.length : 1;
+  if (teil < 1) { const g = new Map(); for (const r of rest) { const k = (r.gk ? 't' : 'f') + (r.age == null ? '?' : r.age); if (!g.has(k)) g.set(k, []); g.get(k).push(r); } markt = []; for (const l of g.values()) { l.forEach(r => { r.g = guete(r); }); l.sort((a, b) => b.g - a.g || a.id - b.id); markt.push(...l.slice(0, Math.max(1, Math.round(l.length * teil)))); } }
+  const ligen = {}; for (const r of kader) if (r.league && !r.loan_from && r.club_id === klub.uid) ligen[r.league] = (ligen[r.league] || 0) + 1;
+  return { datum: meta.date.slice(0, 10), verein: klub && klub.name, liga: Object.keys(ligen).sort((a, b) => ligen[b] - ligen[a])[0] || null, kader: kader.map(satz), markt: markt.map(satz), gesamt: rows.length, jugend: jugend.length, warnungen: meta.warnings || [], attribute: !!meta.attributes };
+}
+/* Vom Markt bleibt ein Stand je zwei Monate Spielzeit, dazu immer der neueste. Kader und Dateien bleiben alle */
+function ueberzaehlig(importe) {
+  const l = sortiereImporte(importe.filter(i => i.spiel && i.typ === 'markt')), weg = []; let halt = null;
+  l.forEach((i, n) => { if (halt && n < l.length - 1 && tage(halt.datum, i.datum) < 60) weg.push(i); else halt = i; }); return weg;
 }
 
 /* ===================================================================
@@ -2445,7 +2518,7 @@ async function start() {
   App.buch = await Speicher.lies('buch') || []; App.deals = await Speicher.lies('deals') || {}; App.merk = await Speicher.lies('merk') || {}; App.lern = await Speicher.lies('lern') || null;
   for (const k of await Speicher.schluessel()) if (String(k).startsWith('imp:')) { const i = await Speicher.lies(k); if (i) App.importe.push(i); }
   if (App.importe.length) App.ansicht = 'kaufen';
-  zeichneKopf(); zeichne(); if (App.importe.length) await rechne(true); await ordnerStart();
+  zeichneKopf(); zeichne(); if (App.importe.length) await rechne(true); if (!BRUECKE) await ordnerStart();
 }
 const sichereEinst = () => Speicher.schreib('einst', App.E);
 const sichereBuch = () => Speicher.schreib('buch', App.buch);
@@ -2506,10 +2579,11 @@ function ansichtDaten() {
   const teile = [];
   if (imp) teile.push(importDialog());
   else {
+    if (BRUECKE) teile.push(spielBlatt());
     const datei = h('input', { type: 'file', id: 'dateien', multiple: true, accept: '.csv,.html,.htm,.txt', style: 'display:none', onchange: e => nimmDateien([...e.target.files]) });
-    teile.push(h('section', { class: 'ablage', id: 'ablage' }, h('h2', null, 'FM-Tabellen hierher ziehen'), h('p', { class: 'leise' }, 'CSV- und HTML-Dateien, auch mehrere zusammen. Gleiche Spieler aus verschiedenen Dateien werden zusammengeführt.'), datei, h('div', { class: 'reihe', style: 'justify-content:center' }, knopf('Dateien auswählen', () => datei.click(), 'stark'), knopf('Testdaten laden', () => ladeTestdaten())), h('p', { class: 'klein leise' }, 'Am wichtigsten ist eine große Spielersuche mit Spielern jeden Alters: Aus ihr lernt das Modell die Preise. Dazu kommt dein eigener Kader.')));
+    teile.push(h('section', { class: 'ablage', id: 'ablage' }, h('h2', null, 'FM-Tabellen hierher ziehen'), h('p', { class: 'leise' }, 'CSV- und HTML-Dateien, auch mehrere zusammen. Gleiche Spieler aus verschiedenen Dateien werden zusammengeführt.'), datei, h('div', { class: 'reihe', style: 'justify-content:center' }, knopf('Dateien auswählen', () => datei.click(), BRUECKE ? '' : 'stark'), knopf('Testdaten laden', () => ladeTestdaten())), h('p', { class: 'klein leise' }, 'Am wichtigsten ist eine große Spielersuche mit Spielern jeden Alters: Aus ihr lernt das Modell die Preise. Dazu kommt dein eigener Kader.')));
   }
-  if (!imp) teile.push(ordnerBlatt());
+  if (!imp && !BRUECKE) teile.push(ordnerBlatt(), spielBlatt());
   if (App.importe.length) {
     teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Gespeicherte Importe'), tabelle(['Datum im Spiel', 'Art', 'Dateien', { t: 'Spieler', z: 1 }, { t: 'Doppelte vereint', z: 1 }, ''], sortiereImporte(App.importe).reverse().map(i => [datumText(i.datum), i.typ === 'verein' ? 'Mein Verein' : 'Markt', i.dateien.join(', '), zahl(i.spieler != null ? i.spieler : i.saetze.length), zahl(i.doppelt || 0), h('button', { type: 'button', class: 'textknopf', onclick: () => loescheImport(i) }, 'Löschen')]))));
     teile.push(spaltenCheck());
@@ -2528,10 +2602,11 @@ async function nimmDateien(dateien) {
     catch (e) { console.error(e); fehler.push(d.name + ': ' + e.message); }
   }
   if (!tabs.length) { melde('Nichts gelesen. ' + fehler.join('; ')); return; }
-  const teile = imp ? null : teileNachArt(tabs); if (teile) { startImport(Object.assign(teile[0], { fehler, rest: teile.slice(1), nr: 1, von: teile.length })); return; }
+  if (!imp) tabs.splice(0, tabs.length, ...teileScoutIQ(tabs)); const datum = datumScoutIQ(tabs);
+  const teile = imp ? null : teileNachArt(tabs); if (teile) { startImport(Object.assign(teile[0], { datum, fehler, rest: teile.slice(1), nr: 1, von: teile.length })); return; }
   const vereine = {}; for (const t of tabs) { const s = t.spalten.find(q => q.feld === 'verein'); if (s) for (const z of t.zeilen) { const v = normName(z[s.nr] || ''); vereine[v] = (vereine[v] || 0) + 1; } }
   const n = tabs.reduce((a, t) => a + t.zeilen.length, 0), mein = vereine[normName(App.E.verein)] || 0;
-  startImport(Object.assign(imp || {}, { tabs, fehler, typ: imp && imp.typ || (mein > n * .6 || (n <= 60 && !Object.keys(vereine).length) ? 'verein' : 'markt') }));
+  startImport(Object.assign(imp || { datum }, { tabs, fehler, typ: imp && imp.typ || (mein > n * .6 || (n <= 60 && !Object.keys(vereine).length) ? 'verein' : 'markt') }));
 }
 function startImport(neu, leise) {
   const letzte = App.importe.filter(i => !i.test).map(i => i.datum).sort().pop();
@@ -2563,7 +2638,7 @@ function importDialog() {
     imp.tabs.map((t, ti) => {
       const pruef = t.spalten.filter(s => s.status === 'vorschlag' || s.status === 'unbekannt' || s.status === 'doppelt'), zeig = t.alle ? t.spalten : pruef, ok = t.spalten.filter(s => s.feld).length;
       return h('div', null, h('div', { class: 'kopfzeile', style: 'margin:10px 0 4px' }, h('h4', null, t.datei), h('span', { class: 'klein leise' }, ok + ' von ' + t.spalten.length + ' Spalten zugeordnet'), h('button', { type: 'button', class: 'textknopf klein', onclick: () => { t.alle = !t.alle; zeichne(); } }, t.alle ? 'Nur offene Spalten zeigen' : 'Alle Spalten zeigen')),
-        zeig.length ? tabelle(['Spalte in der Datei', 'Beispielwerte', 'Bedeutung', 'Erkannt'], zeig.map(s => [h('strong', null, s.kopf || '(ohne Kopf)'), h('span', { class: 'leise' }, s.proben.slice(0, 3).map(p => p.slice(0, 28)).join(' · ') || 'leer'), feldAuswahl(t, s, ti + '_' + s.nr), s.status === 'erkannt' ? h('span', { class: 'gut' }, 'automatisch') : s.status === 'gelernt' ? h('span', { class: 'gut' }, 'von dir') : s.status === 'vorschlag' ? h('span', { class: 'mittel' }, 'Vorschlag, bitte prüfen') : h('span', { class: 'leise' }, s.hinweis || 'unbekannt')])) : h('p', { class: 'gut klein' }, 'Alle Spalten wurden erkannt.'));
+        zeig.length ? tabelle(['Spalte in der Datei', 'Beispielwerte', 'Bedeutung', 'Erkannt'], zeig.map(s => [h('strong', null, s.kopf || '(ohne Kopf)'), h('span', { class: 'leise' }, s.proben.slice(0, 3).map(p => p.slice(0, 28)).join(' · ') || 'leer'), feldAuswahl(t, s, ti + '_' + s.nr), s.status === 'erkannt' ? h('span', { class: 'gut' }, 'automatisch') : s.status === 'gelernt' ? h('span', { class: 'gut' }, 'von dir') : s.status === 'egal' ? h('span', { class: 'leise' }, 'nicht nötig') : s.status === 'vorschlag' ? h('span', { class: 'mittel' }, 'Vorschlag, bitte prüfen') : h('span', { class: 'leise' }, s.hinweis || 'unbekannt')])) : h('p', { class: 'gut klein' }, t.spalten.some(s => s.status === 'egal') ? 'Datei von ScoutIQ erkannt. Alle nötigen Spalten sind zugeordnet. Attribute stehen in dieser Datei nicht.' : 'Alle Spalten wurden erkannt.'));
     }),
     ohneName.length ? h('p', { class: 'schlecht' }, 'In „' + ohneName.map(t => t.datei).join('“, „') + '“ fehlt die Spalte mit dem Spielernamen. Ordne sie oben zu.') : null,
     h('div', { class: 'reihe' }, h('button', { type: 'button', class: 'knopf stark', disabled: ohneName.length > 0, onclick: uebernimmImport }, 'Import übernehmen'), knopf(imp.rest && imp.rest.length ? 'Überspringen' : 'Abbrechen', () => { const a = imp; imp = null; if (a.rest && a.rest.length) return naechsterImport(a); if (a.fertig) fertigImport(a.fertig, a.bericht); else { zeichneKopf(); zeichne(); } })));
@@ -3228,7 +3303,7 @@ function verhandlungVerkauf(p, s) {
 function lernBlatt() {
   const L = App.lern, E = App.E, kopf = h('h3', null, 'Lernen aus deinem Spielstand'), b = (...k) => h('section', { class: 'blatt', id: 'lernen' }, kopf, ...k);
   if (!E.lernen) return b(h('p', null, 'Das Lernen ist ausgeschaltet. Es gelten die Startwerte.'), knopf('Einschalten', () => { E.lernen = true; sichereEinst(); rechne(); }));
-  if (!L || L.grund === 'import') return b(h('p', null, 'Noch nichts gelernt. Dafür brauche ich zwei Marktimporte mit mindestens fünf Monaten Abstand im Spiel, am besten einem Jahr. Exportiere einfach dieselbe Spielersuche später noch einmal.'), h('p', { class: 'leise' }, 'Dann prüfe ich, was ich damals vorhergesagt hätte und wie es wirklich kam, und passe die Annahmen an.'));
+  if (!L || L.grund === 'import') return b(h('p', null, 'Noch nichts gelernt. Dafür brauche ich zwei Marktimporte mit mindestens fünf Monaten Abstand im Spiel, am besten einem Jahr. ' + (BRUECKE ? 'Klicke dann einfach wieder auf „Aus dem Spiel laden“.' : 'Exportiere einfach dieselbe Spielersuche später noch einmal.') + ''), h('p', { class: 'leise' }, 'Dann prüfe ich, was ich damals vorhergesagt hätte und wie es wirklich kam, und passe die Annahmen an.'));
   if (L.grund === 'wenige') return b(h('p', null, 'Noch nichts gelernt: Nur ' + zahl(L.n) + ' bewertbare Spieler stehen in beiden Marktimporten, nötig sind ' + LERN_MIN + '. Verwende im FM jedes Mal dieselbe große Spielersuche.'));
   const zeit = L.paare.filter(q => q.n).map(q => datumText(q.von) + ' bis ' + datumText(q.bis)).join(', '), besser = L.fehlerNach < L.fehlerVor * .995, p = v => { const x = Math.exp(v) - 1; return Math.abs(x) < .005 ? '0 %' : prozentV(x); };
   const kacheln = h('div', { class: 'gitter3' }, kachel('Verglichene Spieler', zahl(L.n), zeit), kachel('Fehler ohne Lernen', prozent(L.fehlerVor), 'mittlere Abweichung der Vorhersage'), kachel('Fehler mit Lernen', prozent(L.fehlerNach), 'an Spielern gemessen, die beim Lernen fehlten'), kachel('Zum Vergleich', prozent(L.fehlerGleich), 'Fehler, wenn man nur den alten Wert fortschreibt'));
@@ -3291,12 +3366,14 @@ async function ladeAusOrdner(l) {
   if (d.length) await nimmDateien(d); else melde('Die Dateien sind nicht mehr da.');
 }
 /* Der Knopf oben: verbundener Ordner zuerst, sonst Dateien auswählen */
+const importZeichen = () => sv('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, sv('path', { d: 'M8 2v8M4.6 6.8L8 10.2l3.4-3.4M2.5 13.5h11', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
 function importKnopf() {
+  if (BRUECKE) return spielKnopf();
   const n = App.ordner ? ordnerNeu().length : 0;
   return h('button', { type: 'button', class: 'impknopf', id: 'importknopf', title: App.ordner ? 'Neue Exporte aus „' + App.ordner.name + '“ laden' : 'CSV- oder HTML-Dateien auswählen', onclick: () => {
     if (App.laeuft) { melde('Ich rechne noch, einen Moment.'); return; }
     if (imp) { gehe('daten'); return; } if (App.ordner) return holeNeue(); gehe('daten'); const f = $id('dateien'); if (f) f.click();
-  } }, sv('svg', { width: 16, height: 16, viewBox: '0 0 16 16', 'aria-hidden': 'true' }, sv('path', { d: 'M8 2v8M4.6 6.8L8 10.2l3.4-3.4M2.5 13.5h11', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })), 'Import', n ? h('span', { class: 'neuzahl' }, n + ' neu') : null);
+  } }, importZeichen(), 'Import', n ? h('span', { class: 'neuzahl' }, n + ' neu') : null);
 }
 function ordnerBlatt() {
   if (!KANN_ORDNER && !App.ordner) return h('p', { class: 'klein leise', id: 'ordner' }, 'Tipp: In Chrome oder Edge am PC kannst du den Export-Ordner verbinden. Dann holt der Knopf „Import“ neue Dateien selbst.');
@@ -3310,6 +3387,12 @@ function ordnerBlatt() {
 for (const e of ['focus', 'visibilitychange']) addEventListener(e, () => { if (!document.hidden && !App.laeuft) ordnerBlick(); });
 
 /* ---------- Kader und Markt auseinanderhalten, wenn mehrere Dateien zusammen kommen ---------- */
+/* Die CSV-Datei von ScoutIQ enthält alle Spieler auf einmal: eigenen Kader herauslösen */
+function teileScoutIQ(tabs) {
+  const mein = normName(App.E.verein);
+  return tabs.flatMap(t => { const s = istScoutIQ(t.spalten) && t.spalten.find(q => q.feld === 'verein'); if (!s) return [t]; const a = [], b = []; for (const z of t.zeilen) (normName(z[s.nr] || '') === mein ? a : b).push(z); return a.length && b.length ? [{ ...t, zeilen: a, spalten: t.spalten.map(q => ({ ...q })) }, { ...t, zeilen: b }] : [t]; });
+}
+const datumScoutIQ = tabs => tabs.map(t => (istScoutIQ(t.spalten) && /^scoutiq_(\d{4}-\d\d-\d\d)_/i.exec(t.datei) || [])[1]).filter(Boolean).sort().pop();
 function teileNachArt(tabs) {
   const mein = normName(App.E.verein), art = tabs.map(t => { const s = t.spalten.find(q => q.feld === 'verein'); if (!s) return null; let m = 0, n = 0; for (const z of t.zeilen) { const v = normName(z[s.nr] || ''); if (v) n++; if (v === mein) m++; } return !n ? null : m > t.zeilen.length * .6 ? 'verein' : 'markt'; });
   if (!art.includes('verein') || !art.includes('markt')) return null;
@@ -3317,6 +3400,63 @@ function teileNachArt(tabs) {
   const namen = t => { const s = t.spalten.find(q => q.feld === 'name'); return s ? t.zeilen.map(z => normName(z[s.nr] || '')) : []; }, kader = new Set(tabs.flatMap((t, i) => art[i] === 'verein' ? namen(t) : []));
   tabs.forEach((t, i) => { if (!art[i]) { const l = namen(t); art[i] = l.length && l.filter(n => kader.has(n)).length > l.length * .6 ? 'verein' : 'markt'; } });
   return ['verein', 'markt'].map(a => ({ typ: a, tabs: tabs.filter((t, i) => art[i] === a) }));
+}
+
+/* ===================================================================
+   21 · AUS DEM SPIEL LADEN: über Transferbuero.exe und ScoutIQ
+   Transferbuero.exe trägt beim Ausliefern der Seite einen Schlüssel ein. Als einfache Datei geöffnet, fehlt er
+   und das Programm arbeitet nur mit Dateien.
+   =================================================================== */
+const BRUECKE = (document.querySelector('meta[name=bruecke]') || {}).content || '';
+App.spiel = { laeuft: false, fehler: null };
+
+async function bruecke(art, was) {
+  let r; try { r = await fetch('/bruecke/' + was, { method: art, headers: { 'X-Bruecke': BRUECKE } }); } catch (e) { throw Object.assign(new Error('Das Programm Transferbüro läuft nicht mehr.'), { hinweis: 'Starte Transferbuero.exe noch einmal. Deine Daten bleiben erhalten.' }); }
+  const j = await r.json(); if (!r.ok) throw new Error(j.fehler || 'Fehler ' + r.status); return j;
+}
+if (BRUECKE) setInterval(() => bruecke('POST', 'leben').catch(() => {}), 3e4);
+
+/* ---------- Ablauf ---------- */
+function spielFortschritt(text, anteil) {
+  let b = $id('spiellade'); if (text == null) { if (b) b.remove(); return; }
+  if (!b) document.body.append(b = h('div', { id: 'spiellade', role: 'status' }, h('span'), h('div', { class: 'spielbalken' }, h('i'))));
+  b.firstChild.textContent = text + (anteil >= 0 ? ' · ' + Math.round(anteil * 100) + ' %' : ' …'); b.lastChild.classList.toggle('offen', !(anteil >= 0)); b.querySelector('i').style.width = anteil >= 0 ? Math.round(anteil * 100) + '%' : '';
+}
+async function ladeAusSpiel() {
+  const S = App.spiel; if (S.laeuft) return; if (App.laeuft) { melde('Ich rechne noch, einen Moment.'); return; }
+  S.laeuft = true; S.fehler = null; schliesse(); zeichneKopf(); if (App.ansicht === 'daten') zeichne(); spielFortschritt('Verbinde', -1);
+  try {
+    await bruecke('POST', 'laden').catch(e => { if (!/schon geladen/.test(e.message)) throw e; });
+    for (;;) { await new Promise(r => setTimeout(r, 350)); const s = await bruecke('GET', 'stand'); if (s.laeuft) { spielFortschritt(s.text, s.anteil); continue; } if (s.fehler) throw Object.assign(new Error(s.fehler), { hinweis: s.hinweis, details: s.details }); break; }
+    spielFortschritt('Übernehme die Spieler', -1); await uebernimmSpiel(ausScoutIQ(await bruecke('GET', 'spieler'), { umfang: App.E.spielUmfang, jugend: App.E.spielJugend }));
+  } catch (e) { console.warn(e); S.fehler = { text: e.message, hinweis: e.hinweis, details: (e.details || []).filter(d => !/^Status /.test(d)) }; }
+  S.laeuft = false; spielFortschritt(null); zeichneKopf(); if (S.fehler) gehe('daten'); else if (App.ansicht === 'daten') zeichne();
+}
+async function uebernimmSpiel(d) {
+  const spaeter = App.importe.filter(i => !i.test && i.datum > d.datum);
+  if (spaeter.length) { if (!confirm('Im Spiel ist der ' + datumText(d.datum) + '. Du hast aber schon ' + (spaeter.length === 1 ? 'einen Import' : spaeter.length + ' Importe') + ' mit späterem Datum, wohl aus einem anderen Spielstand. ' + (spaeter.length === 1 ? 'Diesen' : 'Diese') + ' löschen und den jetzigen Stand laden?')) { melde('Nichts geändert.'); return; } }
+  if (hatTest()) await loescheTestdaten(true);
+  const E = App.E, w = [], jetzt = new Date().toISOString(), neu = (typ, saetze, k) => ({ id: Date.now().toString(36) + k, spiel: true, typ, datum: d.datum, erstellt: jetzt, dateien: ['Aus dem Spiel'], quellen: [], saetze });
+  if (d.verein && d.verein !== E.verein) { E.verein = d.verein; w.push('Verein: ' + d.verein); } if (d.liga && d.liga !== E.liga) { E.liga = d.liga; w.push('Liga: ' + d.liga); } sichereEinst();
+  if (!d.kader.length) w.push('dein Verein wurde nicht erkannt, lade den Kader als Datei'); if (d.jugend) w.push(d.jugend === 1 ? 'ein Jugendspieler weggelassen' : zahl(d.jugend) + ' Jugendspieler weggelassen');
+  if (!d.attribute) w.push('ohne Attribute, weil ScoutIQ sie bei dieser Spielversion nicht liest');
+  const fertig = [d.kader.length ? neu('verein', d.kader, 'k') : null, d.markt.length ? neu('markt', d.markt, 'm') : null].filter(Boolean), weg = new Set(spaeter.concat(App.importe.filter(i => i.spiel && i.datum === d.datum)));
+  App.importe = App.importe.filter(i => !weg.has(i)).concat(fertig); for (const i of ueberzaehlig(App.importe)) weg.add(i); App.importe = App.importe.filter(i => !weg.has(i));
+  let ok = true; for (const i of fertig) if (!await Speicher.schreib('imp:' + i.id, i)) ok = false; for (const i of weg) await Speicher.loesche('imp:' + i.id); if (!ok) w.push('nicht dauerhaft gespeichert');
+  App.spiel.zuletzt = { datum: d.datum, gesamt: d.gesamt, warnungen: d.warnungen }; if (App.ansicht === 'daten') App.ansicht = 'kaufen'; await fertigImport(fertig, w);
+}
+
+/* ---------- Oberfläche ---------- */
+function spielKnopf() { return h('button', { type: 'button', class: 'impknopf', id: 'spielknopf', disabled: App.spiel.laeuft, onclick: ladeAusSpiel }, importZeichen(), App.spiel.laeuft ? 'Lädt …' : 'Aus dem Spiel laden'); }
+function spielBlatt() {
+  if (!BRUECKE) return h('p', { class: 'klein leise', id: 'spiel' }, 'Direkt aus dem laufenden Spiel laden geht am Windows-PC mit Transferbuero.exe und ScoutIQ. In dieser Datei hier importierst du Tabellen.');
+  const S = App.spiel, E = App.E, f = S.fehler, z = S.zuletzt;
+  return h('section', { class: 'blatt', id: 'spiel' }, h('h2', null, 'Direkt aus dem Spiel'), h('p', { class: 'leise' }, 'Starte den Football Manager, lade deinen Spielstand und klicke auf den Knopf. ScoutIQ liest die Spieler aus, verändert im Spiel aber nichts.'),
+    f ? h('div', { class: 'warn', id: 'spielfehler' }, zeichen('warn', 'var(--schlecht)'), h('div', null, h('strong', null, f.text), f.hinweis ? h('p', null, f.hinweis) : null, f.details && f.details.length ? h('p', { class: 'klein leise' }, f.details.join(' · ')) : null)) : null,
+    h('div', { class: 'reihe' }, h('button', { type: 'button', class: 'knopf stark', disabled: S.laeuft, onclick: ladeAusSpiel }, S.laeuft ? 'Lädt …' : 'Aus dem Spiel laden')),
+    h('div', { class: 'gitter2' }, feldBox('Wie viele Spieler vom Markt?', auswahl('spielumfang', [[10000, '10.000 (schnell)'], [20000, '20.000'], [40000, '40.000'], [0, 'Alle (langsam)']], E.spielUmfang, v => { E.spielUmfang = +v; sichereEinst(); }), 'Gewählt werden die besten Spieler jedes Jahrgangs. Mehr Spieler machen das Rechnen langsamer.'),
+      h('label', { class: 'schalter' }, h('input', { type: 'checkbox', id: 'spieljugend', checked: E.spielJugend, onchange: e => { E.spielJugend = e.target.checked; sichereEinst(); } }), 'Meine Jugendmannschaften zum Kader zählen')),
+    z ? h('p', { class: 'klein leise' }, 'Zuletzt geladen: Stand ' + datumText(z.datum) + ', ' + zahl(z.gesamt) + ' Spieler im Spiel.' + (z.warnungen.length ? ' ScoutIQ meldet: ' + z.warnungen.join(' · ') : '')) : null);
 }
 
 for (const l of LIGEN) $id('ligen').append(h('option', { value: l[0] }));
