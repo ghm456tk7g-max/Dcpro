@@ -19,6 +19,8 @@ const Speicher = (() => {
     async lies(k) { if (!db) return undefined; try { return await tx('readonly', s => s.get(k)); } catch (e) { return undefined; } },
     async schluessel() { if (!db) return []; return tx('readonly', s => s.getAllKeys()); },
     async schreib(k, w) { if (!db) return false; try { await tx('readwrite', s => s.put(w, k)); return true; } catch (e) { defekt = true; return false; } },
+    /* für Dinge, die nicht jeder Browser speichern kann: Misserfolg ist hier kein Defekt */
+    async versuch(k, w) { if (!db) return false; try { await tx('readwrite', s => s.put(w, k)); return true; } catch (e) { return false; } },
     async loesche(k) { if (!db) return; await tx('readwrite', s => s.delete(k)); },
     async leere() { if (!db) return; await tx('readwrite', s => s.clear()); }
   };

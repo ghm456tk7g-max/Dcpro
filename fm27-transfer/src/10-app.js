@@ -17,7 +17,7 @@ async function start() {
   App.buch = await Speicher.lies('buch') || []; App.deals = await Speicher.lies('deals') || {}; App.merk = await Speicher.lies('merk') || {}; App.lern = await Speicher.lies('lern') || null;
   for (const k of await Speicher.schluessel()) if (String(k).startsWith('imp:')) { const i = await Speicher.lies(k); if (i) App.importe.push(i); }
   if (App.importe.length) App.ansicht = 'kaufen';
-  zeichneKopf(); zeichne(); if (App.importe.length) await rechne(true);
+  zeichneKopf(); zeichne(); if (App.importe.length) await rechne(true); await ordnerStart();
 }
 const sichereEinst = () => Speicher.schreib('einst', App.E);
 const sichereBuch = () => Speicher.schreib('buch', App.buch);
@@ -54,7 +54,7 @@ function zeichneKopf() {
   const E = App.E, K = App.K, st = App.db.stichtag, k = $id('kopf'); leere(k);
   const kw = K && !K.leer ? K.eigene.reduce((a, p) => a + (p.$.wert || 0), 0) : null, b = buchSumme();
   k.append(h('div', { class: 'oben' },
-    h('div', null, h('h1', null, E.verein + ' · Transferbüro'), h('p', { class: 'unter' }, st ? E.liga + ' · Datenstand ' + datumText(st) + ' · ' + zahl(App.db.spieler.length) + ' Spieler' : E.liga + ' · noch keine Daten')),
+    h('div', null, h('h1', null, E.verein + ' · Transferbüro'), h('p', { class: 'unter' }, st ? E.liga + ' · Datenstand ' + datumText(st) + ' · ' + zahl(App.db.spieler.length) + ' Spieler' : E.liga + ' · noch keine Daten')), importKnopf(),
     h('div', { class: 'kennz' }, [['Transferbudget', geld(E.transferbudget)], ['Gehalt frei', K && !K.leer ? gehaltText(K.gehaltFrei) : gehaltText(E.gehaltsbudget)], ['Kaderwert', kw ? geld(kw) : '–'], ['Gewinn im Handelsbuch', b.n ? geldV(b.ohne) : '–']].map(([n, w]) => h('div', null, h('span', null, n), h('b', null, w))))),
     h('nav', { class: 'haupt', 'aria-label': 'Bereiche' }, ANSICHTEN.map(([v, t]) => h('button', { type: 'button', 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, t))));
   const l = $id('hinweise'); leere(l);
@@ -81,29 +81,34 @@ function ansichtDaten() {
     const datei = h('input', { type: 'file', id: 'dateien', multiple: true, accept: '.csv,.html,.htm,.txt', style: 'display:none', onchange: e => nimmDateien([...e.target.files]) });
     teile.push(h('section', { class: 'ablage', id: 'ablage' }, h('h2', null, 'FM-Tabellen hierher ziehen'), h('p', { class: 'leise' }, 'CSV- und HTML-Dateien, auch mehrere zusammen. Gleiche Spieler aus verschiedenen Dateien werden zusammengeführt.'), datei, h('div', { class: 'reihe', style: 'justify-content:center' }, knopf('Dateien auswählen', () => datei.click(), 'stark'), knopf('Testdaten laden', () => ladeTestdaten())), h('p', { class: 'klein leise' }, 'Am wichtigsten ist eine große Spielersuche mit Spielern jeden Alters: Aus ihr lernt das Modell die Preise. Dazu kommt dein eigener Kader.')));
   }
+  if (!imp) teile.push(ordnerBlatt());
   if (App.importe.length) {
     teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Gespeicherte Importe'), tabelle(['Datum im Spiel', 'Art', 'Dateien', { t: 'Spieler', z: 1 }, { t: 'Doppelte vereint', z: 1 }, ''], sortiereImporte(App.importe).reverse().map(i => [datumText(i.datum), i.typ === 'verein' ? 'Mein Verein' : 'Markt', i.dateien.join(', '), zahl(i.spieler != null ? i.spieler : i.saetze.length), zahl(i.doppelt || 0), h('button', { type: 'button', class: 'textknopf', onclick: () => loescheImport(i) }, 'Löschen')]))));
     teile.push(spaltenCheck());
   }
   const lader = h('input', { type: 'file', id: 'sicherung', accept: '.json', style: 'display:none', onchange: e => e.target.files[0] && ladeSicherung(e.target.files[0]) });
-  teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Sicherung'), h('p', { class: 'leise' }, 'Alles liegt nur in diesem Browser. Eine Sicherungsdatei schützt dich, wenn du den Browser wechselst oder seine Daten löschst.'), h('div', { class: 'reihe' }, knopf('Sicherung speichern', speichereSicherung), knopf('Sicherung laden', () => lader.click()), lader, App.importe.length || App.buch.length ? knopf('Alles löschen', async () => { if (!confirm('Alle Importe, das Handelsbuch und die Einstellungen in diesem Browser löschen?')) return; await Speicher.leere(); App.importe = []; App.buch = []; App.deals = {}; App.merk = {}; App.lern = null; App.plan.verkauf = []; App.verh.clear(); App.E = mitStandard(); App.K = null; App.db = { spieler: [], stichtag: null }; zeichneKopf(); zeichne(); }) : null)));
+  teile.push(h('section', { class: 'blatt' }, h('h3', null, 'Sicherung'), h('p', { class: 'leise' }, 'Alles liegt nur in diesem Browser. Eine Sicherungsdatei schützt dich, wenn du den Browser wechselst oder seine Daten löschst.'), h('div', { class: 'reihe' }, knopf('Sicherung speichern', speichereSicherung), knopf('Sicherung laden', () => lader.click()), lader, App.importe.length || App.buch.length ? knopf('Alles löschen', async () => { if (!confirm('Alle Importe, das Handelsbuch und die Einstellungen in diesem Browser löschen?')) return; await Speicher.leere(); App.ordner = null; App.ordnerListe = null; App.importe = []; App.buch = []; App.deals = {}; App.merk = {}; App.lern = null; App.plan.verkauf = []; App.verh.clear(); App.E = mitStandard(); App.K = null; App.db = { spieler: [], stichtag: null }; zeichneKopf(); zeichne(); }) : null)));
   return teile;
 }
 async function nimmDateien(dateien) {
   const gut = dateien.filter(d => /\.(csv|html?|txt|json)$/i.test(d.name)); if (!gut.length) { melde('Bitte CSV- oder HTML-Dateien verwenden.'); return; }
   const js = gut.find(d => /\.json$/i.test(d.name)); if (js) return ladeSicherung(js);
   melde('Lese ' + gut.length + (gut.length === 1 ? ' Datei …' : ' Dateien …')); await new Promise(r => setTimeout(r, 30));
-  const tabs = imp ? imp.tabs : [], fehler = [];
+  schliesse(); const tabs = imp ? imp.tabs : [], fehler = [];
   for (const d of gut) {
-    try { const t = leseDatei(d.name, dekodiere(await d.arrayBuffer()), App.E.spalten); if (!t.length) fehler.push(d.name + ': keine Tabelle gefunden'); tabs.push(...t); }
+    try { const t = leseDatei(d.name, dekodiere(await d.arrayBuffer()), App.E.spalten); if (!t.length) fehler.push(d.name + ': keine Tabelle gefunden'); for (const q of t) q.quelle = { name: d.name, zeit: d.lastModified || 0 }; tabs.push(...t); }
     catch (e) { console.error(e); fehler.push(d.name + ': ' + e.message); }
   }
   if (!tabs.length) { melde('Nichts gelesen. ' + fehler.join('; ')); return; }
+  const teile = imp ? null : teileNachArt(tabs); if (teile) { startImport(Object.assign(teile[0], { fehler, rest: teile.slice(1), nr: 1, von: teile.length })); return; }
   const vereine = {}; for (const t of tabs) { const s = t.spalten.find(q => q.feld === 'verein'); if (s) for (const z of t.zeilen) { const v = normName(z[s.nr] || ''); vereine[v] = (vereine[v] || 0) + 1; } }
   const n = tabs.reduce((a, t) => a + t.zeilen.length, 0), mein = vereine[normName(App.E.verein)] || 0;
+  startImport(Object.assign(imp || {}, { tabs, fehler, typ: imp && imp.typ || (mein > n * .6 || (n <= 60 && !Object.keys(vereine).length) ? 'verein' : 'markt') }));
+}
+function startImport(neu, leise) {
   const letzte = App.importe.filter(i => !i.test).map(i => i.datum).sort().pop();
-  imp = Object.assign(imp || {}, { tabs, fehler, typ: imp && imp.typ || (mein > n * .6 || (n <= 60 && !Object.keys(vereine).length) ? 'verein' : 'markt'), datum: imp && imp.datum || letzte || '2026-07-01', alle: false });
-  schaetzeDatum(); App.ansicht = 'daten'; zeichneKopf(); zeichne(); const m = $id('meldung'); if (m) m.remove();
+  imp = Object.assign(neu, { datum: neu.datum || letzte || '2026-07-01', alle: false });
+  schaetzeDatum(); App.ansicht = 'daten'; zeichneKopf(); zeichne(); scrollTo(0, 0); const m = $id('meldung'); if (m && !leise) m.remove();
 }
 function schaetzeDatum() {
   const s = []; for (const t of imp.tabs) { if (!t.spalten.some(q => q.feld === 'geb') || !t.spalten.some(q => q.feld === 'alter' || q.feld === 'geb')) continue; s.push(...zuDatensaetzen({ ...t, spalten: t.spalten.filter(q => ['name', 'geb', 'alter'].includes(q.feld)), zeilen: t.zeilen.slice(0, 3000) }, App.E).saetze); }
@@ -121,7 +126,7 @@ function importDialog() {
   const ohneName = imp.tabs.filter(t => !t.spalten.some(s => s.feld === 'name')), q = imp.schaetzung;
   const liga = imp.typ === 'markt' && imp.tabs.some(t => !t.spalten.some(s => s.feld === 'liga'));
   const wichtig = [['wert', 'Marktwert'], ['alter', 'Alter'], ['pos', 'Position'], ['min', 'Minuten'], ['gehalt', 'Gehalt'], ['vertrag', 'Vertragsende'], ['liga', 'Liga']].filter(([k]) => !felder.has(k) && !(k === 'alter' && felder.has('geb')) && !(k === 'min' && felder.has('einsaetze')) && !(k === 'liga' && imp.typ === 'verein'));
-  return h('section', { class: 'blatt' }, h('div', { class: 'kopfzeile' }, h('h2', null, 'Import prüfen'), h('span', { class: 'leise' }, zahl(n) + ' Zeilen aus ' + imp.tabs.length + (imp.tabs.length === 1 ? ' Tabelle' : ' Tabellen'))),
+  return h('section', { class: 'blatt' }, h('div', { class: 'kopfzeile' }, h('h2', null, imp.von > 1 ? 'Import prüfen, ' + imp.nr + ' von ' + imp.von + ': ' + (imp.typ === 'verein' ? 'dein Kader' : 'der Markt') : 'Import prüfen'), h('span', { class: 'leise' }, zahl(n) + ' Zeilen aus ' + imp.tabs.length + (imp.tabs.length === 1 ? ' Tabelle' : ' Tabellen'))),
     imp.fehler.length ? h('p', { class: 'schlecht' }, 'Nicht gelesen: ' + imp.fehler.join('; ')) : null,
     h('div', { class: 'gitter2' }, h('div', { class: 'feld' }, h('span', null, 'Was importierst du?'), segment([['markt', 'Markt'], ['verein', 'Mein Verein']], imp.typ, v => { imp.typ = v; zeichne(); }, 'Art des Imports'), h('small', null, imp.typ === 'verein' ? 'Diese Spieler bilden ab jetzt deinen Kader bei ' + E.verein + '.' : 'Spieler anderer Vereine: Kaufkandidaten und Vergleichsgruppe.')),
       feldBox('Datum im Spiel', h('input', { type: 'date', id: 'impdatum', value: imp.datum, onchange: e => { if (e.target.value) { imp.datum = e.target.value; imp.datumFest = true; zeichne(); } } }), q ? (imp.datum >= q.von && imp.datum <= q.bis ? 'Passt zu Alter und Geburtsdaten im Import.' : 'Achtung: Alter und Geburtsdaten passen zu ' + datumText(q.von) + ' bis ' + datumText(q.bis) + '.') : 'Bitte prüfen: Davon hängen Alter und Restlaufzeit der Verträge ab.')),
@@ -133,19 +138,28 @@ function importDialog() {
         zeig.length ? tabelle(['Spalte in der Datei', 'Beispielwerte', 'Bedeutung', 'Erkannt'], zeig.map(s => [h('strong', null, s.kopf || '(ohne Kopf)'), h('span', { class: 'leise' }, s.proben.slice(0, 3).map(p => p.slice(0, 28)).join(' · ') || 'leer'), feldAuswahl(t, s, ti + '_' + s.nr), s.status === 'erkannt' ? h('span', { class: 'gut' }, 'automatisch') : s.status === 'gelernt' ? h('span', { class: 'gut' }, 'von dir') : s.status === 'vorschlag' ? h('span', { class: 'mittel' }, 'Vorschlag, bitte prüfen') : h('span', { class: 'leise' }, s.hinweis || 'unbekannt')])) : h('p', { class: 'gut klein' }, 'Alle Spalten wurden erkannt.'));
     }),
     ohneName.length ? h('p', { class: 'schlecht' }, 'In „' + ohneName.map(t => t.datei).join('“, „') + '“ fehlt die Spalte mit dem Spielernamen. Ordne sie oben zu.') : null,
-    h('div', { class: 'reihe' }, h('button', { type: 'button', class: 'knopf stark', disabled: ohneName.length > 0, onclick: uebernimmImport }, 'Import übernehmen'), knopf('Abbrechen', () => { imp = null; zeichne(); })));
+    h('div', { class: 'reihe' }, h('button', { type: 'button', class: 'knopf stark', disabled: ohneName.length > 0, onclick: uebernimmImport }, 'Import übernehmen'), knopf(imp.rest && imp.rest.length ? 'Überspringen' : 'Abbrechen', () => { const a = imp; imp = null; if (a.rest && a.rest.length) return naechsterImport(a); if (a.fertig) fertigImport(a.fertig, a.bericht); else { zeichneKopf(); zeichne(); } })));
 }
 async function uebernimmImport() {
   const E = App.E, saetze = [], unl = {}, waehr = {}; let ohne = 0, excel = 0;
   for (const t of imp.tabs) { t.liga = imp.typ === 'verein' ? E.liga : imp.liga || ''; const r = zuDatensaetzen(t, E); for (const s of r.saetze) saetze.push(s); ohne += r.ohneName; excel += r.excel; for (const k in r.unlesbar) { unl[k] = unl[k] || { n: 0, bsp: r.unlesbar[k].bsp }; unl[k].n += r.unlesbar[k].n; } for (const w in r.waehr) waehr[w] = (waehr[w] || 0) + r.waehr[w]; }
   if (!saetze.length) { melde('Keine Spieler gefunden.'); return; }
-  const neu = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), typ: imp.typ, datum: imp.datum, erstellt: new Date().toISOString(), dateien: imp.tabs.map(t => t.datei), saetze };
+  const neu = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), typ: imp.typ, datum: imp.datum, erstellt: new Date().toISOString(), dateien: imp.tabs.map(t => t.datei), quellen: imp.tabs.map(t => t.quelle).filter(Boolean), saetze };
   if (hatTest()) await loescheTestdaten(true);
-  App.importe.push(neu); const ok = await Speicher.schreib('imp:' + neu.id, neu); imp = null;
+  App.importe.push(neu); const ok = await Speicher.schreib('imp:' + neu.id, neu), a = imp, w = a.bericht || [], fertig = (a.fertig || []).concat(neu); imp = null;
+  const u = Object.entries(unl); if (u.length) w.push('nicht lesbar: ' + u.slice(0, 3).map(([k, v]) => FELD[k].name + ' (' + v.n + '×, z. B. „' + v.bsp + '“)').join(', ')); if (excel) w.push(excel + ' von Excel verfälschte Spannen repariert');
+  const fremd = Object.keys(waehr).filter(q => q !== '€'); if (fremd.length) w.push('Achtung: Beträge in ' + fremd.join(' und ') + '. Stelle den FM auf Euro um'); if (!ok && !Speicher.defekt) w.push('nicht dauerhaft gespeichert');
+  /* Kommt noch ein Teil (erst Kader, dann Markt), wird erst am Ende gerechnet */
+  if (a.rest && a.rest.length) return naechsterImport(Object.assign(a, { fertig, bericht: w }));
+  await fertigImport(fertig, w);
+}
+function naechsterImport(a) {
+  startImport(Object.assign(a.rest[0], { fehler: [], rest: a.rest.slice(1), nr: a.nr + 1, von: a.von, datum: a.datum, datumFest: a.datumFest, fertig: a.fertig, bericht: a.bericht }));
+}
+async function fertigImport(fertig, w) {
   App.bericht = null; await rechne(true);
-  const t = [zahl(neu.spieler) + ' Spieler übernommen']; if (neu.doppelt) t.push(zahl(neu.doppelt) + ' doppelte Einträge vereint');
-  const u = Object.entries(unl); if (u.length) t.push('nicht lesbar: ' + u.slice(0, 3).map(([k, v]) => FELD[k].name + ' (' + v.n + '×, z. B. „' + v.bsp + '“)').join(', ')); if (excel) t.push(excel + ' von Excel verfälschte Spannen repariert');
-  const fremd = Object.keys(waehr).filter(w => w !== '€'); if (fremd.length) t.push('Achtung: Beträge in ' + fremd.join(' und ') + '. Stelle den FM auf Euro um'); if (!ok && !Speicher.defekt) t.push('nicht dauerhaft gespeichert');
+  const t = [fertig.length > 1 ? fertig.map(i => (i.typ === 'verein' ? 'Kader' : 'Markt') + ': ' + zahl(i.spieler) + ' Spieler').join(', ') + ' übernommen' : zahl(fertig[0].spieler) + ' Spieler übernommen'];
+  const dop = fertig.reduce((s, i) => s + (i.doppelt || 0), 0); if (dop) t.push(zahl(dop) + ' doppelte Einträge vereint'); t.push(...w);
   const mm = merkNeu(); if (mm) t.push(mm === 1 ? 'eine Meldung auf deiner Merkliste' : mm + ' Meldungen auf deiner Merkliste');
   zeichneKopf(); zeichne(); melde(t.join(' · ') + '.');
 }
@@ -165,7 +179,7 @@ async function ladeSicherung(datei) {
   let d; try { d = JSON.parse(await datei.text()); } catch (e) { d = null; }
   if (!d || d.programm !== 'FM27-Transfer' || !Array.isArray(d.importe)) { melde('Das ist keine Sicherung dieses Programms.'); return; }
   if ((App.importe.length || App.buch.length) && !confirm('Die Sicherung ersetzt alle jetzigen Daten. Fortfahren?')) return;
-  await Speicher.leere(); App.E = mitStandard(d.einst); anzeigeEinheit = App.E.gehaltEinheit; App.importe = d.importe; App.buch = d.buch || []; App.deals = d.deals || {}; App.merk = d.merk || {}; App.lern = null; App.plan.verkauf = []; App.verh.clear(); imp = null;
+  await Speicher.leere(); if (App.ordner) Speicher.versuch('ordner', App.ordner); App.E = mitStandard(d.einst); anzeigeEinheit = App.E.gehaltEinheit; App.importe = d.importe; App.buch = d.buch || []; App.deals = d.deals || {}; App.merk = d.merk || {}; App.lern = null; App.plan.verkauf = []; App.verh.clear(); imp = null;
   sichereEinst(); sichereBuch(); Speicher.schreib('deals', App.deals); sichereMerk(); for (const i of App.importe) await Speicher.schreib('imp:' + i.id, i);
   App.K = null; App.db = { spieler: [], stichtag: null }; await rechne(true); melde('Sicherung geladen: ' + App.importe.length + ' Importe, ' + App.buch.length + ' Geschäfte.');
 }

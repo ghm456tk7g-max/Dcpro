@@ -36,6 +36,9 @@ a{color:var(--link)}
 .kopf{background:var(--petrol);color:var(--aufPetrol);padding:14px max(16px,calc((100vw - 1360px)/2)) 0}
 .kopf .oben{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;justify-content:space-between}
 .kopf h1{font:600 30px/1.05 var(--ziffer);letter-spacing:-.015em}
+.impknopf{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border:0;border-radius:8px;background:#fff;color:var(--petrol);font:600 16px/1 var(--ziffer);cursor:pointer;margin-right:auto}
+.impknopf:hover{background:#dcecee}.impknopf:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.neuzahl{background:var(--petrol);color:#fff;border-radius:99px;padding:4px 9px;font-size:13px}
 .kopf .unter{color:var(--aufPetrol2);font-size:13px;margin-top:3px}
 .kennz{display:flex;gap:26px;flex-wrap:wrap}
 .kennz div{display:flex;flex-direction:column-reverse}

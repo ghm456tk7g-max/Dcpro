@@ -87,6 +87,52 @@ async function ansichten(b, name, opt) {
   await p.evaluate(() => schliesse()); wahr(name + ' ohne Fehler in der Konsole', p.konsole.length === 0, p.konsole.slice(0, 4).join(' || ')); await p.context().close();
 }
 
+/* Import-Knopf und verbundener Ordner. Der Ordner ist ein echter Ordner im Browserspeicher, dafür braucht es http statt file */
+async function ordner(b) {
+  /* Ohne Ordner: der Knopf öffnet auf jeder Seite die Dateiauswahl, auch am Handy */
+  for (const opt of [undefined, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]) {
+    const p = await seite(b, opt), n = opt ? 'Handy: ' : ''; await p.evaluate(() => gehe('einst')); wahr(n + 'Import-Knopf überall sichtbar', await p.isVisible('#importknopf'));
+    const [wahl] = await Promise.all([p.waitForEvent('filechooser', { timeout: 5000 }), p.click('#importknopf')]); wahr(n + 'Mehrere Dateien auf einmal', wahl.isMultiple());
+    await wahl.setFiles([bsp('Attribute'), bsp('Kader_Telstar_2027'), bsp('Statistik')]); await p.waitForSelector('#impdatum');
+    const t = await text(p, '#haupt'); wahr(n + 'Kader und Markt getrennt, Kader zuerst', t.includes('1 von 2: dein Kader') && t.includes('aus 1 Tabelle'), t.slice(0, 120)); wahr(n + 'Kopf passt in die Breite', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await p.fill('#impdatum', '2027-07-01'); await p.dispatchEvent('#impdatum', 'change'); await p.click('text=Import übernehmen'); await p.waitForFunction(() => imp && imp.nr === 2);
+    const t2 = await text(p, '#haupt'); wahr(n + 'Danach der Markt mit demselben Datum', t2.includes('2 von 2: der Markt') && t2.includes('aus 2 Tabellen') && await p.$eval('#impdatum', e => e.value) === '2027-07-01', t2.slice(0, 120));
+    await p.click('text=Import übernehmen'); await fertig(p); await p.waitForSelector('#meldung'); const m = await text(p, '#meldung'); wahr(n + 'Meldung nennt beide Teile', m.includes('Kader: 26 Spieler, Markt: 1.500 Spieler übernommen'), m);
+    wahr(n + 'Beide Teile richtig eingeordnet', await p.evaluate(() => App.importe.map(i => i.typ).join() === 'verein,markt' && App.K.eigene.length === 26 && App.K.markt.length === 1500));
+    /* Zweiten Teil überspringen: der erste zählt trotzdem */
+    await p.evaluate(() => gehe('daten')); await p.setInputFiles('#dateien', [bsp('Kader_Telstar_2026'), bsp('Markt_2026')]); await p.waitForSelector('#impdatum'); await p.click('text=Import übernehmen'); await p.waitForFunction(() => imp && imp.nr === 2); await p.click('text=Abbrechen'); await fertig(p); wahr(n + 'Zweiter Teil abgebrochen, Kader bleibt', await p.evaluate(() => App.importe.length === 3 && App.K.eigene.length === 26));
+    wahr(n + 'Import-Knopf ohne Fehler in der Konsole', p.konsole.length === 0, p.konsole.join(' || ')); await p.context().close();
+  }
+  const s = require('http').createServer((q, a) => { a.setHeader('content-type', 'text/html; charset=utf-8'); a.end(q.url === '/' ? fs.readFileSync(DATEI.slice(7)) : ''); }); await new Promise(r => s.listen(0, '127.0.0.1', r));
+  const c = await b.newContext({ viewport: { width: 1280, height: 900 } }), p = await c.newPage(), konsole = []; p.on('pageerror', e => konsole.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon/.test(m.text())) konsole.push(m.text()); }); p.on('dialog', d => d.accept());
+  await p.addInitScript(() => { window.testOrdner = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('FM View Exporter', { create: true }); window.showDirectoryPicker = window.testOrdner; });
+  await p.goto('http://127.0.0.1:' + s.address().port + '/'); await p.waitForSelector('#haupt section');
+  const leg = (name, inhalt, unter) => p.evaluate(async ([n, i, u]) => { let o = await testOrdner(); if (u) o = await o.getDirectoryHandle(u, { create: true }); const w = await (await o.getFileHandle(n, { create: true })).createWritable(); await w.write(i); await w.close(); }, [name, inhalt, unter]);
+  const lies = n => fs.readFileSync(bsp(n), 'utf8'), nimm = async () => { await p.waitForSelector('#impdatum'); await p.click('text=Import übernehmen'); };
+  await p.click('text=Export-Ordner verbinden'); await p.waitForSelector('text=Verbundener Ordner'); wahr('Leerer Ordner: klare Meldung', (await text(p, '#meldung')).includes('noch keine CSV'));
+  await leg('squad_20270701_100000.csv', lies('Kader_Telstar_2027')); await leg('squad_20270701_100000.html', '<table><tr><th>Name</th></tr><tr><td>Falsch</td></tr></table>'); await leg('search_20270701_100100.html', lies('Attribute'), 'Exports HTML'); await leg('notiz.pdf', 'x');
+  await p.evaluate(() => ordnerBlick()); await p.waitForSelector('.neuzahl'); wahr('Knopf zählt neue Dateien, CSV und HTML nur einmal', (await text(p, '#importknopf')).includes('2 neu'), await text(p, '#importknopf'));
+  await p.evaluate(() => gehe('modell')); await p.click('#importknopf'); await nimm(); await p.waitForFunction(() => imp && imp.nr === 2); await nimm(); await fertig(p);
+  wahr('Ein Klick lädt Kader und Markt aus dem Ordner', await p.evaluate(() => App.K.eigene.length === 26 && App.K.markt.length > 1000 && !App.K.spieler.some(q => q.name === 'Falsch'))); wahr('Danach ist nichts mehr neu', !(await p.$('.neuzahl')));
+  await p.click('#importknopf'); await p.waitForFunction(() => /Keine neuen Exporte/.test(($id('meldung') || {}).textContent)); wahr('Zweiter Klick importiert nichts doppelt', await p.evaluate(() => !imp && App.importe.length === 2));
+  /* Neu laden: Ordner bleibt verbunden, neue Datei wird erkannt, auch eine überschriebene */
+  await p.reload(); await p.waitForFunction(() => { try { return App.K && !App.laeuft && App.ordnerListe; } catch (e) { return false; } }, null, { timeout: 90000 }); wahr('Ordner nach dem Neuladen noch verbunden', await p.evaluate(() => App.ordner.name === 'FM View Exporter' && !Speicher.defekt) && !(await p.$('.neuzahl')));
+  await leg('squad_20270701_100000.csv', lies('Kader_Telstar_2027')); await p.evaluate(() => dispatchEvent(new Event('focus'))); await p.waitForSelector('.neuzahl'); wahr('Überschriebene Datei gilt wieder als neu', (await text(p, '#importknopf')).includes('1 neu'));
+  await p.evaluate(() => gehe('daten')); if (BILD) await p.screenshot({ path: path.join(BILD, 'ordner.png'), fullPage: true });
+  /* Einzelne Datei erneut laden, dann trennen */
+  await p.click('#ordner summary'); await p.click('#ordner tbody tr:has-text("search_") button'); await p.waitForSelector('#impdatum'); wahr('Einzelne Datei erneut laden', (await text(p, '#haupt')).includes('search_20270701_100100.html')); await p.click('text=Abbrechen');
+  await p.click('#ordner >> text=Trennen'); await p.waitForSelector('text=Export-Ordner verbinden'); await p.reload(); await p.waitForFunction(() => { try { return App.K && !App.laeuft; } catch (e) { return false; } }, null, { timeout: 90000 }); wahr('Getrennt bleibt getrennt, Importe bleiben', await p.evaluate(() => !App.ordner && App.importe.length === 2));
+  /* Nachgebauter Ordner: Erlaubnis verweigert, alte Dateien, nicht speicherbar, nicht mehr da */
+  await p.evaluate(() => { const T = Date.now(), f = (n, alt) => [n, { kind: 'file', getFile: async () => new File(['Name;Verein\nA B;X'], n, { lastModified: T - alt }) }]; window.erlaubt = 'denied'; window.weg = false; window.showDirectoryPicker = async () => ({ name: 'Nachbau', queryPermission: async () => erlaubt, requestPermission: async () => erlaubt, async *entries() { if (weg) throw new DOMException('weg', 'NotFoundError'); yield f('alt.csv', 9 * 864e5); yield f('neu.csv', 0); } }); gehe('daten'); });
+  await p.click('text=Export-Ordner verbinden'); await p.waitForFunction(() => /Ohne deine Erlaubnis/.test(($id('meldung') || {}).textContent)); wahr('Ohne Erlaubnis wird nichts gelesen', await p.evaluate(() => !App.ordnerListe && !imp));
+  await p.evaluate(() => { erlaubt = 'granted'; }); await p.click('#importknopf'); await p.waitForSelector('#impdatum'); wahr('Nur die letzte Export-Runde wird geladen', await p.evaluate(() => imp.tabs.length === 1 && imp.tabs[0].datei === 'neu.csv')); await p.click('text=Abbrechen');
+  wahr('Nicht speicherbarer Ordner ist kein Speicherfehler', await p.evaluate(() => App.ordnerFest === false && !Speicher.defekt) && (await text(p, '#ordner')).includes('merkt sich den Ordner nicht'));
+  await p.evaluate(() => { weg = true; }); await p.click('#importknopf'); await p.waitForFunction(() => /nicht mehr erreichbar/.test(($id('meldung') || {}).textContent)); wahr('Verschwundener Ordner: klare Meldung', true);
+  /* Browser ohne Ordnerzugriff */
+  const q = await c.newPage(); await q.addInitScript(() => { Object.defineProperty(window, 'showDirectoryPicker', { value: undefined }); }); await q.goto('http://127.0.0.1:' + s.address().port + '/'); await q.waitForFunction(() => { try { return App.K && !App.laeuft; } catch (e) { return false; } }, null, { timeout: 90000 }); await q.evaluate(() => gehe('daten')); await q.waitForSelector('#ordner'); wahr('Ohne Ordnerzugriff nur ein Hinweis', !(await q.$('button:has-text("Export-Ordner verbinden")')) && (await text(q, '#ordner')).includes('Chrome oder Edge') && await q.isVisible('#importknopf'));
+  wahr('Ordner ohne Fehler in der Konsole', konsole.length === 0, konsole.join(' || ')); await c.close(); s.close();
+}
+
 /* Neue Funktionen von Hand bedient: zwei Marktimporte, Merkliste, Planer, Verhandlung, Lernen, Sicherung */
 async function neues(b) {
   const p = await seite(b), csv = await p.evaluate(() => { const S = Testdaten, T = S.alles(2500, 7, 'Telstar'), c = (sp, d) => S.alsCSV(S.tabelle(sp, d, true)); return { k1: c(T.kader1, S.D1), m1: c(T.markt1, S.D1), k3: c(T.kader3, S.D3), m3: c(T.markt, S.D3) }; });
@@ -138,7 +184,7 @@ async function tempo(b) {
 (async () => {
   const b = await chromium.launch(), teile = process.argv.slice(2), will = n => !teile.length || teile.includes(n);
   const lauf = (n, f) => will(n) ? f().catch(e => fehler.push(n + ' abgebrochen: ' + e.message.split('\n').slice(0, 3).join(' '))) : null;
-  await Promise.all([lauf('neues', () => neues(b)), lauf('importe', () => importe(b)), lauf('breit', () => ansichten(b, 'breit')), lauf('handy', () => ansichten(b, 'handy', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' }))]);
+  await Promise.all([lauf('neues', () => neues(b)), lauf('importe', () => importe(b)), lauf('ordner', () => ordner(b)), lauf('breit', () => ansichten(b, 'breit')), lauf('handy', () => ansichten(b, 'handy', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' }))]);
   await lauf('tempo', () => tempo(b)); await b.close();
   console.log('\nTeil B:', ok, 'Prüfungen bestanden,', fehler.length, 'Fehler'); for (const f of fehler) console.log('  ✗', f); process.exit(fehler.length ? 1 : 0);
 })();

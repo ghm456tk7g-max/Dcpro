@@ -28,6 +28,8 @@ Die Daten liegen nur in deinem Browser. Unter **Daten → Sicherung speichern** 
 
 Der FM27 hat keinen eingebauten Export. Dafür gibt es kostenlose Plugins aus der Community, zum Beispiel [FM View Exporter](https://github.com/ElectroHugin/FM-View-Exporter), [FM27 Exporter](https://www.fmscout.com/a-fm27-exporter.html) oder für den Mac [fm27-player-export-macos](https://github.com/oeknudsen/fm27-player-export-macos). Sie speichern die gerade sichtbare Tabelle als CSV oder HTML. Es werden nur eingeblendete Spalten exportiert.
 
+**Import mit einem Klick:** Der Knopf **Import** steht oben auf jeder Seite. In Chrome und Edge am PC kannst du unter **Daten → Export-Ordner verbinden** einmal den Ordner wählen, in dem deine Exporte landen (Unterordner eine Ebene tief zählen mit). Danach zeigt der Knopf, wie viele neue Dateien da sind, und lädt sie. Kader und Markt trennt er anhand der Vereinsspalte. Jedes andere Programm, das CSV- oder HTML-Tabellen in diesen Ordner schreibt, funktioniert genauso. Direkt ins laufende Spiel greifen kann eine Browser-Datei nicht.
+
 Deutsche und englische Spaltennamen werden automatisch erkannt. Unbekannte Spalten ordnest du beim Import von Hand zu, das Programm merkt sich das.
 
 ## Welche Spalten du brauchst
