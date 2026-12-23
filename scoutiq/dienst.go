@@ -229,7 +229,7 @@ func (d *dienst) uhr() map[string]any {
 }
 
 func (d *dienst) schicke(w http.ResponseWriter, r *http.Request, key string) {
-	f, e := d.ablage.oeffne(key)
+	b, kopie, e := d.ablage.lies(key)
 	if errors.Is(e, fs.ErrNotExist) {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -238,10 +238,12 @@ func (d *dienst) schicke(w http.ResponseWriter, r *http.Request, key string) {
 		fehler(w, 500, "Die Datei „"+key+"“ lässt sich nicht lesen.")
 		return
 	}
-	defer f.Close()
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Encoding", "gzip") // liegt schon gepackt auf der Platte
-	io.Copy(w, f)
+	if kopie != "" {
+		w.Header().Set("X-Kopie", kopie)
+	}
+	w.Write(b)
 }
 
 func (d *dienst) ablageAnfrage(w http.ResponseWriter, r *http.Request, key string) {

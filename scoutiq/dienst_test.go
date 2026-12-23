@@ -224,8 +224,8 @@ func TestAblage(t *testing.T) {
 	}
 	hol := func(k string) string { _, b, _ := p.frage("GET", "/api/ablage/"+k, ""); return b }
 	setz("buch", `{"a":"Größe"}`)
-	setz("imp-1", "[1]")
-	if hol("buch") != `{"a":"Größe"}` || hol("imp-1") != "[1]" || hol("fehlt") != "" {
+	setz("k1-stand-2026-07-01", "[1]")
+	if hol("buch") != `{"a":"Größe"}` || hol("k1-stand-2026-07-01") != "[1]" || hol("fehlt") != "" {
 		t.Fatal("lesen")
 	}
 	/* Am nächsten Tag wird vor der ersten Änderung gesichert, geladene Stände nicht */
@@ -245,6 +245,16 @@ func TestAblage(t *testing.T) {
 	setz("buch", "neuer")
 	if l, _ = filepath.Glob(filepath.Join(o, sicherName, "*")); len(l) != sicherungen {
 		t.Error("Tage:", len(l))
+	}
+	/* Eine beschädigte Datei wird durch die letzte Kopie ersetzt, ohne Kopie gibt es einen Fehler */
+	os.WriteFile(filepath.Join(o, "buch.gz"), []byte("kaputt"), 0o600)
+	if x := hol("buch"); x != "neu" {
+		t.Errorf("Kopie: %q", x)
+	}
+	setz("ohne", "x")
+	os.WriteFile(filepath.Join(o, "ohne.gz"), []byte("kaputt"), 0o600)
+	if c, _, _ := p.frage("GET", "/api/ablage/ohne", ""); c != 500 {
+		t.Error("beschädigt ohne Kopie:", c)
 	}
 	if c, _, _ := p.frage("DELETE", "/api/ablage/buch", ""); c != 200 || hol("buch") != "" {
 		t.Error("löschen")

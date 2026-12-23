@@ -58,6 +58,15 @@ func probe() {
 		if art() == "aus" {
 			return nil, spiel.NichtGestartet
 		}
-		return hol().Prozess(), nil
+		b := hol()
+		return &probeSpiel{b.Prozess(), func() bool { return art() != "aus" && hol() == b }}, nil
 	}
 }
+
+// Ändert sich die Testdatei, ist das wie ein neu gestartetes Spiel
+type probeSpiel struct {
+	spiel.Speicher
+	lebt func() bool
+}
+
+func (p *probeSpiel) Lebt() bool { return p.lebt() }

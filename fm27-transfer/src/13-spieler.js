@@ -21,18 +21,6 @@ function netzDaten(K, p, g, rolle) {
   return { titel: 'Rollenprofil: ' + rolle, unter: 'Prozentrang gegen alle ' + GRUPPE_PLURAL[g] + ' im Datensatz. Ligafaktor ist in der Statistik eingerechnet.', namen: [p.name, wo], achsen: l,
     fazit: l.length >= 3 ? (t.a > t.b ? 'Seine größte Stärke ist „' + t.name.replace('\u00a0/90', '') + '“: Rang ' + Math.round(t.a) + ', der Vergleichswert liegt bei ' + Math.round(t.b) + '. ' : 'In keinem Merkmal liegt er über dem Schnitt. ') + (z.a < z.b ? 'Am meisten Luft hat er bei „' + z.name.replace('\u00a0/90', '') + '“ (Rang ' + Math.round(z.a) + ').' : 'Eine echte Schwäche ist nicht zu sehen.') : null };
 }
-function schliesse() { App.blatt = null; for (const i of ['vorhang', 'blatt']) { const e = $id(i); if (e) e.remove(); } document.body.style.overflow = ''; if (schliesse.zurueck && document.contains(schliesse.zurueck)) schliesse.zurueck.focus(); schliesse.zurueck = null; }
-addEventListener('keydown', e => { if (e.key === 'Escape' && $id('blatt')) schliesse(); });
-function oeffneSpieler(p, bleib, frei) {
-  if (App.laeuft || !p.$) return; const alt = $id('blatt'), neu = !(bleib && alt && App.blatt === p.id);
-  App.blatt = p.id; if (neu) App.blattFrei = !!frei; const x = p.$;
-  const inhalt = () => p.eigen ? verkaufsBlatt(p) : x.k ? kaufBlatt(p) : h('section', { class: 'blatt' }, h('p', null, 'Dieser Spieler gehört laut Import zu deinem Verein, steht aber nicht im letzten Kaderimport.'));
-  if (!neu) { const offen = [...alt.querySelectorAll('details')].map(d => d.open), sy = alt.scrollTop, k = alt.querySelector('.lb-inhalt'), teile = inhalt(); leere(k); fuege(k, [teile]); alt.querySelectorAll('details').forEach((d, i) => { if (offen[i]) d.open = true; }); alt.scrollTop = sy; return; }
-  const zur = schliesse.zurueck || document.activeElement; if (alt) alt.remove(); else document.body.append(h('div', { class: 'vorhang', id: 'vorhang', onclick: schliesse })); schliesse.zurueck = zur; document.body.style.overflow = 'hidden';
-  const meta = [x.gruppen.map(g => GRUPPE_NAME[g]).join(', ') || 'Position unbekannt', x.alter == null ? null : Math.floor(x.alter) + ' Jahre', x.vereinslos ? 'vereinslos' : p.verein, p.liga, p.nation].filter(Boolean).join(' · ');
-  const b = h('aside', { class: 'lade-blatt', id: 'blatt', role: 'dialog', 'aria-modal': 'true', 'aria-label': p.name, tabindex: -1 }, h('div', { class: 'lb-kopf' }, h('div', null, h('h2', null, p.name), h('p', { class: 'unter' }, meta)), h('div', { class: 'lb-knoepfe' }, !p.eigen && x.k ? merkKnopf(p) : null, h('button', { type: 'button', class: 'zu', onclick: schliesse }, 'Schließen'))), h('div', { class: 'lb-inhalt' }, inhalt()));
-  document.body.append(b); b.scrollTop = 0; b.focus();
-}
 
 /* ---------- Kaufcheck ---------- */
 const DEAL_FELDER = [['preis', 'Ablöse'], ['gehalt', 'Gehalt'], ['handgeld', 'Handgeld'], ['berater', 'Berater'], ['weiterverkauf', 'Weiterverkauf']];

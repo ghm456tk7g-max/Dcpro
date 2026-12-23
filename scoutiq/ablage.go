@@ -24,11 +24,11 @@ type ablage struct {
 }
 
 const (
-	endung        = ".gz"
-	sicherungen   = 10      // so viele Tage bleiben
-	sicherGrenze  = 4 << 20 // größere Dateien sind geladene Spieler, die holt man neu
-	sicherName    = "Sicherungen"
-	sicherVorsatz = "imp" // geladene Spielstände nie doppelt sichern
+	endung       = ".gz"
+	sicherungen  = 10      // so viele Tage bleiben
+	sicherGrenze = 4 << 20 // größere Dateien sind geladene Spieler, die holt man neu
+	sicherName   = "Sicherungen"
+	standTeil    = "-stand-" // geladene Stände („k1-stand-2026-07-01“) nie doppelt sichern
 )
 
 var name80 = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,79}$`)
@@ -49,11 +49,33 @@ func oeffneAblage(o string) (*ablage, error) {
 
 func (a *ablage) pfad(key string) string { return filepath.Join(a.ordner, key+endung) }
 
-func (a *ablage) oeffne(key string) (io.ReadCloser, error) {
+var errKaputt = errors.New("Datei beschädigt")
+
+// lies gibt die gepackten Bytes. Ist eine kleine Datei beschädigt, kommt die jüngste heile Kopie, dazu deren Tag.
+func (a *ablage) lies(key string) (b []byte, kopie string, e error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	b, e := os.ReadFile(a.pfad(key)) // ganz lesen, damit ein gleichzeitiges Speichern nicht stört
-	return io.NopCloser(bytes.NewReader(b)), e
+	b, e = os.ReadFile(a.pfad(key))
+	if e != nil || heil(b) {
+		return b, "", e
+	}
+	l, _ := filepath.Glob(filepath.Join(a.ordner, sicherName, "*", key+endung))
+	slices.Sort(l)
+	for _, f := range slices.Backward(l) {
+		if k, e := os.ReadFile(f); e == nil && heil(k) {
+			return k, filepath.Base(filepath.Dir(f)), nil
+		}
+	}
+	return nil, "", errKaputt
+}
+
+func heil(b []byte) bool {
+	z, e := gzip.NewReader(bytes.NewReader(b))
+	if e != nil {
+		return false
+	}
+	_, e = io.Copy(io.Discard, z)
+	return e == nil
 }
 
 // schreib legt erst eine neue Datei an und tauscht sie dann. So bleibt bei einem Absturz die alte erhalten.
@@ -137,7 +159,7 @@ func (a *ablage) sichere() {
 	}
 	n := 0
 	for _, x := range l {
-		if x.Groesse > sicherGrenze || x.Name == paketName || strings.HasPrefix(x.Name, sicherVorsatz) {
+		if x.Groesse > sicherGrenze || x.Name == paketName || strings.Contains(x.Name, standTeil) {
 			continue
 		}
 		if b, e := os.ReadFile(a.pfad(x.Name)); e == nil {
