@@ -37,8 +37,9 @@ async function uebernimmNeues() {
 }
 /* Welche alten Stände können weg? Im letzten Jahr bleibt einer je vier Wochen, davor einer je halbes Jahr. Der älteste bleibt immer */
 function zuVieleStaende(daten) {
-  const weg = [], l = daten.slice().sort().reverse(); let halt = l[0];
-  for (let i = 1; i < l.length - 1; i++) { const alter = tage(l[i], l[0]), abstand = alter <= 380 ? 26 : 170; if (tage(l[i], halt) < abstand) weg.push(l[i]); else halt = l[i]; }
+  /* Vom ältesten vorwärts: Nur so sammeln sich Stände an, auch wenn jemand jede Woche lädt */
+  const weg = [], l = daten.slice().sort(), jetzt = l[l.length - 1]; let halt = l[0];
+  for (let i = 1; i < l.length - 1; i++) { if (tage(halt, l[i]) < (tage(l[i], jetzt) <= 380 ? 26 : 170)) weg.push(l[i]); else halt = l[i]; }
   return weg;
 }
 async function loescheStand(datum, l) { await Speicher.loesche(standKey(datum)); const i = l.findIndex(s => s.datum === datum); if (i >= 0) l.splice(i, 1); App.zeit = App.zeit.filter(z => z.datum !== datum); }

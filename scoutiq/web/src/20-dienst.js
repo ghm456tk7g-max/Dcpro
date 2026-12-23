@@ -36,7 +36,7 @@ const Speicher = (() => {
     /* Was sich nicht lesen lässt, wird auch nicht überschrieben. So geht nie ein Handelsbuch verloren */
     async lies(k) { const n = voll(k); try { const r = await hol(n); gesperrt.delete(n); if (!r) return undefined; const t = r.headers.get('X-Kopie'); if (t) kopien.push(k + ' vom ' + datumText(t)); return await r.json(); } catch (e) { console.warn(e); if (!dienstWeg) gesperrt.add(n); return undefined; } },
     schreib(k, w) { const n = voll(k); return gesperrt.has(n) ? Promise.resolve(false) : reihe(n, () => JSON.stringify(w)); },
-    get gesperrt() { return [...gesperrt]; }, kopien,
+    get gesperrt() { return [...gesperrt]; }, kopien, gibFrei(k) { gesperrt.delete(voll(k)); },
     async liesRoh(k) { const r = await hol(voll(k)); return r ? r.arrayBuffer() : null; },
     async schreibRoh(k, b) { await dienst('PUT', 'ablage/' + voll(k), b); },
     async loesche(k) { try { await dienst('DELETE', 'ablage/' + voll(k)); } catch (e) { console.warn(e); } },

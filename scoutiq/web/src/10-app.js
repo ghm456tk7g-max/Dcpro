@@ -17,12 +17,20 @@ async function start() {
   App.E = mitStandard(); App.P = Object.assign(kopie(PROGRAMM), await Speicher.lies('programm')); setzeHell();
   zeichneSeite(); zeichneKopf();
   const { dateien } = await Speicher.liste().catch(() => ({ dateien: [] }));
+  if (!App.P.karrieren.length) await findeKarrieren(dateien);
   if (App.P.karrieren.length) { if (!karriere()) App.P.aktiv = App.P.karrieren[0].id; await waehleKarriere(App.P.aktiv, dateien.some(d => d.name === 'spieler')); }
   App.bereit = true;
   /* Wurde das Fenster beim Laden geschlossen, liegt hier noch etwas Fertiges. Läuft das Laden noch, zeigen wir es weiter */
   const s = await dienstJson('GET', 'stand').catch(() => ({})); if (s.laedt) { zeichneKopf(); zeichne(); return ladeAusSpiel(); }
   if (dateien.some(d => d.name === 'spieler')) { const ok = await uebernimmNeues().catch(e => { console.warn(e); return false; }); if (!ok && App.P.aktiv) await waehleKarriere(App.P.aktiv); }
   zeichneKopf(); if (!App.paket) zeichne(); uhr();
+}
+
+/* Fehlt die Liste der Spielstände oder ist sie beschädigt, entsteht sie aus den vorhandenen Dateien neu */
+async function findeKarrieren(dateien) {
+  const ids = [...new Set(dateien.map(d => (d.name.match(/^(k\d+)-/) || [])[1]).filter(Boolean))].sort((a, b) => a.slice(1) - b.slice(1)); if (!ids.length) return;
+  for (const id of ids) { Speicher.waehle(id); const l = await Speicher.lies('staende') || [], s = l[l.length - 1] || {}; App.P.karrieren.push({ id, name: s.verein || 'Spielstand ' + id.slice(1), verein: s.verein || null, datum: s.datum || null }); }
+  App.P.naechste = 1 + Math.max(...ids.map(i => +i.slice(1))); App.P.aktiv = App.P.karrieren.slice().sort((a, b) => (b.datum || '') < (a.datum || '') ? -1 : 1)[0].id; Speicher.gibFrei('programm'); await sichereProgramm();
 }
 
 /* Rechnen läuft nie doppelt: kommt eine Änderung dazwischen, wird danach neu gerechnet */

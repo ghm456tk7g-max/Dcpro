@@ -16,7 +16,7 @@ let anzeigeEinheit = 'woche';
 const EINHEIT_WORT = { woche: 'Woche', monat: 'Monat', jahr: 'Jahr' };
 const gehaltText = x => x == null || isNaN(x) ? '–' : geld(x / PRO_JAHR[anzeigeEinheit]) + ' ' + EINHEIT_KURZ[anzeigeEinheit];
 const prozent = (x, n) => x == null || isNaN(x) ? '–' : (x > 9.99 ? '> 999' : komma(x * 100, n || 0)) + ' %';
-const prozentV = x => x == null || isNaN(x) ? '–' : (x > 0 ? '+' : '') + prozent(x).replace('-', '−');
+const prozentV = x => x == null || isNaN(x) ? '–' : x > 9.99 ? 'über +999 %' : (x > 0 ? '+' : '') + prozent(x).replace('-', '−');
 const jahrText = h => h === 1 ? 'einem Jahr' : h === 2 ? 'zwei Jahren' : h === 3 ? 'drei Jahren' : h + ' Jahren';
 function monatText(j) { const m = Math.max(0, Math.round(j * 12)); return m <= 0 ? 'wenigen Tagen' : m === 1 ? 'einem Monat' : m < 24 ? m + ' Monaten' : komma(j, 1) + ' Jahren'; }
 function datumText(d) { if (!d) return '–'; const [j, m, t] = d.split('-'); return +t + '.' + +m + '.' + j; }
