@@ -1,4 +1,4 @@
-// ScoutIQ 2.0 liest die Spieler aus dem laufenden Football Manager 27 und hilft beim Kaufen und Verkaufen.
+// ScoutIQ liest die Spieler aus dem laufenden Football Manager 27 und hilft beim Kaufen und Verkaufen.
 // Es liest nur, verändert nichts im Spiel und ist nur auf diesem PC erreichbar (127.0.0.1).
 //
 // Lizenz: GPL-3.0-or-later. Siehe LICENSE und README.md.
@@ -24,7 +24,7 @@ var seite string
 
 const (
 	name    = "ScoutIQ"
-	version = "2.0.0"
+	version = "2.1.0"
 	kennung = "scoutiq-2"
 	ersterP = 8737
 )

@@ -1,4 +1,4 @@
-# ScoutIQ 2.0
+# ScoutIQ 2.1
 
 Scouting und Transfers für den **Football Manager 27** unter Windows. ScoutIQ liest alle Spieler direkt aus dem laufenden Spiel, findet die passenden und rechnet aus, welcher Kauf und welcher Verkauf sich lohnt. Es ist eine einzige Datei: **`ScoutIQ.exe`**. Keine Installation, kein Internet, kein Export.
 
@@ -17,10 +17,16 @@ Windows warnt beim ersten Start, weil die Datei nicht signiert ist: **Weitere In
 |---|---|
 | Start | Beste Käufe, dringende Verkäufe, auslaufende Verträge, neue Treffer, junge Aufsteiger |
 | Scout | Alle Spieler im Spiel. Filter nach Position auf dem Spielfeld, Rolle, Alter, Geld, Vertrag, Liga, Nation und eigenen Regeln für jede Statistik und jedes Attribut. Tabelle, Grafik, Bestenlisten, CSV |
+| Views | Die acht Moneyball-Ansichten (Scouting, Sturm, Kreativ, Mittelfeld, Abwehr, Torwart, Verträge, Kader) mit einem Klick. Dieselben acht kopiert ScoutIQ auf Wunsch auch in den Ordner des Spiels |
+| Diagramme | Zwei Werte gegeneinander oder die besten 20 bei einem Wert. Merken, wieder öffnen, jede Grafik als Bild speichern |
 | Suchen | Suche speichern. Nach jedem Laden zeigt ScoutIQ, wer neu dazugekommen ist |
-| Kaufen | Kaufcheck (KAUFEN, BEOBACHTEN, FINGER WEG) mit Maximalgebot, Einkaufsplaner, Bester für die Position, Ablösefrei-Radar, Ligen-Vergleich, Merkliste |
+| Kaufen | Kaufcheck (KAUFEN, BEOBACHTEN, FINGER WEG) mit Maximalgebot, Einkaufsplaner, Bester für die Position, Ablösefrei-Radar, Ligen-Vergleich |
+| Merkliste | Ordner, Status, Notiz und Zielpreis. Nach jedem Laden steht da, was sich geändert hat |
 | Verkaufen | JETZT VERKAUFEN, HALTEN oder ERST VERLÄNGERN mit Mindest- und Wunschpreis, Nachfolger, Leih-Check |
 | Mein Verein | Kader, Entwicklung seit dem letzten Jahr, Kaderplan für drei Jahre |
+| Training | Mannschaft: elf Bereiche im Vergleich mit der Liga. Einzeln: welche drei Attribute jedem Spieler in seiner Rolle am meisten bringen. Standards: wer schießt |
+| Umschulung | Wer aus dem Kader oder vom Markt eine andere Position lernen könnte |
+| Rollen | 70 Rollen mit änderbaren Gewichten, dazu eigene |
 | Vergleich | Bis zu vier Spieler nebeneinander |
 | Handelsbuch | Gewinn je Spieler, Prognose gegen Wirklichkeit. Zu- und Abgänge erkennt ScoutIQ selbst, nur die Ablöse trägst du ein |
 | Modell | Wie gerechnet wird, welche Annahmen darin stecken und was das Modell aus deinem Spielstand gelernt hat |
@@ -35,7 +41,9 @@ Eine Gegneranalyse oder Taktik gibt es bewusst nicht.
 - **Attribute** sind die genauen Werte, auch bei Spielern, die du im Spiel noch nicht gescoutet hast.
 - **Beträge** rechnet das Spiel in Pfund. ScoutIQ nimmt 1,15 € je Pfund, änderbar in den Einstellungen.
 - **Deine Daten** liegen in `%LOCALAPPDATA%\ScoutIQ 2`. Liegt neben der EXE ein Ordner `ScoutIQ-Daten`, nimmt ScoutIQ diesen, zum Beispiel auf einem USB-Stick. Von allem außer den Spielern entsteht jeden Tag eine Kopie.
-- **Umzug:** Eine Sicherung aus dem Transferbüro lädst du unter **Daten → Sicherung laden**.
+- **Umzug von ScoutIQ 1:** ScoutIQ findet die alten Daten meist selbst und bietet die Übernahme an. Sonst unter **Daten → Aus dem alten ScoutIQ übernehmen**. Es kommen Shortlist, Ordner, Notizen, Suchen, Diagramme und geänderte Rollen mit. Die alten Dateien bleiben unverändert.
+- **Umzug aus dem Transferbüro:** Die Sicherung lädst du unter **Daten → Sicherung laden**.
+- **Views im Spiel:** **Daten → Views ins Spiel kopieren**, dann im Spiel in der Spielersuche über der Tabelle auf den Namen der Ansicht klicken und **Ansicht laden** wählen. „MB Kader“ gehört in den Kader. Vorhandene Dateien überschreibt ScoutIQ nie.
 
 ## Grenzen
 
@@ -51,6 +59,7 @@ Eine Gegneranalyse oder Taktik gibt es bewusst nicht.
 |---|---|
 | `spiel/` | Liest den Arbeitsspeicher. Alle Adressen stehen in `aufbau.go` |
 | `*.go` | Lokaler Dienst auf 127.0.0.1 mit Schlüssel, Ablage, Fenster |
+| `views/` | Die acht Views als Dateien für das Spiel |
 | `web/` | Oberfläche. `bauen.js` fügt sie mit dem Bewertungsmodell aus `../fm27-transfer/src` zusammen |
 | `attrappe/` | Künstliches Spiel für Tests, auch als Windows-Programm |
 | `symbol/` | Programmsymbol und Versionsangaben |

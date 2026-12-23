@@ -3,17 +3,32 @@
    =================================================================== */
 const farbeAus = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const GRAFIK_VORSCHLAG = [['npxg90', 'xa90', 'Torgefahr und Vorlagen'], ['npxg90', 'nptore90', 'Chancen und Tore'], ['prog90', 'drb90', 'Ball nach vorne'], ['gew90', 'tck90', 'Ballgewinne'], ['kopf90', 'klar90', 'Lufthoheit'], ['alter', 'mittel', 'Alter und Attribute'], ['wert', 'beste', 'Preis und Können'], ['xsvq', 'svq', 'Torwart: erwartete und echte Paraden']];
+/* Achsen, beliebte Paare und eigene Diagramme */
+function grafikWahl(neu) {
+  const D = App.P.diagramme, b = SU.art === 'balken', akt = D.find(d => d.x === SU.x && d.art === (b ? 'balken' : 'punkte') && (b || d.y === SU.y)), v = b ? -1 : GRAFIK_VORSCHLAG.findIndex(g => g[0] === SU.x && g[1] === SU.y), o = (k, t, an) => h('option', { value: k, selected: an }, t);
+  const nimm = k => { if (!k) return; if (k[0] === 'v') { [SU.x, SU.y] = GRAFIK_VORSCHLAG[+k.slice(1)]; SU.art = 'punkte'; } else { const d = D.find(x => x.id === k); SU.x = d.x; if (d.y) SU.y = d.y; SU.art = d.art; } neu(); };
+  const merk = async () => { const n = await frageText('Wie soll das Diagramm heißen?', Scout.feld(SU.x).name + (b ? '' : ' und ' + Scout.feld(SU.y).name)); if (!n) return; const da = D.find(d => d.name === n), d = { id: da ? da.id : 'd' + Date.now(), name: n, x: SU.x, y: b ? null : SU.y, art: b ? 'balken' : 'punkte' }; if (da) Object.assign(da, d); else D.push(d); sichereProgramm(); melde('Diagramm „' + n + '“ gemerkt.'); neu(); };
+  return h('div', { class: 'grafikwahl' }, segment([['punkte', 'Zwei Werte'], ['balken', 'Rangliste']], b ? 'balken' : 'punkte', k => { SU.art = k; neu(); }, 'Art der Grafik'), h('div', { class: 'achsenwahl' }, feldBox(b ? 'Welcher Wert?' : 'Waagerecht', feldAuswahl('gx', SU.x, k => { SU.x = k; neu(); })), b ? null : feldBox('Senkrecht', feldAuswahl('gy', SU.y, k => { SU.y = k; neu(); })),
+    feldBox('Fertige Diagramme', h('select', { id: 'gpaar', onchange: e => nimm(e.target.value) }, o('', 'wählen', !akt && v < 0), D.length ? h('optgroup', { label: 'Meine Diagramme' }, D.filter(d => Scout.feld(d.x) && (!d.y || Scout.feld(d.y))).map(d => o(d.id, d.name, d === akt))) : null, h('optgroup', { label: 'Vorschläge' }, GRAFIK_VORSCHLAG.map((g, i) => o('v' + i, g[2], !akt && i === v)))))),
+    h('div', { class: 'reihe' }, akt ? h('button', { type: 'button', class: 'textknopf', onclick: () => { App.P.diagramme = D.filter(d => d !== akt); sichereProgramm(); melde('Diagramm „' + akt.name + '“ gelöscht.'); neu(); } }, '„' + akt.name + '“ löschen') : h('button', { type: 'button', class: 'textknopf', id: 'gmerken', onclick: merk }, 'Diagramm merken')));
+}
+/* Die besten 20 der gefilterten Spieler bei einem Wert */
+function balkenListe(liste) {
+  const p = App.paket, f = Scout.feld(SU.x), W = Scout.werte(SU.x), ab = f.stat ? SU.F.minMin || REF_MINUTEN : 0, l = Array.from(liste).filter(i => isFinite(W[i]) && (!f.stat || p.S.min[i] >= ab)).sort((a, b) => (f.neg || f.jung ? 1 : -1) * (W[a] - W[b])).slice(0, 20);
+  if (l.length < 3) return h('div', { class: 'leer' }, h('p', null, 'Zu wenige Spieler für diese Grafik.' + (f.stat ? ' Gezählt wird ab ' + zahl(ab) + ' Minuten.' : '')));
+  return balken({ titel: f.name + ': die besten ' + l.length, unter: 'aus deinen gefilterten Spielern' + (f.stat ? ', ab ' + zahl(ab) + ' Minuten' : ''), wertTitel: f.name, werte: l.map(i => ({ name: p.name[i], w: W[i], tip: [['Alter', zahl(p.alter(i))], ['Verein', p.verein(i) || 'vereinslos'], ['Marktwert', p.wert(i) == null ? '–' : geld(p.wert(i))]], klick: () => oeffneSpieler(spielerZu(p.id(i))) })), fmt: v => String(f.fmt(v)) });
+}
 function scoutGrafik(liste) {
   const w = h('section', { class: 'blatt' }), neu = () => { const n = scoutGrafik(liste); w.replaceWith(n); }, p = App.paket, fx = Scout.feld(SU.x), fy = Scout.feld(SU.y);
-  const wahl = h('div', { class: 'achsenwahl' }, feldBox('Waagerecht', feldAuswahl('gx', SU.x, v => { SU.x = v; neu(); })), feldBox('Senkrecht', feldAuswahl('gy', SU.y, v => { SU.y = v; neu(); })), feldBox('Beliebte Paare', auswahl('gpaar', [['', 'wählen']].concat(GRAFIK_VORSCHLAG.map((g, i) => [i, g[2]])), GRAFIK_VORSCHLAG.findIndex(g => g[0] === SU.x && g[1] === SU.y), v => { if (v === '') return; [SU.x, SU.y] = GRAFIK_VORSCHLAG[+v]; neu(); })));
+  const wahl = grafikWahl(neu); if (SU.art === 'balken') { w.append(wahl, balkenListe(liste)); return w; }
   const X = Scout.werte(SU.x), Y = Scout.werte(SU.y), stat = fx.stat || fy.stat, ab = stat ? SU.F.minMin || REF_MINUTEN : 0, l = []; for (const i of liste) if (isFinite(X[i]) && isFinite(Y[i]) && (!stat || p.S.min[i] >= ab)) l.push(i);
   w.append(wahl); if (l.length < 3) { w.append(h('div', { class: 'leer' }, h('p', null, stat ? 'Zu wenige Spieler mit mindestens ' + zahl(ab) + ' Minuten. Die Saison ist vielleicht noch zu jung, oder die Filter sind zu eng.' : 'Zu wenige Spieler für diese Grafik.'))); return w; }
   /* Wer sticht heraus? Bei beiden Werten zugleich weit oben, „weniger ist besser“ umgedreht */
   const sx = Float64Array.from(l, i => X[i]).sort(), sy = Float64Array.from(l, i => Y[i]).sort(), gut = (f, s, v) => { const r = rangAnteil(s, v); return f.neg || f.k === 'alter' || f.geld ? 1 - r : r; }, stark = l.map(i => [Math.min(gut(fx, sx, X[i]), gut(fy, sy, Y[i])), i]).sort((a, b) => b[0] - a[0]).slice(0, 12).map(a => a[1]);
   const mitte = s => s[s.length >> 1], logX = fx.geld && sx[0] > 0, logY = fy.geld && sy[0] > 0, box = h('div', { class: 'leinwand' }), c = h('canvas', { role: 'img', tabindex: 0, 'aria-label': 'Streudiagramm: ' + fx.name + ' gegen ' + fy.name + '. Auffällig: ' + stark.slice(0, 5).map(i => p.name[i]).join(', ') + '.' }), ring = h('i', { class: 'ring', hidden: true }); box.append(c, ring);
   let P = null, b = 0, akt = -1; const ho = () => b < 560 ? 380 : 520;
-  const mal = () => {
-    b = box.clientWidth; if (!b) return; const H = ho(), dp = devicePixelRatio || 1; c.width = b * dp; c.height = H * dp; c.style.height = H + 'px'; const g = c.getContext('2d'); g.scale(dp, dp);
+  const mal = fein => {
+    b = box.clientWidth; if (!b) return; const H = ho(), dp = fein || devicePixelRatio || 1; c.width = b * dp; c.height = H * dp; c.style.height = H + 'px'; const g = c.getContext('2d'); g.scale(dp, dp);
     const L = 74, R = 16, T = 16, U = 46, ber = (s, log) => { let a = s[Math.floor(s.length * .001)], z = s[s.length - 1]; if (log) return [a / 1.2, z * 1.2]; const q = (z - a || 1) * .05; return [a >= 0 ? Math.max(0, a - q) : a - q, z + q]; }, [x0, x1] = ber(sx, logX), [y0, y1] = ber(sy, logY);
     const X_ = logX ? v => L + Math.log(v / x0) / Math.log(x1 / x0) * (b - L - R) : v => L + (v - x0) / (x1 - x0) * (b - L - R), Y_ = logY ? v => H - U - Math.log(v / y0) / Math.log(y1 / y0) * (H - T - U) : v => H - U - (v - y0) / (y1 - y0) * (H - T - U);
     const tinte2 = farbeAus('--tinte2'), s1 = farbeAus('--s1'), s2 = farbeAus('--s2'), s3 = farbeAus('--s3'), fl = farbeAus('--chart'), kurzF = (f, v) => f.geld || f.k === 'dWert' || f.k === 'unter' ? f.fmt(v) : komma(v, Math.abs(v - Math.round(v)) < 1e-9 ? 0 : Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? 1 : 2);
@@ -35,6 +50,7 @@ function scoutGrafik(liste) {
   new ResizeObserver(() => { if (box.clientWidth !== b) mal(); }).observe(box);
   const eig = l.some(i => p.mein(i)), me = l.some(i => App.merk[p.id(i)] && !p.mein(i));
   w.append(legende([['var(--s1)', 'Spieler (' + zahl(l.length) + ')']].concat(eig ? [['var(--s2)', 'Dein Verein']] : [], me ? [['var(--s3)', 'Merkliste']] : [], [['var(--achse)', 'Mitte aller gezeigten Spieler', 'l']])), box,
+    h('button', { type: 'button', class: 'textknopf', id: 'gbild', onclick: () => alsPng(fx.name + ' und ' + fy.name, zahl(l.length) + ' Spieler' + (stat ? ', ab ' + zahl(ab) + ' Minuten' : ''), [[farbeAus('--s1'), 'Spieler']].concat(eig ? [[farbeAus('--s2'), 'Dein Verein']] : [], me ? [[farbeAus('--s3'), 'Merkliste']] : []), b, ho(), (g, x, y, dp) => { mal(dp); g.drawImage(c, x, y, b, ho()); mal(); }) }, 'Als Bild speichern'),
     h('p', { class: 'fazit' }, 'Mit Namen stehen hier die, die bei beiden Werten zugleich weit vorne liegen. ' + (stat ? 'Gezeigt werden nur Spieler mit mindestens ' + zahl(ab) + ' Minuten.' : 'Ein Klick öffnet den Spieler.')),
     klappe('Die Auffälligsten als Tabelle', stark.length, () => tabelle(['Spieler', { t: 'Alter', z: 1 }, 'Verein', { t: fx.name, z: 1 }, { t: fy.name, z: 1 }], stark.map(i => ({ klick: () => oeffneSpieler(spielerZu(p.id(i))), z: [p.name[i], zahl(p.alter(i)), p.verein(i) || 'vereinslos', fx.fmt(X[i]), fy.fmt(Y[i])] })))));
   return w;

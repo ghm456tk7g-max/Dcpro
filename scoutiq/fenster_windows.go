@@ -28,6 +28,25 @@ func fenster(adresse string) {
 	k.Run()
 }
 
+// dokumente nennt die Ordner, in denen „Dokumente“ liegen kann. Zuerst der, den Windows angibt: Er kann auch auf OneDrive liegen.
+func dokumente() []string {
+	var l []string
+	id := syscall.GUID{Data1: 0xFDD39AD0, Data2: 0x238F, Data3: 0x46AF, Data4: [8]byte{0xAD, 0xB4, 0x6C, 0x85, 0x48, 0x03, 0x69, 0xC7}}
+	var p *[1 << 15]uint16
+	if r, _, _ := syscall.NewLazyDLL("shell32.dll").NewProc("SHGetKnownFolderPath").Call(uintptr(unsafe.Pointer(&id)), 0, 0, uintptr(unsafe.Pointer(&p))); r == 0 && p != nil {
+		n := 0
+		for n < len(p) && p[n] != 0 {
+			n++
+		}
+		l = append(l, syscall.UTF16ToString(p[:n]))
+		syscall.NewLazyDLL("ole32.dll").NewProc("CoTaskMemFree").Call(uintptr(unsafe.Pointer(p)))
+	}
+	if h := os.Getenv("USERPROFILE"); h != "" {
+		l = append(l, filepath.Join(h, "Documents"), filepath.Join(h, "OneDrive", "Documents"), filepath.Join(h, "OneDrive", "Dokumente"))
+	}
+	return l
+}
+
 func ordner(pfad string) { exec.Command("explorer.exe", pfad).Start() }
 
 func ende(text string) {

@@ -16,6 +16,8 @@ const SPALTEN = {
   entwicklung: ['Entwicklung', ['pos', 'alter', 'wert', 'dWert', 'mittel', 'dAttr', 'min', 'note', 'L']],
   person: ['Person', ['pos', 'alter', 'nation', 'verein', 'liga', 'groesse', 'fuss', 'starts', 'einw', 'tore', 'vorlagen']]
 };
+/* Views: dieselben Spalten wie im Spiel. Der Verein steht hier schon unter dem Namen, und wonach sortiert wird, rückt nach vorn */
+for (const [k, v] of Object.entries(VIEWS)) if (!v.kader) SPALTEN[k] = [v.n, ['pos', v.sort[0]].concat(v.sp.filter(x => x !== 'pos' && x !== 'verein' && x !== v.sort[0]))];
 const SU = App.scout = { F: kopie(Scout.LEER), satz: 'ueberblick', sort: { k: 'wert', r: -1 }, sicht: 'tabelle', x: 'npxg90', y: 'xa90', auf: false, name: '' };
 const eigeneSpalten = () => App.P.spalten && App.P.spalten.length ? App.P.spalten : ['pos', 'alter', 'wert', 'gehalt', 'note', 'beste'];
 const spaltenListe = () => { const l = (SU.satz === 'eigen' ? eigeneSpalten() : SPALTEN[SU.satz][1]).filter(k => Scout.feld(k)).slice(); if (SU.F.rolle && !l.includes(SU.F.rolle)) l.splice(1, 0, SU.F.rolle); for (const r of SU.F.regeln) if (r.k && !l.includes(r.k) && Scout.feld(r.k)) l.push(r.k); return l; };
@@ -30,8 +32,8 @@ function bereichScout() {
 }
 
 function sichtKopf(zahlAn, liste, neu, w) {
-  const l = [h('button', { type: 'button', class: 'knopf filterknopf', 'aria-expanded': String(SU.auf), onclick: () => { SU.auf = !SU.auf; w.classList.toggle('auf', SU.auf); neu(); } }, SU.auf ? 'Filter schließen' : 'Filter'), h('p', { class: 'sanzahl', role: 'status' }, zahlAn), segment([['tabelle', 'Tabelle'], ['grafik', 'Grafik'], ['besten', 'Bestenlisten']], SU.sicht, v => { SU.sicht = v; neu(); }, 'Ansicht')];
-  if (SU.sicht === 'tabelle') l.push(h('label', { class: 'sspalten' }, h('span', null, 'Spalten'), auswahl('ssatz', Object.entries(SPALTEN).map(([k, v]) => [k, v[0]]).concat([['eigen', 'Eigene Auswahl']]), SU.satz, v => { SU.satz = v; if (v === 'eigen' && !App.P.spalten) spaltenDialog(neu); neu(); })), SU.satz === 'eigen' ? h('button', { type: 'button', class: 'textknopf', onclick: () => spaltenDialog(neu) }, 'Spalten wählen') : null, h('button', { type: 'button', class: 'textknopf', onclick: () => alsCsv(liste()) }, 'Als Tabelle speichern'));
+  const l = [viewLeiste(), h('button', { type: 'button', class: 'knopf filterknopf', 'aria-expanded': String(SU.auf), onclick: () => { SU.auf = !SU.auf; w.classList.toggle('auf', SU.auf); neu(); } }, SU.auf ? 'Filter schließen' : 'Filter'), h('p', { class: 'sanzahl', role: 'status' }, zahlAn), segment([['tabelle', 'Tabelle'], ['grafik', 'Grafik'], ['besten', 'Bestenlisten']], SU.sicht, v => { SU.sicht = v; neu(); }, 'Ansicht')];
+  if (SU.sicht === 'tabelle') l.push(h('label', { class: 'sspalten' }, h('span', null, 'Spalten'), satzWahl(v => { SU.satz = v; if (v === 'eigen' && !App.P.spalten) spaltenDialog(neu); neu(); })), SU.satz === 'eigen' ? h('button', { type: 'button', class: 'textknopf', onclick: () => spaltenDialog(neu) }, 'Spalten wählen') : null, h('button', { type: 'button', class: 'textknopf', onclick: () => alsCsv(liste(), spaltenListe(), SU.sort) }, 'Als Tabelle speichern'));
   return l.filter(Boolean);
 }
 
@@ -45,7 +47,7 @@ function spielfeld(an, tun, klein) {
 function zeichneFilter(el, such, w) {
   const F = SU.F, p = App.paket, offen = el.querySelector('.srollen'), oben = offen ? offen.scrollTop : 0, setze = (k, warte) => v => { F[k] = v; such(true, warte); }, zl = (k, o) => zahlEingabe('sf_' + k, F[k], setze(k), Object.assign({ min: 0 }, o)); leere(el);
   const gruppen = F.pos.length ? [...new Set(F.pos.map(j => POS_GRUPPE[j]))] : [...Array(8).keys()];
-  const rollen = h('select', { id: 'sf_rolle', onchange: e => { F.rolle = e.target.value; if (F.rolle) SU.sort = { k: F.rolle, r: -1 }; else if (/^r_/.test(SU.sort.k)) SU.sort = { k: 'wert', r: -1 }; such(true); } }, h('option', { value: '' }, 'Alle Rollen'), gruppen.map(g => h('optgroup', { label: GRUPPE_NAME[GRUPPEN[g]] }, ROLLEN[GRUPPEN[g]].map((r, j) => { const k = 'r_' + GRUPPEN[g] + j; return h('option', { value: k, selected: k === F.rolle }, r.n); }))));
+  const rollen = rollenWahl('sf_rolle', gruppen.map(g => GRUPPEN[g]), F.rolle, v => { F.rolle = v; if (F.rolle) SU.sort = { k: F.rolle, r: -1 }; else if (/^r_/.test(SU.sort.k)) SU.sort = { k: 'wert', r: -1 }; such(true); }, 'Alle Rollen');
   const innen = h('div', { class: 'srollen' });
   innen.append(h('div', { class: 'feld' }, spielfeld(j => F.pos.includes(j), j => { F.pos = F.pos.includes(j) ? F.pos.filter(x => x !== j) : F.pos.concat(j); if (F.rolle && F.pos.length && !F.pos.some(x => F.rolle.startsWith('r_' + GRUPPEN[POS_GRUPPE[x]]))) { F.rolle = ''; if (/^r_/.test(SU.sort.k)) SU.sort = { k: 'wert', r: -1 }; } such(); }), F.pos.length ? h('label', { class: 'schalter' }, h('input', { type: 'checkbox', id: 'sf_haupt', checked: F.nurHaupt, onchange: e => { F.nurHaupt = e.target.checked; such(true); } }), h('span', null, 'Nur wenn es seine beste Position ist')) : null),
     feldBox('Rolle', rollen, F.rolle ? 'Eignung: seine Attribute, gewichtet für diese Rolle' : null),
@@ -57,6 +59,7 @@ function zeichneFilter(el, such, w) {
     mehrfach('Liga', 'sf_liga', p.L.liga, F.ligen, such), mehrfach('Nation', 'sf_nation', p.L.nation, F.nationen, such),
     feldBox('Starker Fuß', auswahl('sf_fuss', [['', 'egal'], ['Links', 'Links'], ['Rechts', 'Rechts']], F.fuss, setze('fuss'))),
     h('div', { class: 'feld' }, h('span', null, 'Größe in cm'), h('div', { class: 'mm' }, zl('grMin', { platz: 'von', max: 230 }), zl('grMax', { platz: 'bis', max: 230 }))),
+    Object.keys(App.merk).length || F.merk ? feldBox('Merkliste', auswahl('sf_merk', [['', 'egal'], ['*', 'nur gemerkte Spieler']].concat(merkOrdner().map(o => ['o:' + o, 'Ordner „' + o + '“'])), F.merk, setze('merk'))) : null,
     h('div', { class: 'schalterliste' }, [['vereinslos', 'Nur Vereinslose'], ['leihe', 'Ausgeliehene weglassen'], ['eigene', 'Meine Spieler auch zeigen']].map(([k, t]) => h('label', { class: 'schalter' }, h('input', { type: 'checkbox', id: 'sf_' + k, checked: F[k], onchange: e => { F[k] = e.target.checked; such(true); } }), h('span', null, t)))),
     regelTeil(F, such), suchenTeil(F, such));
   el.append(h('div', { class: 'sfk' }, h('h2', null, 'Filter'), h('button', { type: 'button', class: 'textknopf', onclick: () => { SU.F = kopie(Scout.LEER); SU.name = ''; if (/^r_/.test(SU.sort.k)) SU.sort = { k: 'wert', r: -1 }; such(); } }, 'Zurücksetzen')), h('input', { type: 'search', id: 'sf_text', placeholder: 'Name oder Verein', 'aria-label': 'Name oder Verein', value: F.text, oninput: e => { F.text = e.target.value; such(true, 180); } }), innen); innen.scrollTop = oben;
@@ -85,7 +88,7 @@ function suchenTeil(F, such) {
   const speichere = () => { const n = eing.value.trim(); if (!n) { eing.focus(); melde('Gib der Suche einen Namen.'); return; } const p = App.paket, t = Array.from(Scout.filtere(F), i => p.uid(i)), alt = l.find(s => s.name === n), s = { id: alt ? alt.id : 's' + Date.now(), name: n, F: kopie(F), satz: SU.satz, sort: kopie(SU.sort), stand: p.datum, bekannt: t.slice(0, 20000), treffer: t.length, neu: 0, neuListe: [] }; if (alt) l[l.indexOf(alt)] = s; else l.push(s); Speicher.schreib('suchen', l); melde('Suche „' + n + '“ gespeichert. Nach dem nächsten Laden zeige ich dir neue Treffer.'); such(); };
   return h('div', { class: 'feld suchen' }, h('span', null, 'Suche merken'), h('div', { class: 'suchneu' }, eing, knopf('Speichern', speichere, 'klein')), l.length ? h('ul', null, l.map(s => h('li', null, h('button', { type: 'button', class: 'textknopf', onclick: () => ladeSuche(s) }, s.name), h('small', null, zahl(s.treffer) + ' Treffer'), s.neu ? h('em', null, s.neu + ' neu') : null, h('button', { type: 'button', class: 'weg', 'aria-label': 'Suche ' + s.name + ' löschen', onclick: () => { App.suchen = l.filter(x => x !== s); Speicher.schreib('suchen', App.suchen); zeichneSeite(); such(); } }, zeichen('nein', null, 13))))) : null);
 }
-function ladeSuche(s) { SU.F = Object.assign(kopie(Scout.LEER), kopie(s.F)); SU.satz = SPALTEN[s.satz] || s.satz === 'eigen' ? s.satz : 'ueberblick'; if (s.sort && Scout.feld(s.sort.k)) SU.sort = kopie(s.sort); SU.name = s.name; SU.sicht = 'tabelle'; Scout.alles = true; if (App.ansicht === 'scout') zeichne(); else gehe('scout'); }
+function ladeSuche(s) { SU.F = Object.assign(kopie(Scout.LEER), kopie(s.F)); SU.satz = SPALTEN[s.satz] || s.satz === 'eigen' ? s.satz : 'ueberblick'; if (SU.F.rolle && !Scout.feld(SU.F.rolle)) SU.F.rolle = ''; if (s.sort && Scout.feld(s.sort.k)) SU.sort = kopie(s.sort); SU.name = s.name; SU.sicht = 'tabelle'; Scout.alles = true; if (App.ansicht === 'scout') zeichne(); else gehe('scout'); }
 /* Was gerade filtert, als Marken über der Tabelle. Ein Klick nimmt den Filter weg */
 function zeichneMarken(el, such) {
   const F = SU.F, l = [], weg = (t, o) => l.push(marke(t, () => { Object.assign(F, o); if (o.rolle === '' && /^r_/.test(SU.sort.k)) SU.sort = { k: 'wert', r: -1 }; such(); }));
@@ -93,7 +96,7 @@ function zeichneMarken(el, such) {
   const sp = (a, b, f) => a != null && b != null ? f(a) + ' bis ' + f(b) : a != null ? 'ab ' + f(a) : 'bis ' + f(b);
   if (F.aMin != null || F.aMax != null) weg(sp(F.aMin, F.aMax, String) + ' Jahre', { aMin: null, aMax: null }); if (F.wMin != null || F.wMax != null) weg('Marktwert ' + sp(F.wMin, F.wMax, geld), { wMin: null, wMax: null }); if (F.gMax != null) weg('Gehalt bis ' + gehaltText(F.gMax), { gMax: null });
   if (F.vertrag) weg('Vertrag endet in ' + F.vertrag + ' Monaten', { vertrag: '' }); if (F.minMin) weg('ab ' + zahl(F.minMin) + ' Minuten', { minMin: null }); for (const v of F.ligen) l.push(marke(v, () => { F.ligen = F.ligen.filter(x => x !== v); such(); })); for (const v of F.nationen) l.push(marke(v, () => { F.nationen = F.nationen.filter(x => x !== v); such(); }));
-  if (F.fuss) weg('Fuß ' + F.fuss, { fuss: '' }); if (F.grMin != null || F.grMax != null) weg(sp(F.grMin, F.grMax, String) + ' cm', { grMin: null, grMax: null }); if (F.vereinslos) weg('vereinslos', { vereinslos: false }); if (F.leihe) weg('ohne Ausgeliehene', { leihe: false }); if (F.eigene) weg('mit meinen Spielern', { eigene: false });
+  if (F.fuss) weg('Fuß ' + F.fuss, { fuss: '' }); if (F.grMin != null || F.grMax != null) weg(sp(F.grMin, F.grMax, String) + ' cm', { grMin: null, grMax: null }); if (F.vereinslos) weg('vereinslos', { vereinslos: false }); if (F.leihe) weg('ohne Ausgeliehene', { leihe: false }); if (F.eigene) weg('mit meinen Spielern', { eigene: false }); if (F.merk) weg(F.merk === '*' ? 'auf der Merkliste' : 'Ordner „' + F.merk.slice(2) + '“', { merk: '' });
   for (const r of F.regeln) if (r.w != null && Scout.feld(r.k)) { const f = Scout.feld(r.k); l.push(marke(f.name + (r.art === 'rang' ? ' besser als ' + komma(r.w) + ' %' : (r.op === '<' ? ' ≤ ' : ' ≥ ') + (f.geld ? f.fmt(r.w) : r.w.toLocaleString('de-DE') + (f.k === 'unter' || PROZENTIG.has(f.k) ? ' %' : ''))), () => { F.regeln.splice(F.regeln.indexOf(r), 1); such(); })); }
   leere(el); el.hidden = !l.length; el.append(...l);
 }
@@ -131,9 +134,9 @@ function datenTabelle(o) {
     koerper.style.height = z.length * H + 'px'; leer.hidden = z.length > 0; if (neueSort) wurzel.scrollTop = 0; male(true);
   } };
 }
-function alsCsv(l) {
-  const p = App.paket, F = ['name', 'verein', 'liga'].concat(spaltenListe().filter(k => k !== 'verein' && k !== 'liga')).map(Scout.feld), text = s => { s = String(s == null ? '' : s); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const z = ['ID;' + F.map(f => text(f.name)).join(';')]; for (const i of Scout.sortiere(l.slice(), SU.sort.k, SU.sort.r)) z.push(p.uid(i) + ';' + F.map(f => { if (f.k === 'name') return text(p.name[i]); if (f.k === 'pos') return text(p.posText(i)); if (f.k === 'fuss') return p.fuss(i); if (f.text) return text(p.L[f.liste][p.S[f.liste][i]]); const v = Scout.werte(f.k)[i]; return isNaN(v) ? '' : (Math.round(v * 1000) / 1000).toString().replace('.', ','); }).join(';'));
+function alsCsv(l, spalten, sort) {
+  const p = App.paket, F = ['name', 'verein', 'liga'].concat(spalten.filter(k => k !== 'verein' && k !== 'liga')).map(Scout.feld), text = s => { s = String(s == null ? '' : s); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const z = ['ID;' + F.map(f => text(f.name)).join(';')]; for (const i of Scout.sortiere(l.slice(), sort.k, sort.r)) z.push(p.uid(i) + ';' + F.map(f => { if (f.k === 'name') return text(p.name[i]); if (f.k === 'pos') return text(p.posText(i)); if (f.k === 'fuss') return p.fuss(i); if (f.text) return text(p.L[f.liste][p.S[f.liste][i]]); const v = Scout.werte(f.k)[i]; return isNaN(v) ? '' : (Math.round(v * 1000) / 1000).toString().replace('.', ','); }).join(';'));
   speichereDatei('ScoutIQ-Spieler-' + p.datum + '.csv', '\ufeff' + z.join('\r\n'), 'text/csv'); melde(zahl(l.length) + ' Spieler gespeichert. Du findest die Datei bei deinen Downloads.');
 }
 function speichereDatei(name, inhalt, art) { const u = URL.createObjectURL(new Blob([inhalt], { type: art })), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2e4); }

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -161,6 +162,31 @@ func (d *dienst) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "POST /api/ordner":
 		ordner(d.ablage.ordner)
 		antwort(w, 200, map[string]bool{"ok": true})
+	case "GET /api/views":
+		s, _ := views(viewOrdner(), false)
+		antwort(w, 200, s)
+	case "POST /api/views":
+		var x struct{ Ziel string }
+		json.NewDecoder(io.LimitReader(r.Body, 1000)).Decode(&x)
+		o := viewOrdner()
+		if x.Ziel == "ordner" {
+			eigen := filepath.Join(d.ablage.ordner, "Views")
+			if _, e := views(eigen, true); e != nil {
+				log.Println(e)
+				fehler(w, 500, "Die Views lassen sich nicht in den Datenordner schreiben.")
+				return
+			}
+			ordner(eigen)
+		}
+		s, e := views(o, x.Ziel == "spiel")
+		if e != nil {
+			log.Println(e)
+			fehler(w, 500, "Windows lässt mich nicht in den Spielordner schreiben. Nimm „Als Dateien öffnen“ und kopiere sie selbst.")
+			return
+		}
+		antwort(w, 200, s)
+	case "GET /api/alt":
+		antwort(w, 200, altDaten(d.ablage.ordner, r.URL.Query().Get("weit") != ""))
 	case "POST /api/ende":
 		antwort(w, 200, map[string]bool{"ok": true})
 		select {

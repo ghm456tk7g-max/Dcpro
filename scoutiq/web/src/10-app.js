@@ -14,7 +14,7 @@ const sichereBuch = () => Speicher.schreib('buch', App.buch);
 const sichereMerk = () => Speicher.schreib('merk', App.merk);
 
 async function start() {
-  App.E = mitStandard(); App.P = Object.assign(kopie(PROGRAMM), await Speicher.lies('programm')); setzeHell();
+  App.E = mitStandard(); App.P = Object.assign(kopie(PROGRAMM), await Speicher.lies('programm')); rollenAnwenden(); setzeHell();
   zeichneSeite(); zeichneKopf();
   const { dateien } = await Speicher.liste().catch(() => ({ dateien: [] }));
   if (!App.P.karrieren.length) await findeKarrieren(dateien);
@@ -23,7 +23,7 @@ async function start() {
   /* Wurde das Fenster beim Laden geschlossen, liegt hier noch etwas Fertiges. Läuft das Laden noch, zeigen wir es weiter */
   const s = await dienstJson('GET', 'stand').catch(() => ({})); if (s.laedt) { zeichneKopf(); zeichne(); return ladeAusSpiel(); }
   if (dateien.some(d => d.name === 'spieler')) { const ok = await uebernimmNeues().catch(e => { console.warn(e); return false; }); if (!ok && App.P.aktiv) await waehleKarriere(App.P.aktiv); }
-  zeichneKopf(); if (!App.paket) zeichne(); uhr();
+  zeichneKopf(); if (!App.paket) zeichne(); uhr(); if (!App.P.altFertig) altSuchen().then(d => { App.altDa = d.da; if (d.da) zeichneHinweise(); }).catch(() => {});
 }
 
 /* Fehlt die Liste der Spielstände oder ist sie beschädigt, entsteht sie aus den vorhandenen Dateien neu */
@@ -76,7 +76,7 @@ const bild = (d, gr) => sv('svg', { width: gr || 20, height: gr || 20, viewBox: 
 function zeichneSeite() {
   const s = leere($id('seite')), k = karriere(), neu = { kaufen: App.K && !App.K.leer ? merkNeu() : 0, scout: App.suchen.reduce((a, q) => a + (q.neu || 0), 0) };
   const eintrag = ([v, t, d]) => h('button', { type: 'button', 'data-b': v, 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, bild(d), h('span', null, t), neu[v] ? h('em', { title: v === 'scout' ? 'Neue Treffer in deinen Suchen' : 'Meldungen auf deiner Merkliste' }, neu[v]) : null);
-  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.0')),
+  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.1')),
     k ? h('button', { type: 'button', class: 'karriere', id: 'karriereknopf', title: 'Spielstand wechseln', onclick: karrierenDialog }, h('b', null, k.verein || k.name), h('small', null, k.datum ? datumText(k.datum) : 'noch nichts geladen'), sv('svg', { width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true' }, sv('path', { d: 'M3 4.500L6 7.500l3-3', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }))) : null,
     h('nav', { 'aria-label': 'Bereiche' }, BEREICHE.slice(0, 8).map(eintrag)), h('nav', { class: 'unten', 'aria-label': 'Programm' }, BEREICHE.slice(8).map(eintrag))]);
 }
@@ -96,6 +96,7 @@ function zeichneHinweise() {
   if (Speicher.kopien.length && !App.hilfe.kopien) l.append(h('div', { class: 'hinweis' }, h('span', null, 'Eine Datei war beschädigt. Ich habe die letzte Kopie genommen: ' + Speicher.kopien.join(', ') + '.'), h('button', { type: 'button', class: 'textknopf', onclick: () => { App.hilfe.kopien = 1; zeichneHinweise(); } }, 'Verstanden')));
   if (p) for (const w of p.kopf.warnungen) if (!App.hilfe['weg' + w]) l.append(h('div', { class: 'hinweis' }, h('span', null, w), h('button', { type: 'button', class: 'textknopf', onclick: () => { App.hilfe['weg' + w] = 1; zeichneHinweise(); } }, 'Verstanden')));
   if (p && !p.klub) l.append(h('div', { class: 'hinweis' }, 'Dein Verein wurde im Spiel nicht erkannt. Kaufcheck und Kader brauchen ihn. Bist du gerade vereinslos?'));
+  if (p && App.altDa && !App.P.altFertig) l.append(h('div', { class: 'hinweis', id: 'althinweis' }, h('span', null, h('strong', null, 'Daten aus dem alten ScoutIQ gefunden. '), 'Soll ich Shortlist, Suchen und Diagramme übernehmen?'), h('button', { type: 'button', class: 'textknopf', onclick: () => { gehe('daten'); $id('umzugblatt').scrollIntoView({ block: 'center' }); $id('umzugstart').click(); } }, 'Übernehmen'), h('button', { type: 'button', class: 'textknopf', onclick: () => { App.P.altFertig = true; sichereProgramm(); zeichneHinweise(); } }, 'Nein danke')));
   const kr = karriere();
   if (p && p.klub && kr && !kr.budget) l.append(h('div', { class: 'hinweis', id: 'budgethinweis' }, h('span', null, h('strong', null, 'Trage dein Budget ein. '), 'Gerechnet wird mit ' + geld(E.transferbudget) + ' für Transfers und ' + gehaltText(E.gehaltsbudget) + ' für Gehälter. Diese Zahlen liest ScoutIQ nicht aus dem Spiel.'), h('button', { type: 'button', class: 'textknopf', onclick: () => { gehe('einst'); const f = $id('e_transferbudget'); if (f) { f.focus(); f.select(); f.scrollIntoView({ block: 'center' }); } } }, 'Eintragen'), h('button', { type: 'button', class: 'textknopf', onclick: budgetFertig }, 'Passt so')));
   else if (K && !K.leer && K.eigene.length && K.gehaltFrei <= 0 && !App.laeuft) l.append(h('div', { class: 'hinweis', id: 'gehaltvoll' }, h('span', null, h('strong', null, 'Dein Gehaltsbudget ist aufgebraucht, deshalb gibt es kein KAUFEN. '), 'Der Kader kostet ' + gehaltText(K.gehaltSumme) + ', eingestellt sind ' + gehaltText(E.gehaltsbudget) + '. '), h('button', { type: 'button', class: 'textknopf', onclick: () => { gehe('einst'); const f = $id('e_gehaltsbudget'); if (f) { f.focus(); f.select(); } } }, 'Budget anpassen')));
@@ -119,7 +120,7 @@ function reiter(liste, wert, tun, name) { return h('div', { class: 'reiter', rol
 function bereichKaufen() {
   const U = App.kauf; if (App.K.leer || !App.K.markt.length) return ohneDaten();
   return [reiter([['liste', 'Rangliste'], ['plan', 'Einkaufsplaner'], ['position', 'Bester für die Position'], ['frei', 'Ablösefrei'], ['ligen', 'Ligen-Vergleich'], ['merk', 'Merkliste', merkNeu()]], U.sub, v => { U.sub = v; zeichne(); }, 'Kaufen'),
-    { liste: rangliste, plan: planerAnsicht, merk: merkAnsicht, position: besterPosition, frei: freiRadar, ligen: ligenAnsicht }[U.sub]()];
+    { liste: rangliste, plan: planerAnsicht, merk: merkListe, position: besterPosition, frei: freiRadar, ligen: ligenAnsicht }[U.sub]()];
 }
 function bereichVerkaufen() {
   const V = App.verkauf; if (!App.K.eigene.length) return ohneKader(); if (V.sub === 'plan') V.sub = 'status';
@@ -127,7 +128,7 @@ function bereichVerkaufen() {
 }
 function bereichVerein() {
   const V = App.verein; if (!App.K.eigene.length) return ohneKader();
-  return [reiter([['kader', 'Kader'], ['entwicklung', 'Entwicklung'], ['plan', 'Kaderplan']], V.sub, v => { V.sub = v; zeichne(); }, 'Mein Verein'), { kader: ansichtKader, entwicklung: entwicklungAnsicht, plan: kaderplanAnsicht }[V.sub]()];
+  return [reiter([['kader', 'Kader'], ['mb', 'MB Kader'], ['entwicklung', 'Entwicklung'], ['training', 'Training'], ['umschulung', 'Umschulung'], ['plan', 'Kaderplan']], V.sub, v => { V.sub = v; zeichne(); }, 'Mein Verein'), { kader: ansichtKader, mb: mbKader, entwicklung: entwicklungAnsicht, training: trainingAnsicht, umschulung: umschulAnsicht, plan: kaderplanAnsicht }[V.sub]()];
 }
 const ohneKader = () => h('section', { class: 'blatt leer' }, h('h2', null, 'Dein Verein wurde nicht erkannt'), h('p', null, 'ScoutIQ hat im Spiel keinen Verein gefunden, den du trainierst. Lade neu, sobald du einen Verein hast.'));
 

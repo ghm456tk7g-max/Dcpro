@@ -36,6 +36,7 @@ const Scout = (() => {
   dazu({ k: 'min', name: 'Minuten', kurz: 'Minuten', gr: 'Einsätze', f: i => p.S.min[i], fmt: zahl, b: 76 });
   dazu({ k: 'starts', name: 'Startelf', kurz: 'Startelf', gr: 'Einsätze', f: i => p.S.starts[i], fmt: zahl, b: 72 });
   dazu({ k: 'einw', name: 'Einwechslungen', kurz: 'Einw.', gr: 'Einsätze', f: i => p.S.einw[i], fmt: zahl, b: 60 });
+  dazu({ k: 'xgpsum', name: 'Verhinderte Tore (xG), ganze Saison', kurz: 'verh. Tore ges.', gr: 'Einsätze', f: i => p.S.xgp90 && p.S.min[i] ? p.S.xgp90[i] * p.S.min[i] / 90 : NaN, fmt: zahlen(0, 1), b: 116, d: 1 });
   for (const [k, n, s] of [['tore', 'Tore', 'Tore'], ['vorlagen', 'Vorlagen', 'Vorl.'], ['motm', 'Spieler des Spiels', 'Sp. d. Sp.'], ['gelb', 'Gelbe Karten', 'Gelb'], ['rot', 'Rote Karten', 'Rot']]) dazu({ k, name: n + ' (Saison)', kurz: s, gr: 'Einsätze', f: i => p.S.min[i] ? p.S[k][i] : NaN, fmt: zahl, b: 64 });
   const m = (k, name, kurz, f, fmt, b, o) => dazu(Object.assign({ k, name, kurz, gr: 'Bewertung', f: i => { const q = modellZu(i); const v = q && f(q); return v == null ? NaN : v; }, fmt, b, modell: 1 }, o));
   m('L', 'Leistung (Rang im Modell)', 'Leistung', q => q.$.L, zahl, 78); m('fair', 'Fairer Wert', 'Fairer Wert', q => q.$.fair, geld, 104, { geld: 1 });
@@ -48,7 +49,11 @@ const Scout = (() => {
   dazu({ k: 'dWert', name: 'Marktwert gestiegen um (%)', kurz: 'Marktwert ±', gr: 'Entwicklung', zeit: 1, f: i => damals() && p.S.wert[i] > 0 ? 100 * (p.S.wert[i] / einst.w[i] - 1) : NaN, fmt: v => prozentV(v / 100), b: 98, einheit: '%' });
   for (const [k, name, kurz, gr, d, neg] of KENNZAHLEN) dazu({ k, name, kurz, gr, stat: 1, d, neg, f: i => p.S[k] ? p.S[k][i] : NaN, fmt: v => komma(v, d) + (PROZENTIG.has(k) ? ' %' : ''), b: Math.max(74, kurz.length * 7.4 + 26) });
   for (const f of FELDER) if (f.attr) dazu({ k: f.key, name: f.name, kurz: f.name.length > 13 ? f.name.slice(0, 12) + '.' : f.name, gr: f.bereich.replace('Attribute: ', 'Attribute '), attr: 1, f: i => { const v = p.attr(i, f.key); return v == null ? NaN : v; }, fmt: zahl, b: Math.max(66, Math.min(f.name.length, 13) * 7.2 + 24) });
-  for (const g of GRUPPEN) ROLLEN[g].forEach((r, j) => dazu({ k: 'r_' + g + j, name: 'Eignung ' + r.n + (r.n === GRUPPE_NAME[g] ? '' : ' (' + g + ')'), kurz: r.n, gr: 'Rollen ' + GRUPPE_NAME[g], rolle: [g, j], f: i => p.gruppen[i] >> GRUPPEN.indexOf(g) & 1 ? eignung(i, g, j) : NaN, fmt: zahlen(0, 1), b: Math.max(96, Math.min(190, r.n.length * 7.4 + 24)), d: 1 }));
+  function rollenFelder() {
+    for (const [k, f] of FELDER_S) if (f.rolle) FELDER_S.delete(k);
+    for (const g of GRUPPEN) for (const r of SROLLEN[g]) dazu({ k: r.k, name: 'Eignung ' + r.n + (r.n === GRUPPE_NAME[g] ? '' : ' (' + g + ')'), kurz: r.n, gr: (r.mehr ? 'Weitere Rollen ' : 'Rollen ') + GRUPPE_NAME[g], rolle: r, f: i => p.gruppen[i] >> GRUPPEN.indexOf(g) & 1 ? eignung(i, r) : NaN, fmt: zahlen(0, 1), b: Math.max(96, Math.min(190, r.n.length * 7.4 + 24)), d: 1 });
+  }
+  rollenFelder();
 
   const feld = k => FELDER_S.get(k);
   function werte(k) { let w = speicher.get(k); if (!w) { const f = feld(k).f; w = new Float64Array(p.n); for (let i = 0; i < p.n; i++) w[i] = f(i); speicher.set(k, w); } return w; }
@@ -57,9 +62,10 @@ const Scout = (() => {
 
   /* ---------- Eignung für eine Rolle: gewichtetes Mittel der Attribute, 1 bis 20 ---------- */
   const rollenPlan = new Map();
-  function plan(g, j) { const k = g + j; let q = rollenPlan.get(k); if (!q || q.p !== p) { const e = Object.entries(ROLLEN[g][j].a).filter(([a]) => p.attrNr.has(a)); q = { p, nr: e.map(([a]) => p.attrNr.get(a)), w: e.map(x => x[1]), sum: e.reduce((s, x) => s + x[1], 0) }; rollenPlan.set(k, q); } return q; }
-  function eignung(i, g, j) { const q = plan(g, j), A = p.S.attr, o = i * p.nAttr; let s = 0; for (let n = 0; n < q.nr.length; n++) { const v = A[o + q.nr[n]]; if (!v) return NaN; s += q.w[n] * v; } return s / q.sum / 5; }
-  function besteRolle(i) { let e = NaN, n = '', gr = null, nr = 0; const b = p.gruppen[i]; for (let g = 0; g < 8; g++) if (b >> g & 1) ROLLEN[GRUPPEN[g]].forEach((r, j) => { const x = eignung(i, GRUPPEN[g], j); if (!isNaN(x) && !(x <= e)) { e = x; n = r.n; gr = GRUPPEN[g]; nr = j; } }); return { e, n, g: gr, j: nr }; }
+  function plan(r) { let q = rollenPlan.get(r.k); if (!q || q.p !== p) { const e = Object.entries(r.a).filter(([a]) => p.attrNr.has(a)); q = { p, nr: e.map(([a]) => p.attrNr.get(a)), w: e.map(x => x[1]), sum: e.reduce((s, x) => s + x[1], 0) }; rollenPlan.set(r.k, q); } return q; }
+  function eignung(i, r) { const q = plan(r), A = p.S.attr, o = i * p.nAttr; let s = 0; for (let n = 0; n < q.nr.length; n++) { const v = A[o + q.nr[n]]; if (!v) return NaN; s += q.w[n] * v; } return s / q.sum / 5; }
+  /* „bits“: nur diese Gruppen, sonst die, die er beherrscht */
+  function besteRolle(i, bits) { let e = NaN, w = null; const b = bits == null ? p.gruppen[i] : bits; for (let g = 0; g < 8; g++) if (b >> g & 1) for (const r of HROLLEN[GRUPPEN[g]]) { const x = eignung(i, r); if (!isNaN(x) && !(x <= e)) { e = x; w = r; } } return { e, r: w, n: w ? w.n : '', g: w ? w.g : null }; }
 
   /* ---------- Prozentrang: gegen Spieler mit derselben stärksten Position ---------- */
   function vergleich(k, g, liga) {
@@ -77,12 +83,13 @@ const Scout = (() => {
   }
 
   /* ---------- Filter ---------- */
-  const LEER = { text: '', pos: [], nurHaupt: false, rolle: '', aMin: null, aMax: null, wMin: null, wMax: null, gMax: null, vertrag: '', minMin: null, ligen: [], nationen: [], fuss: '', grMin: null, grMax: null, vereinslos: false, eigene: false, leihe: false, regeln: [] };
+  const LEER = { text: '', pos: [], nurHaupt: false, rolle: '', aMin: null, aMax: null, wMin: null, wMax: null, gMax: null, vertrag: '', minMin: null, ligen: [], nationen: [], fuss: '', grMin: null, grMax: null, vereinslos: false, eigene: false, leihe: false, merk: '', regeln: [] };
   function filtere(F) {
     const n = p.n, S = p.S, ja = new Uint8Array(n).fill(1), nimm = f => { for (let i = 0; i < n; i++) if (ja[i] && !f(i)) ja[i] = 0; };
     if (!F.eigene && p.klub) nimm(i => !p.mein(i));
     if (F.pos.length) { let b = 0; for (const j of F.pos) b |= 1 << j | (j === 3 ? 2 : 0); if (F.nurHaupt) nimm(i => p.hauptPos[i] < 15 && b >> p.hauptPos[i] & 1); else nimm(i => p.posBits[i] & b); }
-    if (F.rolle) { const w = werte(F.rolle); nimm(i => !isNaN(w[i])); }
+    if (F.merk) nimm(i => { const m = App.merk[p.id(i)]; return !!m && (F.merk === '*' || (m.ordner || '') === F.merk.slice(2)); });
+    if (F.rolle && feld(F.rolle)) { const w = werte(F.rolle); nimm(i => !isNaN(w[i])); }
     if (F.aMin != null) nimm(i => S.alter[i] >= F.aMin); if (F.aMax != null) nimm(i => S.alter[i] >= 0 && S.alter[i] <= F.aMax);
     if (F.wMin != null) { const w = werte('wert'); nimm(i => w[i] >= F.wMin); } if (F.wMax != null) { const w = werte('wert'); nimm(i => w[i] <= F.wMax || S.verein[i] === 0); }
     if (F.gMax != null) { const w = werte('gehalt'); nimm(i => !(w[i] > F.gMax)); }
@@ -118,6 +125,7 @@ const Scout = (() => {
   return {
     LEER, feld, get felder() { return [...FELDER_S.values()]; }, werte, rang, vergleich, eignung, besteRolle, nachName, filtere, sortiere, modellZu, pruefeSuchen,
     neu() { p = App.paket; namen = null; einst = null; modell = null; speicher = new Map(); ref = new Map(); reihenfolge = new Map(); this.alles = true; },
+    rollenNeu() { rollenFelder(); rollenPlan.clear(); for (const k of [...speicher.keys()]) if (k === 'beste' || k.startsWith('r_')) speicher.delete(k); for (const k of [...ref.keys()]) if (k.startsWith('beste|') || k.startsWith('r_')) ref.delete(k); this.alles = true; },
     modellNeu() { modell = null; for (const f of FELDER_S.values()) if (f.modell) speicher.delete(f.k); this.alles = false; }, alles: true,
     zeitNeu() { einst = null; for (const f of FELDER_S.values()) if (f.zeit) speicher.delete(f.k); }, get damals() { return damals(0) ? einst.z.datum : null; },
     auffrischen() { if (this.zeig) this.zeig(); }

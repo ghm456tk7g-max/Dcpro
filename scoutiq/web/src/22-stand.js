@@ -2,7 +2,7 @@
    22 · SPIELSTÄNDE: laden, zuordnen, aufheben, Verlauf
    Ein Spielstand (Karriere) hat seine eigenen Daten. Von jedem Laden bleibt ein „Stand“ mit allen Spielern.
    =================================================================== */
-const PROGRAMM = { hell: 'auto', kurs: 1.15, umfang: 'pflicht', marktzahl: 20000, jugend: false, karrieren: [], aktiv: null, naechste: 1, seite: false };
+const PROGRAMM = { hell: 'auto', kurs: 1.15, umfang: 'pflicht', marktzahl: 20000, jugend: false, karrieren: [], aktiv: null, naechste: 1, seite: false, rollen: null, diagramme: [], altFertig: false };
 const UMFANG = [['pflicht', 'Alle Pflichtspiele'], ['liga', 'Nur Liga'], ['pokal', 'Nur Pokale'], ['kontinental', 'Nur Europapokal und Ähnliches'], ['alles', 'Alle Spiele, auch Testspiele']];
 const karriere = () => App.P.karrieren.find(k => k.id === App.P.aktiv) || null;
 const sichereProgramm = () => Speicher.schreib('programm', App.P);
@@ -66,7 +66,7 @@ async function waehleKarriere(id, ohneStand) {
   App.P.aktiv = id; sichereProgramm(); Speicher.waehle(id);
   const l = async (k, sonst) => await Speicher.lies(k) || sonst;
   App.E = mitStandard(await l('einst', null)); anzeigeEinheit = App.E.gehaltEinheit;
-  [App.buch, App.deals, App.merk, App.lern, App.suchen, App.staende, App.kaderAlt, App.wechselWeg] = await Promise.all([l('buch', []), l('deals', {}), l('merk', {}), l('lern', null), l('suchen', []), l('staende', []), l('kader', []), l('wechsel', {})]);
+  [App.buch, App.deals, App.merk, App.lern, App.suchen, App.staende, App.kaderAlt, App.wechselWeg, App.ordner, App.training] = await Promise.all([l('buch', []), l('deals', {}), l('merk', {}), l('lern', null), l('suchen', []), l('staende', []), l('kader', []), l('wechsel', {}), l('ordner', []), l('training', {})]);
   Object.assign(App, { paket: null, K: null, db: { spieler: [], stichtag: null }, zeit: [], zeitDa: false, planErg: null, buchForm: null, vergleich: [], extra: new Set() }); App.plan.verkauf = []; App.verh.clear(); Scout.neu();
   if (ohneStand) return;
   const s = App.staende[App.staende.length - 1]; if (!s) { zeichneKopf(); zeichne(); return; }
@@ -136,7 +136,7 @@ function ergaenzeVerlauf(p) {
 /* ---------- Lernen: im Hintergrund, wenn genug Abstand zwischen zwei Ständen liegt ---------- */
 async function lerneNebenbei(ich) {
   const p = App.paket; if (!App.E.lernen || !p) return;
-  const stummel = App.staende.map(s => ({ id: 'm' + s.datum, typ: 'markt', datum: s.datum })), paare = lernPaare(stummel).slice(-2), daten = [...new Set(paare.flat())].sort(), key = lernSchluessel(daten.map(d => ({ id: 'm' + d, typ: 'markt', datum: d })), App.E);
+  const stummel = App.staende.map(s => ({ id: 'm' + s.datum, typ: 'markt', datum: s.datum })), paare = lernPaare(stummel).slice(-2), daten = [...new Set(paare.flat())].sort(), key = lernSchluessel(daten.map(d => ({ id: 'm' + d, typ: 'markt', datum: d })), App.E) + rollenKennung();
   if (App.lern && App.lern.schluessel === key) return;
   if (!paare.length) { App.lern = { schluessel: key, n: 0, paare: [], aktiv: false, grund: 'import' }; Speicher.schreib('lern', App.lern); return; }
   App.lernt = true; zeichneKopf(); const importe = []; let dabei = new Set();

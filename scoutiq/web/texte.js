@@ -1,5 +1,6 @@
 /* Sätze aus dem Transferbüro, die in ScoutIQ anders heißen: [vorher, nachher]. Jeder muss genau einmal vorkommen. */
 module.exports = {
+  '01-felder': [["n: 'Vorgeschobener Spielmacher'", "n: 'Vorgezogener Spielmacher'"]],
   '04-modell': [
     ["'Laut Import nicht zu verkaufen'", "'Nicht zu verkaufen'"],
     ["Verletzungsrisiko laut Import: ", "Verletzungsrisiko: "],
@@ -12,6 +13,7 @@ module.exports = {
     ["Im letzten Import nicht dabei. Die Daten sind vom ", "Im neuesten Stand nicht dabei. Die Daten sind vom "]
   ],
   '09-graphen': [
+    [": null), schalter), h('div', { style: 'margin-top:10px' }", ": null), h('div', { class: 'gknoepfe' }, schalter, bildKnopf(svg, o, inhalt))), h('div', { style: 'margin-top:10px' }"],
     ["' (Import)'", "''"],
     ["zu wenige Werte bekannt. Importiere Statistik je 90 Minuten oder Attribute.", "zu wenige Werte bekannt."]
   ],
