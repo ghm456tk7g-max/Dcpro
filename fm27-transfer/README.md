@@ -2,6 +2,8 @@
 
 Transfer-Programm für den Football Manager 27: Spieler billig kaufen, entwickeln, teuer verkaufen. Alles steckt in einer einzigen Datei: **`FM27-Transfer.html`**. Doppelklick genügt. Es braucht kein Internet und keine Installation.
 
+> **Neu:** [ScoutIQ 2.0](../scoutiq) liest die Spieler selbst aus dem laufenden Spiel und enthält dasselbe Bewertungsmodell. Diese Datei hier bleibt für alle, die Tabellen importieren.
+
 ## So startest du
 
 1. `FM27-Transfer.html` per Doppelklick öffnen (Chrome, Edge, Firefox oder Safari).

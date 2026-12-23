@@ -200,3 +200,5 @@ svg text{font:12px "Segoe UI",system-ui,sans-serif;fill:var(--tinte2)}svg text.t
   .stapel thead{display:none}.stapel tr{display:grid;padding-block:10px;border-bottom:1px solid var(--linie)}.stapel tbody tr:last-child{border:0}.stapel td{display:flex;justify-content:space-between;gap:14px;border:0;padding:3px 0;text-align:right;white-space:normal}.stapel td::before{content:attr(data-l);color:var(--tinte2);text-align:left;flex:none;max-width:45%}.stapel td:first-child{display:block;text-align:left;font-size:15px}.stapel td:first-child::before{display:none}.stapel td:empty{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+body:has(#vleiste) #meldung{bottom:86px}
+@media (max-width:760px){body:has(#vleiste) #meldung{bottom:150px}}

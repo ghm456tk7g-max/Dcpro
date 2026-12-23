@@ -55,7 +55,8 @@ async function rechne(zusammen) {
   return App.warten;
 }
 let einstUhr;
-function aendere(k, w) { App.E[k] = w; sichereEinst(); clearTimeout(einstUhr); einstUhr = setTimeout(() => rechne(k === 'liga' || k === 'verein'), 350); zeichneKopf(); }
+function budgetFertig() { const k = karriere(); if (k && !k.budget) { k.budget = true; sichereProgramm(); zeichneHinweise(); } }
+function aendere(k, w) { App.E[k] = w; sichereEinst(); if (k === 'transferbudget' || k === 'gehaltsbudget') budgetFertig(); clearTimeout(einstUhr); einstUhr = setTimeout(() => rechne(k === 'liga' || k === 'verein'), 350); zeichneKopf(); }
 
 /* ---------- Bereiche ---------- */
 const BEREICHE = [
@@ -95,7 +96,9 @@ function zeichneHinweise() {
   if (Speicher.kopien.length && !App.hilfe.kopien) l.append(h('div', { class: 'hinweis' }, h('span', null, 'Eine Datei war beschädigt. Ich habe die letzte Kopie genommen: ' + Speicher.kopien.join(', ') + '.'), h('button', { type: 'button', class: 'textknopf', onclick: () => { App.hilfe.kopien = 1; zeichneHinweise(); } }, 'Verstanden')));
   if (p) for (const w of p.kopf.warnungen) if (!App.hilfe['weg' + w]) l.append(h('div', { class: 'hinweis' }, h('span', null, w), h('button', { type: 'button', class: 'textknopf', onclick: () => { App.hilfe['weg' + w] = 1; zeichneHinweise(); } }, 'Verstanden')));
   if (p && !p.klub) l.append(h('div', { class: 'hinweis' }, 'Dein Verein wurde im Spiel nicht erkannt. Kaufcheck und Kader brauchen ihn. Bist du gerade vereinslos?'));
-  if (K && !K.leer && K.eigene.length && K.gehaltFrei <= 0 && !App.laeuft) l.append(h('div', { class: 'hinweis', id: 'gehaltvoll' }, h('span', null, h('strong', null, 'Dein Gehaltsbudget ist aufgebraucht, deshalb gibt es kein KAUFEN. '), 'Der Kader kostet ' + gehaltText(K.gehaltSumme) + ', eingestellt sind ' + gehaltText(E.gehaltsbudget) + '. '), h('button', { type: 'button', class: 'textknopf', onclick: () => { gehe('einst'); const f = $id('e_gehaltsbudget'); if (f) { f.focus(); f.select(); } } }, 'Budget anpassen')));
+  const kr = karriere();
+  if (p && p.klub && kr && !kr.budget) l.append(h('div', { class: 'hinweis', id: 'budgethinweis' }, h('span', null, h('strong', null, 'Trage dein Budget ein. '), 'Gerechnet wird mit ' + geld(E.transferbudget) + ' für Transfers und ' + gehaltText(E.gehaltsbudget) + ' für Gehälter. Diese Zahlen liest ScoutIQ nicht aus dem Spiel.'), h('button', { type: 'button', class: 'textknopf', onclick: () => { gehe('einst'); const f = $id('e_transferbudget'); if (f) { f.focus(); f.select(); f.scrollIntoView({ block: 'center' }); } } }, 'Eintragen'), h('button', { type: 'button', class: 'textknopf', onclick: budgetFertig }, 'Passt so')));
+  else if (K && !K.leer && K.eigene.length && K.gehaltFrei <= 0 && !App.laeuft) l.append(h('div', { class: 'hinweis', id: 'gehaltvoll' }, h('span', null, h('strong', null, 'Dein Gehaltsbudget ist aufgebraucht, deshalb gibt es kein KAUFEN. '), 'Der Kader kostet ' + gehaltText(K.gehaltSumme) + ', eingestellt sind ' + gehaltText(E.gehaltsbudget) + '. '), h('button', { type: 'button', class: 'textknopf', onclick: () => { gehe('einst'); const f = $id('e_gehaltsbudget'); if (f) { f.focus(); f.select(); } } }, 'Budget anpassen')));
 }
 function gehe(v) { const anders = App.ansicht !== v; App.ansicht = v; schliesse(); zeichneKopf(); zeichne(); if (anders) scrollTo(0, 0); const a = document.querySelector('#seite [aria-current]'); if (a) a.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 function zeichne() {
@@ -104,7 +107,7 @@ function zeichne() {
   leere(m); m.className = 'b-' + App.ansicht; document.body.dataset.seite = App.paket ? App.ansicht : 'leer'; zeichneVergleichsleiste(); const name = BEREICHE.find(b => b[0] === App.ansicht)[1]; document.title = name + ' · ScoutIQ';
   if (!App.paket && !['start', 'einst', 'daten', 'buch'].includes(App.ansicht)) { fuege(m, [ohneDaten()]); return; }
   if (BRAUCHT_MODELL.has(App.ansicht) && App.paket && (App.laeuft || !App.K) && App.ansicht !== 'start') { fuege(m, [h('section', { class: 'blatt leer' }, h('h2', null, 'Ich bewerte gerade alle Spieler'), h('p', null, 'Das dauert ein paar Sekunden. Den Scout kannst du schon benutzen.'), knopf('Zum Scout', () => gehe('scout'), 'stark'))]); return; }
-  try { fuege(m, [{ start: bereichStart, scout: bereichScout, kaufen: bereichKaufen, verkaufen: bereichVerkaufen, verein: bereichVerein, vergleich: bereichVergleich, buch: bereichBuch, modell: ansichtModell, einst: bereichEinst, daten: bereichDaten }[App.ansicht]()]); }
+  try { fuege(m, [{ start: bereichStart, scout: bereichScout, kaufen: bereichKaufen, verkaufen: bereichVerkaufen, verein: bereichVerein, vergleich: bereichVergleich, buch: bereichBuch, modell: ansichtModell, einst: bereichEinst, daten: bereichDaten }[App.ansicht]()]); const r = m.querySelector('.reiter'), a = r && r.querySelector('[aria-selected=true]'); if (a) r.scrollLeft = a.offsetLeft - r.offsetLeft - 40; }
   catch (e) { console.error(e); leere(m); fuege(m, [h('section', { class: 'blatt leer' }, h('h2', null, 'Diese Seite lässt sich nicht zeigen'), h('p', null, String(e && e.message || e)))]); }
 }
 function ohneDaten() { return h('section', { class: 'blatt leer' }, h('h2', null, 'Noch keine Spieler geladen'), h('p', null, 'Starte den Football Manager, lade deinen Spielstand und klicke hier.'), knopf('Aus dem Spiel laden', ladeAusSpiel, 'stark')); }
