@@ -29,7 +29,7 @@ function viewLeiste() {
 }
 /* Auswahl der Spalten: Views zuerst, dann die übrigen Sätze */
 function satzWahl(tun) {
-  const o = ([k, v]) => h('option', { value: k, selected: k === SU.satz }, v[0]), l = Object.entries(SPALTEN);
+  const o = ([k, v]) => h('option', { value: k, selected: k === SU.satz }, v[0]), l = Object.entries(SPALTEN).filter(([k]) => !experte() || !ATTR_SAETZE.has(k));
   return h('select', { id: 'ssatz', onchange: e => tun(e.target.value) }, h('optgroup', { label: 'Spalten' }, l.filter(e => !VIEWS[e[0]]).map(o)), h('optgroup', { label: 'Views' }, l.filter(e => VIEWS[e[0]]).map(o)), h('option', { value: 'eigen', selected: SU.satz === 'eigen' }, 'Eigene Auswahl'));
 }
 

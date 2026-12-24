@@ -30,10 +30,14 @@ module.exports = {
     ["Für den fairen Wert fehlt der Markt. Importiere eine Spielersuche.", "Für den fairen Wert fehlen Vergleichsspieler."]
   ],
   '13-spieler': [
+    ["h('p', null, 'Beste Rolle: ' + q.rolle", "h('p', null, (experte() ? 'Rolle im Modell: ' : 'Beste Rolle: ') + q.rolle"],
     ["' im Datensatz. Ligafaktor ist in der Statistik eingerechnet.'", "' im Vergleich. Ligafaktor ist in der Statistik eingerechnet.'"],
     ["ohne Gehalt (fehlt im Import)", "ohne Gehalt (fehlt)"],
     ["Noch nicht bewertbar. Lass ihn scouten und importiere ihn dann noch einmal.", "Noch nicht bewertbar, es fehlen Leistungsdaten."],
     ["klappe('Alle importierten Werte'", "klappe('Alle Werte aus dem Spiel'"],
+    ["FELDER.filter(f => p[f.key] != null).map(f => [f.name, rohText", "FELDER.filter(f => p[f.key] != null && !(experte() && f.attr)).map(f => [f.name, rohText"],
+    ["at = nach(r.a).map(k => zeile(k, G.attr[k]", "at = (experte() ? [] : nach(r.a)).map(k => zeile(k, G.attr[k]"],
+    ["  teile.push(h('h4', null, 'Attribute'), tabelle(['Attribut'", "  if (experte()) teile.push(h('p', { class: 'klein leise' }, 'Experten-Modus: Die einzelnen Attribute sind ausgeblendet.')); else teile.push(h('h4', null, 'Attribute'), tabelle(['Attribut'"],
     ["Es gibt weniger als acht Vergleichsspieler mit Marktwert. Importiere eine größere Spielersuche.", "Es gibt weniger als acht Vergleichsspieler mit Marktwert."],
     ["aus deinen früheren Importen gelernt hat", "aus deinen früheren Ständen gelernt hat"],
     ["Ohne Kaderimport nehme ich halbe Entwicklung an.", "Ohne deinen Kader nehme ich halbe Entwicklung an."],
@@ -46,6 +50,7 @@ module.exports = {
   ],
   '14-buch': [["* Marktwert aus dem letzten Kaderimport, noch kein echter Erlös.", "* Heutiger Marktwert, noch kein echter Erlös."]],
   '15-modell-einst': [
+    ["const sp = E.spalten; App.E = mitStandard(); App.E.spalten = sp;", "const sp = E.spalten, fa = E.farbe; App.E = mitStandard(); App.E.spalten = sp; App.E.farbe = fa;"],
     ["wenn du zwei Marktimporte mit mindestens fünf Monaten Abstand hast.", "wenn zwei geladene Stände mindestens fünf Monate auseinanderliegen."],
     ["Diese Preisregeln hat das Programm aus deinem Import gelernt.", "Diese Preisregeln hat ScoutIQ aus deinem Spielstand gelernt."],
     ["Durchschnittliche Leistung nach Alter in deinem Datensatz", "Durchschnittliche Leistung nach Alter in deinem Spielstand"],

@@ -42,6 +42,7 @@ const Scout = (() => {
   m('L', 'Leistung (Rang im Modell)', 'Leistung', q => q.$.L, zahl, 78); m('fair', 'Fairer Wert', 'Fairer Wert', q => q.$.fair, geld, 104, { geld: 1 });
   m('unter', 'Marktwert gegen fairen Wert', 'gegen fair', q => q.$.fair && q.$.wert ? q.$.wert / q.$.fair - 1 : null, v => prozentV(v), 88, { neg: 1 });
   m('preis', 'Voraussichtlicher Preis', 'Preis', q => q.$.k && q.$.k.preis, v => v === 0 ? 'frei' : geld(v), 100, { geld: 1 }); m('erw', 'Erwarteter Gewinn', 'Erw. Gewinn', q => q.$.k && q.$.k.erwartet, geldV, 112, { geld: 1 });
+  dazu({ k: 'swert', name: 'Saisonwertung (Rang 0 bis 100, alle Ligen)', kurz: 'Saisonwertung', gr: 'Bewertung', f: i => saisonWert(i), fmt: zahlen(), b: 112 });
   dazu({ k: 'mittel', name: 'Schnitt aller Attribute', kurz: 'Attr.-Schnitt', gr: 'Bewertung', f: i => p.mittel(i), fmt: zahlen(0, 1), b: 88, d: 1 });
   dazu({ k: 'beste', name: 'Eignung in seiner besten Rolle', kurz: 'Beste Rolle', gr: 'Bewertung', f: i => besteRolle(i).e, fmt: zahlen(0, 1), b: 176, d: 1, zeig: i => { const r = besteRolle(i); return isNaN(r.e) ? '–' : [h('b', null, komma(r.e, 1)), h('span', { class: 'u' }, r.n)]; } });
   dazu({ k: 'talent', name: 'Talentwert (0 bis 100, bis 23 Jahre)', kurz: 'Talent', gr: 'Talent', talent: 1, f: i => Talent.wert(i), fmt: zahlen(), b: 78 });
@@ -127,7 +128,7 @@ const Scout = (() => {
     Speicher.schreib('suchen', App.suchen); return neu;
   }
   return {
-    LEER, feld, get felder() { return [...FELDER_S.values()]; }, werte, rang, vergleich, eignung, besteRolle, nachName, filtere, sortiere, modellZu, pruefeSuchen,
+    LEER, feld, get felder() { const l = [...FELDER_S.values()]; return experte() ? l.filter(f => !attrFeld(f)) : l; }, werte, rang, vergleich, eignung, besteRolle, nachName, filtere, sortiere, modellZu, pruefeSuchen,
     neu() { p = App.paket; Talent.neu(); namen = null; einst = null; modell = null; speicher = new Map(); ref = new Map(); reihenfolge = new Map(); this.alles = true; },
     rollenNeu() { talentNeu(); rollenFelder(); rollenPlan.clear(); for (const k of [...speicher.keys()]) if (k === 'beste' || k.startsWith('r_')) speicher.delete(k); for (const k of [...ref.keys()]) if (k.startsWith('beste|') || k.startsWith('r_')) ref.delete(k); this.alles = true; },
     modellNeu() { modell = null; talentNeu(); for (const f of FELDER_S.values()) if (f.modell) speicher.delete(f.k); this.alles = false; }, alles: true,

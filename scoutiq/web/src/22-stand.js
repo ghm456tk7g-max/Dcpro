@@ -2,7 +2,7 @@
    22 · SPIELSTÄNDE: laden, zuordnen, aufheben, Verlauf
    Ein Spielstand (Karriere) hat seine eigenen Daten. Von jedem Laden bleibt ein „Stand“ mit allen Spielern.
    =================================================================== */
-const PROGRAMM = { hell: 'auto', kurs: 1.15, umfang: 'pflicht', marktzahl: 20000, jugend: false, karrieren: [], aktiv: null, naechste: 1, seite: false, rollen: null, diagramme: [], altFertig: false, selbst: 7 };
+const PROGRAMM = { hell: 'dunkel', kurs: 1.15, umfang: 'pflicht', marktzahl: 20000, jugend: false, karrieren: [], aktiv: null, naechste: 1, seite: false, rollen: null, diagramme: [], altFertig: false, selbst: 7 };
 const UMFANG = [['pflicht', 'Alle Pflichtspiele'], ['liga', 'Nur Liga'], ['pokal', 'Nur Pokale'], ['kontinental', 'Nur Europapokal und Ähnliches'], ['alles', 'Alle Spiele, auch Testspiele']];
 const karriere = () => App.P.karrieren.find(k => k.id === App.P.aktiv) || null;
 const sichereProgramm = () => Speicher.schreib('programm', App.P);
@@ -68,7 +68,7 @@ async function ordneZu(neu) {
 async function waehleKarriere(id, ohneStand) {
   App.P.aktiv = id; sichereProgramm(); Speicher.waehle(id);
   const l = async (k, sonst) => await Speicher.lies(k) || sonst;
-  App.E = mitStandard(await l('einst', null)); anzeigeEinheit = App.E.gehaltEinheit;
+  App.E = mitStandard(await l('einst', null)); anzeigeEinheit = App.E.gehaltEinheit; setzeFarben(); expertenSuche();
   [App.buch, App.deals, App.merk, App.lern, App.suchen, App.staende, App.kaderAlt, App.wechselWeg, App.ordner, App.training, App.planspiel, App.blind, App.erfolge, App.saison, App.fahrplan, App.tipps] = await Promise.all([l('buch', []), l('deals', {}), l('merk', {}), l('lern', null), l('suchen', []), l('staende', []), l('kader', []), l('wechsel', {}), l('ordner', []), l('training', {}), l('planspiel', null), l('blind', null), l('erfolge', {}), l('saison', {}), l('fahrplan', null), l('tipps', null)]);
   Object.assign(App, { paket: null, K: null, db: { spieler: [], stichtag: null }, zeit: [], zeitDa: false, planErg: null, buchForm: null, vergleich: [], extra: new Set() }); App.plan.verkauf = []; App.verh.clear(); Scout.neu();
   if (ohneStand) return;

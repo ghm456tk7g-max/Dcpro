@@ -17,7 +17,7 @@ function druckGruende(p, i) {
   if (v && v.max >= SAISON_MIN && S.min[i] < BANK_ANTEIL * v.max) {
     const e = eignungHaupt(i), vor = v.g[g].filter(k => k !== i && S.min[k] > Math.max(SAISON_MIN / 2, 1.5 * S.min[i])).map(k => ({ k, e: eignungHaupt(k) })).filter(q => q.e < e - STAMM_LUFT).sort((a, b) => S.min[b.k] - S.min[a.k])[0];
     l.push({ k: 'bank', kurz: 'Spielt kaum', text: () => 'Er kommt nur auf ' + zahl(S.min[i]) + ' Minuten, das ist ' + prozent(S.min[i] / v.max) + ' der Zeit des Meistgespielten.' });
-    if (vor) l.push({ k: 'besser', kurz: 'Besser als der Stammspieler', text: () => P.name[vor.k] + ' spielt öfter (' + zahl(S.min[vor.k]) + ' Minuten), hat aber die schwächeren Attribute: ' + komma(vor.e, 1) + ' gegen ' + komma(e, 1) + '.' });
+    if (vor) l.push({ k: 'besser', kurz: 'Besser als der Stammspieler', text: () => P.name[vor.k] + ' spielt öfter (' + zahl(S.min[vor.k]) + ' Minuten), ist nach Attributen aber schwächer' + (experte() ? '.' : ': ' + komma(vor.e, 1) + ' gegen ' + komma(e, 1) + '.') });
     const nr = v.lohn.indexOf(S.gehalt[i]); if (v.lohn.length >= 15 && nr >= 0 && nr < 5) l.push({ k: 'lohn', kurz: 'Teuer auf der Bank', text: () => 'Er hat das ' + (nr ? nr + 1 + '.-höchste' : 'höchste') + ' Gehalt im Verein und spielt trotzdem kaum.' });
   }
   if (v && v.g[g] && v.g[g].length >= DOPPELT[GRUPPEN[g]]) l.push({ k: 'voll', kurz: 'Kader ist voll', text: () => 'Sein Verein hat ' + v.g[g].length + ' ' + GRUPPE_PLURAL[GRUPPEN[g]].replace(/^(\w+)en /, '$1e ') + '.' });

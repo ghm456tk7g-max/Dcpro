@@ -1,4 +1,4 @@
-# ScoutIQ 2.4
+# ScoutIQ 2.5
 
 Scouting und Transfers für den **Football Manager 27** unter Windows. ScoutIQ liest alle Spieler direkt aus dem laufenden Spiel, findet die passenden und rechnet aus, welcher Kauf und welcher Verkauf sich lohnt. Es ist eine einzige Datei: **`ScoutIQ.exe`**. Keine Installation, kein Internet, kein Export.
 
@@ -18,7 +18,8 @@ Windows warnt beim ersten Start, weil die Datei nicht signiert ist: **Weitere In
 | Start | Beste Käufe, dringende Verkäufe, auslaufende Verträge, neue Treffer, junge Aufsteiger, rund ums Saisonende der Saisonabschluss |
 | Fahrplan | Alles, was ansteht, mit Datum im Spiel: Verträge, Verkäufe, Leihen, ablösefreie Spieler von der Merkliste. Abhaken, ausblenden, eigene Aufgaben dazuschreiben |
 | Nachrichten | Was sich seit dem letzten Laden getan hat: Vereinswechsel, Marktwerte und Verträge, für deine Leute, deine Liga oder die ganze Welt |
-| Scout | Alle Spieler im Spiel. Filter nach Position auf dem Spielfeld, Rolle, Alter, Geld, Vertrag, Liga, Nation und eigenen Regeln für jede Statistik und jedes Attribut. Tabelle, Grafik, Bestenlisten, CSV |
+| Scout | Alle Spieler im Spiel. Filter nach Position auf dem Spielfeld, Rolle, Alter, Geld, Vertrag, Liga, Nation und eigenen Regeln für jede Statistik und jedes Attribut. Tabelle, Karten, Grafik, Bestenlisten, CSV |
+| Leistungsrad | Ein buntes Kreisbild zeigt, worin ein Spieler gut ist: je größer das Stück, desto besser sein Rang auf der Position. Beim Spieler, im Vergleich, auf der Spielerkarte und als Karten im Scout und in der Merkliste. Ähnliche Spieler findest du auch nach Statistik |
 | Views | Die acht Moneyball-Ansichten (Scouting, Sturm, Kreativ, Mittelfeld, Abwehr, Torwart, Verträge, Kader) mit einem Klick. Dieselben acht kopiert ScoutIQ auf Wunsch auch in den Ordner des Spiels |
 | Diagramme | Zwei Werte gegeneinander oder die besten 20 bei einem Wert. Merken, wieder öffnen, jede Grafik als Bild speichern |
 | Talente | Wunderkind-Finder für alle bis 21, neue Gesichter seit dem letzten Laden, wann die eigenen Talente so weit sind, Talentschmieden (Vereine, Ligen, Nationen) und die Traumelf für dein Budget |
@@ -30,6 +31,7 @@ Windows warnt beim ersten Start, weil die Datei nicht signiert ist: **Weitere In
 | Verkaufen | JETZT VERKAUFEN, HALTEN oder ERST VERLÄNGERN mit Mindest- und Wunschpreis, Nachfolger, Leih-Check |
 | Käufer finden | Welche Vereine einen deiner Spieler brauchen und bezahlen können, und warum |
 | Mein Verein | Kader, Entwicklung seit dem letzten Jahr, Kaderplan für drei Jahre |
+| Kader-Info | Bestenlisten im Kader, Alter und Leistung gegen Minuten, alle Verträge Saison für Saison mit Gehaltssumme, Nationen |
 | Saisonabschluss | Ein Zeugnis für jeden Spieler: Statistiken der Saison, Rang in der Liga und ein Vorschlag: HALTEN, VERKAUFEN oder NEU BESETZEN, dann gleich mit Nachfolgern. Deine eigene Entscheidung geht vor |
 | Gehalts-Check | Wer mehr oder weniger verdient als ähnliche Spieler, und wie viel du bei einer Verlängerung bieten solltest |
 | Planspiel | Zu- und Abgänge ausprobieren: Was machen sie mit Geld, Gehältern und erster Elf? |
@@ -41,6 +43,8 @@ Windows warnt beim ersten Start, weil die Datei nicht signiert ist: **Weitere In
 | Spielerkarte | Das Wichtigste zu einem Spieler auf einem Bild, zum Speichern und Teilen |
 | Handelsbuch | Gewinn je Spieler, Prognose gegen Wirklichkeit. Zu- und Abgänge erkennt ScoutIQ selbst, nur die Ablöse trägst du ein. Dazu die Chronik deines Vereins und 19 Erfolge |
 | Modell | Wie gerechnet wird, welche Annahmen darin stecken und was das Modell aus deinem Spielstand gelernt hat |
+| Vereinsfarbe | Dunkel oder hell, dazu die Farbe deines Vereins, für jeden Spielstand eine eigene |
+| Experten-Modus | Blendet Attribute aus und alles, was aus ihnen gerechnet ist. Du scoutest nur mit Statistik. Auf Wunsch rechnet auch das Modell ohne Attribute |
 | Rückblick | ScoutIQ versetzt sich auf einen alten Stand zurück und zeigt, was aus seinen Empfehlungen geworden wäre, auch die Fehler |
 
 Eine Gegneranalyse oder Taktik gibt es bewusst nicht.
@@ -70,7 +74,7 @@ Das verborgene Potenzial liest ScoutIQ nicht. Der Talentwert ist eine Schätzung
 ## So entscheidet der Saisonabschluss
 
 - **Wann laden?** Nach dem letzten Spieltag, bevor die neue Saison beginnt. Danach fängt die Statistik im Spiel wieder bei 0 an. ScoutIQ merkt das und nimmt dann den letzten Stand der alten Saison.
-- **Saisonwertung:** Mittel seiner Ränge in den wichtigen Statistiken seiner Position, bei wenig Spielzeit zur Mitte gezogen, dann verglichen mit allen auf dieser Position in seiner Liga. Sie gilt ab 450 Minuten.
+- **Saisonwertung:** Mittel seiner Ränge in den wichtigen Statistiken seiner Position, bei wenig Spielzeit zur Mitte gezogen, dann verglichen mit allen auf dieser Position in seiner Liga. Sie gilt ab 450 Minuten und nur, wenn mindestens die Hälfte dieser Statistiken bekannt ist.
 - **Wer gehen soll:** Wer im Verkaufsstatus auf JETZT VERKAUFEN steht. Dazu kommt, wer ab 23 Jahren unter 20 % der Minuten bleibt, nicht zur ersten Elf gehört und kaum noch wertvoller wird.
 - **VERKAUFEN oder NEU BESETZEN:** ScoutIQ stellt die erste Elf ohne ihn und ohne alle anderen Abgänge auf. Fehlt jemand oder verliert sie mindestens 10 Leistungspunkte, muss der Platz neu besetzt werden. Das gilt auch, wenn ein Stammspieler ab 22 Jahren zu den schwächsten 25 % gehört und jemand bezahlbar ist, der mindestens 8 Punkte besser ist.
 
@@ -79,6 +83,14 @@ Das verborgene Potenzial liest ScoutIQ nicht. Der Talentwert ist eine Schätzung
 - **Marktpreise:** Die Linie kommt aus demselben Modell wie der faire Wert, für deine Liga und drei Jahre Vertrag. Sie vergleicht heutige Spieler verschiedenen Alters und ist keine Vorhersage für einen einzelnen Spieler.
 - **Rückblick:** ScoutIQ bewertet alle Spieler noch einmal, nur mit dem Wissen von damals. Was das Modell seitdem gelernt hat, bleibt draußen. Es gelten Budget und Regeln von heute. Gewinn heißt: gekauft zum voraussichtlichen Preis von damals mit allen Nebenkosten, verkauft zum Marktwert von heute. Wer heute keinen Marktwert hat, zählt nicht mit und wird genannt.
 - **Tippspiel:** Zehn Spieler je Stand. Aufgelöst wird mit dem ersten Stand, der mindestens 90 Tage später liegt. Unter 1 % Veränderung zählt der Tipp nicht. ScoutIQ tippt nach seiner realistischen Prognose für ein Jahr.
+
+## So rechnen Leistungsrad und Kader-Info
+
+- **Leistungsrad:** Jedes Stück ist der Prozentrang in einer Statistik, verglichen mit allen auf derselben Position ab 450 Minuten. Blau ab 90, Grün ab 65, Gelb ab 35, sonst Rot. Verglichen wird mit allen Ligen oder nur mit der eigenen. Die Stärke der Liga ist nicht eingerechnet: Ein Rang von 90 in einer schwachen Liga ist weniger wert.
+- **Beste Jahre:** Angenommen sind 24 bis 29 Jahre.
+- **Verträge Saison für Saison:** Eine Saison geht hier von Juli bis Juni. Gezählt wird das heutige Gehalt, solange der Vertrag läuft. Verlängerungen und Zugänge sind nicht eingeplant.
+- **Vereinsfarbe:** ScoutIQ liest sie nicht aus dem Spiel, du wählst sie selbst. Ist sie zu hell oder zu dunkel für Schrift und Knöpfe, nimmt ScoutIQ dort einen lesbaren Ton davon.
+- **Experten-Modus:** Er blendet nur aus. Das Modell rechnet weiter mit Attributen, bis du auch das abschaltest.
 
 ## Grenzen
 
