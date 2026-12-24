@@ -97,7 +97,7 @@ function linienbild(o) {
 }
 
 /* ---------- Ähnliche Spieler: mittlerer Abstand der Attribute, wichtige zählen mehr ---------- */
-function aehnlich(i, o) {
+function aehnlicheSpieler(i, o) {
   const P = App.paket, S = P.S, r = Scout.besteRolle(i); if (!r.g) return []; const tw = P.istTW(i), g = r.r.a, nr = [], w = []; for (const [k, j] of P.attrNr) { if (FELD[k].bereich === 'Attribute: Torwart' && !tw || tw && FELD[k].bereich === 'Attribute: Technik' && !g[k]) continue; nr.push(j); w.push(1 + (g[k] || 0)); }
   const sum = w.reduce((a, b) => a + b, 0), A = S.attr, n = P.nAttr, m = nr.map(j => A[i * n + j]), gb = 1 << GRUPPEN.indexOf(r.g), wert = P.S.wert[i], l = [];
   for (let k = 0; k < P.n; k++) { if (k === i || !(P.gruppen[k] & gb) || P.mein(k) && !o.eigene) continue; if (o.juenger && !(S.alter[k] >= 0 && S.alter[k] < S.alter[i])) continue; if (o.billiger && !(S.verein[k] === 0 || S.wert[k] >= 0 && S.wert[k] < wert)) continue; let d = 0; for (let q = 0; q < nr.length; q++) { const e = A[k * n + nr[q]]; if (!e) { d = Infinity; break; } d += w[q] * (e - m[q]) * (e - m[q]); } if (d < Infinity) l.push([Math.sqrt(d / sum) / 5, k]); }
@@ -105,7 +105,7 @@ function aehnlich(i, o) {
 }
 function aehnlichTeil(p, i) {
   const P = App.paket, w = h('div', { class: 'lb-teile' }), o = aehnlichTeil.o || (aehnlichTeil.o = { juenger: false, billiger: true, eigene: false }), r = Scout.besteRolle(i);
-  const mal = () => { const l = aehnlich(i, o); leere(w); w.append(h('section', { class: 'blatt' }, h('h3', null, 'Wer spielt ähnlich?'), h('p', { class: 'klein leise' }, r.n ? 'Verglichen werden alle Attribute, die wichtigen für ' + r.n + ' zählen mehr. „Abstand“ ist die mittlere Abweichung in Attributpunkten: Je kleiner, desto ähnlicher.' : 'Für ihn sind keine Attribute lesbar.'), h('div', { class: 'reihe' }, [['billiger', 'Nur billigere'], ['juenger', 'Nur jüngere'], ['eigene', 'Auch meine Spieler']].map(([k, t]) => h('label', { class: 'schalter' }, h('input', { type: 'checkbox', checked: o[k], onchange: e => { o[k] = e.target.checked; mal(); } }), h('span', null, t)))),
+  const mal = () => { const l = aehnlicheSpieler(i, o); leere(w); w.append(h('section', { class: 'blatt' }, h('h3', null, 'Wer spielt ähnlich?'), h('p', { class: 'klein leise' }, r.n ? 'Verglichen werden alle Attribute, die wichtigen für ' + r.n + ' zählen mehr. „Abstand“ ist die mittlere Abweichung in Attributpunkten: Je kleiner, desto ähnlicher.' : 'Für ihn sind keine Attribute lesbar.'), h('div', { class: 'reihe' }, [['billiger', 'Nur billigere'], ['juenger', 'Nur jüngere'], ['eigene', 'Auch meine Spieler']].map(([k, t]) => h('label', { class: 'schalter' }, h('input', { type: 'checkbox', checked: o[k], onchange: e => { o[k] = e.target.checked; mal(); } }), h('span', null, t)))),
     l.length ? tabelle(['Spieler', { t: 'Abstand', z: 1 }, { t: 'Alter', z: 1 }, { t: 'Marktwert', z: 1 }, { t: 'Vertrag bis', z: 1 }, { t: 'Note', z: 1 }], l.map(([d, k]) => ({ klick: () => oeffneSpieler(spielerZu(P.id(k))), z: [[h('strong', null, P.name[k]), h('div', { class: 'u klein leise' }, (P.verein(k) || 'vereinslos') + (P.liga(k) ? ' · ' + P.liga(k) : ''))], komma(d, 1), zahl(P.alter(k)), P.wert(k) == null ? '–' : geld(P.wert(k)), P.S.vertrag[k] ? datumText(datumAusZahl(P.S.vertrag[k])) : '–', P.stat(k, 'note') == null ? '–' : komma(P.stat(k, 'note'), 2)] }))) : h('p', { class: 'leise' }, 'Niemand gefunden.'))); };
   mal(); return w;
 }

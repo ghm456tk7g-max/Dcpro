@@ -3,7 +3,9 @@
    =================================================================== */
 const SCHLUESSEL = (document.querySelector('meta[name=scoutiq]') || {}).content || '';
 let dienstWeg = false;
-const warteMs = ms => new Promise(r => setTimeout(r, ms));
+/* Kurz Luft holen. Ohne Wartezeit läuft das über einen Nachrichtenkanal: Zeitgeber bremst der Browser stark, sobald das Fenster hinter dem Spiel liegt */
+const kanal = new MessageChannel(), kanalWarte = []; kanal.port1.onmessage = () => { const f = kanalWarte.shift(); if (f) f(); };
+const warteMs = ms => new Promise(r => { if (ms > 0) setTimeout(r, ms); else { kanalWarte.push(r); kanal.port2.postMessage(0); } });
 
 async function dienst(art, was, koerper) {
   let r;

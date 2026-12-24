@@ -19,7 +19,10 @@ func fenster(adresse string) {
 		if os.MkdirAll(o, 0o700) != nil {
 			break
 		}
-		if exec.Command(f, "--app="+adresse, "--user-data-dir="+o, "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--window-size=1440,920").Run() == nil {
+		if exec.Command(f, "--app="+adresse, "--user-data-dir="+o, "--no-first-run", "--no-default-browser-check", "--disable-background-mode",
+			// Meist liegt das Fenster hinter dem Spiel. Ohne diese drei Schalter bremst der Browser es dort aus, und das Laden von selbst käme nicht voran.
+			"--disable-background-timer-throttling", "--disable-backgrounding-occluded-windows", "--disable-renderer-backgrounding",
+			"--window-size=1440,920").Run() == nil {
 			return
 		}
 	}

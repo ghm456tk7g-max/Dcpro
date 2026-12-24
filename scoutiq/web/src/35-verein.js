@@ -15,7 +15,7 @@ function entwicklungAnsicht() {
 }
 
 /* ---------- Vergleich ---------- */
-function bereichVergleich() { const sub = App.vergleichSub || 'direkt'; return [reiter([['direkt', 'Direkter Vergleich'], ['blind', 'Blind-Scouting']], sub, v => { App.vergleichSub = v; zeichne(); }, 'Vergleich'), sub === 'blind' ? blindAnsicht() : direktVergleich()]; }
+function bereichVergleich() { const sub = App.vergleichSub || 'direkt'; return [reiter([['direkt', 'Direkter Vergleich'], ['blind', 'Blind-Scouting'], ['tipp', 'Tippspiel', tippNeu()]], sub, v => { App.vergleichSub = v; zeichne(); }, 'Vergleich'), sub === 'blind' ? blindAnsicht() : sub === 'tipp' ? tippAnsicht() : direktVergleich()]; }
 function direktVergleich() {
   const P = App.paket, l = App.vergleich.map(id => ({ id, i: P.platz(id) })).filter(q => q.i >= 0);
   const eing = h('input', { type: 'search', id: 'vsuche', placeholder: 'Spieler dazunehmen', 'aria-label': 'Spieler dazunehmen', autocomplete: 'off', oninput: () => such() }), tr = h('div', { class: 'vtreffer' }), such = () => { leere(tr); if (normName(eing.value).length < 2) return; for (const i of Scout.nachName(normName(eing.value), 6)) tr.append(h('button', { type: 'button', class: 'szeile', onclick: () => { if (!App.vergleich.includes(P.id(i))) vergleiche(P.id(i)); zeichne(); } }, h('span', { class: 'n' }, P.name[i], h('small', null, [P.posText(i), P.alter(i) == null ? null : P.alter(i) + ' J.', P.verein(i) || 'vereinslos'].filter(Boolean).join(' · '))))); };

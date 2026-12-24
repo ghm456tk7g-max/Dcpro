@@ -2,7 +2,7 @@
    22 · SPIELSTÄNDE: laden, zuordnen, aufheben, Verlauf
    Ein Spielstand (Karriere) hat seine eigenen Daten. Von jedem Laden bleibt ein „Stand“ mit allen Spielern.
    =================================================================== */
-const PROGRAMM = { hell: 'auto', kurs: 1.15, umfang: 'pflicht', marktzahl: 20000, jugend: false, karrieren: [], aktiv: null, naechste: 1, seite: false, rollen: null, diagramme: [], altFertig: false };
+const PROGRAMM = { hell: 'auto', kurs: 1.15, umfang: 'pflicht', marktzahl: 20000, jugend: false, karrieren: [], aktiv: null, naechste: 1, seite: false, rollen: null, diagramme: [], altFertig: false, selbst: 7 };
 const UMFANG = [['pflicht', 'Alle Pflichtspiele'], ['liga', 'Nur Liga'], ['pokal', 'Nur Pokale'], ['kontinental', 'Nur Europapokal und Ähnliches'], ['alles', 'Alle Spiele, auch Testspiele']];
 const karriere = () => App.P.karrieren.find(k => k.id === App.P.aktiv) || null;
 const sichereProgramm = () => Speicher.schreib('programm', App.P);
@@ -10,20 +10,22 @@ const standKey = datum => 'stand-' + datum;
 
 /* ---------- Laden aus dem Spiel ---------- */
 App.laden = { an: false, schritt: '', anteil: 0, fehler: null };
-async function ladeAusSpiel() {
-  const S = App.laden; if (S.an) return; if (App.laeuft) { melde('Ich rechne noch, einen Moment.'); return; }
-  Object.assign(S, { an: true, fehler: null, schritt: 'Verbinde mit dem Spiel', anteil: 0 }); schliesse(); zeichneKopf(); if (!App.paket) zeichne();
+/* art 'selbst': ohne Klick, siehe 57-selbst.js. Dann bleibt die Seite, wie sie ist, und Fehler stören nicht */
+async function ladeAusSpiel(art) {
+  const S = App.laden, selbst = art === 'selbst'; let ok = false; if (S.an) return; if (App.laeuft) { if (!selbst) melde('Ich rechne noch, einen Moment.'); return; }
+  Object.assign(S, { an: true, fehler: null, schritt: 'Verbinde mit dem Spiel', anteil: 0, selbst }); if (!selbst) schliesse(); zeichneKopf(); if (!App.paket) zeichne();
   try {
     await dienstJson('POST', 'laden', { umfang: App.P.umfang }).catch(e => { if (e.code !== 409) throw e; });
     for (;;) { await warteMs(250); const s = await dienstJson('GET', 'stand'); if (s.laedt) { S.schritt = s.schritt; S.anteil = s.anteil; zeigeLaden(); continue; } if (s.fehler) throw Object.assign(new Error(s.fehler.fehler), { hinweis: s.fehler.hinweis, details: s.fehler.details }); break; }
-    S.schritt = 'Übernehme die Spieler'; S.anteil = .98; zeigeLaden(); await uebernimmNeues();
-  } catch (e) { console.warn(e); S.fehler = { text: e.message, hinweis: e.hinweis, details: e.details || [] }; }
-  S.an = false; zeichneKopf(); if (S.fehler) { if (App.ansicht !== 'start') gehe('daten'); else zeichne(); }
+    S.schritt = 'Übernehme die Spieler'; S.anteil = .98; zeigeLaden(); ok = await uebernimmNeues(selbst); SB.gelesen = Date.now();
+  } catch (e) { if (selbst) ok = 'fehler'; else { console.warn(e); S.fehler = { text: e.message, hinweis: e.hinweis, details: e.details || [] }; } }
+  S.an = S.selbst = false; zeichneKopf(); if (selbst) return ok; if (S.fehler) { if (App.ansicht !== 'start') gehe('daten'); else zeichne(); }
 }
 /* Der Dienst legt frisch Gelesenes als „spieler“ ab. Hier kommt es zum richtigen Spielstand */
-async function uebernimmNeues() {
+async function uebernimmNeues(selbst) {
   const r = await dienst('GET', 'spieler'); if (r.status === 204) return false;
-  const roh = await r.arrayBuffer(), neu = new Paket(roh, App.P.kurs), wohin = await ordneZu(neu);
+  const roh = await r.arrayBuffer(), neu = new Paket(roh, App.P.kurs); if (selbst && !selbstNehmen(neu)) { await Speicher.loescheDatei('spieler'); return false; }
+  const wohin = await ordneZu(neu);
   if (!wohin) { await Speicher.loescheDatei('spieler'); melde('Nichts geändert.'); return false; }
   if (wohin.id !== App.P.aktiv) { await waehleKarriere(wohin.id, true); }
   const k = karriere(), l = await Speicher.lies('staende') || []; if (wohin.ab) for (const s of l.filter(s => s.datum > neu.datum)) await loescheStand(s.datum, l);
@@ -31,15 +33,16 @@ async function uebernimmNeues() {
   await Speicher.schreibRoh(standKey(neu.datum), roh);
   const alt = l.findIndex(s => s.datum === neu.datum); if (alt >= 0) l.splice(alt, 1);
   l.push({ datum: neu.datum, geladen: neu.kopf.geladen, anzahl: neu.n, umfang: neu.kopf.umfang, build: neu.kopf.build, verein: k.verein }); l.sort((a, b) => a.datum < b.datum ? -1 : 1);
-  for (const d of zuVieleStaende(l.map(s => s.datum))) await loescheStand(d, l);
+  const saison = saisonGrenzen(App.kaderAlt.filter(k => k.datum < neu.datum).concat({ datum: neu.datum, saetze: neu.kurzKader() }));
+  for (const d of zuVieleStaende(l.map(s => s.datum), saison)) await loescheStand(d, l);
   App.staende = l; await Speicher.schreib('staende', l); sichereProgramm(); await Speicher.loescheDatei('spieler');
-  App.uhr = neu.datum; App.spielLaeuft = true; await nimmPaket(neu, true); return true;
+  App.uhr = neu.datum; App.spielLaeuft = true; SB.sperre = null; await nimmPaket(neu, true); return true;
 }
-/* Welche alten Stände können weg? Im letzten Jahr bleibt einer je vier Wochen, davor einer je halbes Jahr. Der älteste bleibt immer */
-function zuVieleStaende(daten) {
+/* Welche alten Stände können weg? Im letzten Jahr bleibt einer je vier Wochen, davor einer je halbes Jahr. Der älteste und der letzte jeder Saison („fest“) bleiben immer */
+function zuVieleStaende(daten, fest) {
   /* Vom ältesten vorwärts: Nur so sammeln sich Stände an, auch wenn jemand jede Woche lädt */
   const weg = [], l = daten.slice().sort(), jetzt = l[l.length - 1]; let halt = l[0];
-  for (let i = 1; i < l.length - 1; i++) { if (tage(halt, l[i]) < (tage(l[i], jetzt) <= 380 ? 26 : 170)) weg.push(l[i]); else halt = l[i]; }
+  for (let i = 1; i < l.length - 1; i++) { if (fest && fest.includes(l[i])) continue; if (tage(halt, l[i]) < (tage(l[i], jetzt) <= 380 ? 26 : 170)) weg.push(l[i]); else halt = l[i]; }
   return weg;
 }
 async function loescheStand(datum, l) { await Speicher.loesche(standKey(datum)); const i = l.findIndex(s => s.datum === datum); if (i >= 0) l.splice(i, 1); App.zeit = App.zeit.filter(z => z.datum !== datum); }
@@ -66,7 +69,7 @@ async function waehleKarriere(id, ohneStand) {
   App.P.aktiv = id; sichereProgramm(); Speicher.waehle(id);
   const l = async (k, sonst) => await Speicher.lies(k) || sonst;
   App.E = mitStandard(await l('einst', null)); anzeigeEinheit = App.E.gehaltEinheit;
-  [App.buch, App.deals, App.merk, App.lern, App.suchen, App.staende, App.kaderAlt, App.wechselWeg, App.ordner, App.training, App.planspiel, App.blind, App.erfolge, App.saison] = await Promise.all([l('buch', []), l('deals', {}), l('merk', {}), l('lern', null), l('suchen', []), l('staende', []), l('kader', []), l('wechsel', {}), l('ordner', []), l('training', {}), l('planspiel', null), l('blind', null), l('erfolge', {}), l('saison', {})]);
+  [App.buch, App.deals, App.merk, App.lern, App.suchen, App.staende, App.kaderAlt, App.wechselWeg, App.ordner, App.training, App.planspiel, App.blind, App.erfolge, App.saison, App.fahrplan, App.tipps] = await Promise.all([l('buch', []), l('deals', {}), l('merk', {}), l('lern', null), l('suchen', []), l('staende', []), l('kader', []), l('wechsel', {}), l('ordner', []), l('training', {}), l('planspiel', null), l('blind', null), l('erfolge', {}), l('saison', {}), l('fahrplan', null), l('tipps', null)]);
   Object.assign(App, { paket: null, K: null, db: { spieler: [], stichtag: null }, zeit: [], zeitDa: false, planErg: null, buchForm: null, vergleich: [], extra: new Set() }); App.plan.verkauf = []; App.verh.clear(); Scout.neu();
   if (ohneStand) return;
   const s = App.staende[App.staende.length - 1]; if (!s) { zeichneKopf(); zeichne(); return; }
@@ -83,10 +86,10 @@ async function loescheKarriere(id) {
 async function nimmPaket(p, frisch) {
   App.paket = p; Scout.neu(); App.zeitDa = false; const E = App.E, liga = p.meineLiga();
   if (p.klub && E.verein !== p.klub.name) E.verein = p.klub.name; if (liga && E.liga !== liga) E.liga = liga; Speicher.schreib('einst', E);
-  if (frisch) { const t = p.teile({ jugend: App.P.jugend, anzahl: 0 }); App.kaderAlt = App.kaderAlt.filter(k => k.datum < p.datum).concat(t.kader.length ? [{ datum: p.datum, saetze: t.kader.map(i => p.satz(i)), jugend: t.jugend.map(i => p.uid(i)) }] : []).slice(-40); Speicher.schreib('kader', App.kaderAlt); }
-  App.bereit = true; if (App.ansicht === 'daten' && frisch) App.ansicht = 'start'; zeichneKopf(); zeichne();
-  await rechne(true); const s = App.suchen.length ? Scout.pruefeSuchen(frisch) : 0;
-  if (frisch) { const m = merkNeu(), t = [zahl(p.n) + ' Spieler geladen, Stand ' + datumText(p.datum)]; if (m) t.push(m === 1 ? 'eine Meldung auf deiner Merkliste' : m + ' Meldungen auf deiner Merkliste'); if (s) t.push(s === 1 ? 'ein neuer Treffer in deinen Suchen' : s + ' neue Treffer in deinen Suchen'); melde(t.join(' · ') + '.'); zeichneKopf(); if (App.ansicht === 'start') zeichne(); }
+  if (frisch) { const t = p.teile({ jugend: App.P.jugend, anzahl: 0 }); App.kaderAlt = App.kaderAlt.filter(k => k.datum < p.datum).concat(t.kader.length ? [{ datum: p.datum, saetze: t.kader.map(i => p.satz(i)), jugend: t.jugend.map(i => p.uid(i)) }] : []); App.kaderAlt = duenneKader(App.kaderAlt, App.staende.map(s => s.datum), 40); Speicher.schreib('kader', App.kaderAlt); }
+  App.bereit = true; const selbst = App.laden.selbst; if (App.ansicht === 'daten' && frisch && !selbst) App.ansicht = 'start'; zeichneKopf(); zeichne();
+  await rechne(true); const s = App.suchen.length ? Scout.pruefeSuchen(frisch) : 0, tp = frisch ? tippAufloesen() : 0;
+  if (frisch) { const m = merkNeu(), t = [(selbst ? 'Von selbst geladen: ' + zahl(p.n) + ' Spieler, Stand ' : zahl(p.n) + ' Spieler geladen, Stand ') + datumText(p.datum)]; if (m) t.push(m === 1 ? 'eine Meldung auf deiner Merkliste' : m + ' Meldungen auf deiner Merkliste'); if (s) t.push(s === 1 ? 'ein neuer Treffer in deinen Suchen' : s + ' neue Treffer in deinen Suchen'); if (tp) t.push(tp === 1 ? 'ein Tipp aufgelöst' : tp + ' Tipps aufgelöst'); melde(t.join(' · ') + '.'); zeichneKopf(); if (App.ansicht === 'start') zeichne(); }
   hintergrund();
 }
 /* Was das Modell bekommt: alle bisherigen Kader und der heutige Markt */

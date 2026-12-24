@@ -29,6 +29,11 @@ func probe() {
 		if e != nil {
 			log.Fatal(e)
 		}
+		// Nur das Datum ist anders: Im selben Spiel ist Zeit vergangen
+		if t := art(); a != nil && s.ModTime() == vorher && t != letzte && len(t) == 10 && (letzte == "" || len(letzte) == 10) {
+			a.StelleUhr(t)
+			letzte = t
+		}
 		if a == nil || s.ModTime() != vorher || art() != letzte {
 			w, e := attrappe.Lade(datei)
 			if e != nil {

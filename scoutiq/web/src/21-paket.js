@@ -77,6 +77,8 @@ class Paket {
     const markt = []; for (const l of g.values()) { l.sort((a, b) => (this.guete[b] || 0) - (this.guete[a] || 0) || this.uid(a) - this.uid(b)); const z = Math.max(1, Math.round(l.length * teil)); markt.push(...l.slice(0, z)); for (const i of l.slice(z)) if (dabei.has(this.uid(i))) markt.push(i); }
     return { kader, jugend, markt };
   }
+  /* Nur Kennung und Minuten der eigenen Spieler: daran erkennt der Saisonabschluss, ob eine neue Saison läuft */
+  kurzKader() { const l = []; for (let i = 0; i < this.n; i++) if (this.mein(i)) l.push({ uid: this.uid(i), min: this.S.min[i] }); return l; }
   /* Liga, in der die meisten eigenen Spieler stehen */
   meineLiga() { const z = {}; for (let i = 0; i < this.n; i++) if (this.mein(i) && !this.verliehen(i) && !JUGEND.test(this.team(i)) && this.S.liga[i]) z[this.liga(i)] = (z[this.liga(i)] || 0) + 1; return Object.keys(z).sort((a, b) => z[b] - z[a])[0] || null; }
 }

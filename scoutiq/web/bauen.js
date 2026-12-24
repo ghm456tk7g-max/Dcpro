@@ -15,6 +15,7 @@ const teile = AUS_DEM_TRANSFERBUERO.map(n => {
 });
 const eigene = fs.readdirSync(HIER).filter(f => f.endsWith('.js')).sort().map(f => lies(HIER, f));
 const js = teile.concat(eigene).join('\n');
+const namen = new Set(); for (const [, n] of js.matchAll(/^(?:async )?function\*? (\w+)/gm)) { if (namen.has(n)) throw new Error('Die Funktion ' + n + ' gibt es zweimal'); namen.add(n); }
 if (/<\/script/i.test(js)) throw new Error('Der Code darf kein schließendes script-Tag enthalten');
 const html = lies(HIER, 'seite.html').replace('/*STIL*/', () => lies(HIER, 'stil.css').trim()).replace('/*CODE*/', () => '"use strict";\n' + js.trim());
 fs.writeFileSync(path.join(__dirname, 'index.html'), html);

@@ -7,10 +7,12 @@ const SAISON_LUECKE = 10, SAISON_SCHWACH = 25, SAISON_BANK = .2, SAISON_BESSER =
 Object.assign(URTEIL_ART, { 'VERKAUFEN': ['r', 'pfeil'], 'NEU BESETZEN': ['m', 'stift'], 'LEIHE ENDET': ['n', 'halt'] });
 const SA = App.saisonsicht = { d: null, pakete: new Map(), laedt: null };
 /* Wo endet eine Saison? Einsatzminuten sinken nie, außer das Spiel setzt sie für die neue Saison auf null. Ergebnis: Stände, neuester zuerst */
-function saisonEnden() {
-  const l = App.kaderAlt.slice().sort((a, b) => a.datum < b.datum ? -1 : 1), E = []; if (saisonEnden.l === App.kaderAlt && saisonEnden.n === l.length) return saisonEnden.E;
+const saisonGrenzen = l => saisonAus(l).slice(1).map(q => q.d);
+function saisonEnden() { if (saisonEnden.l !== App.kaderAlt || saisonEnden.n !== App.kaderAlt.length) { saisonEnden.E = saisonAus(App.kaderAlt); saisonEnden.l = App.kaderAlt; saisonEnden.n = App.kaderAlt.length; } return saisonEnden.E; }
+function saisonAus(kader) {
+  const l = kader.slice().sort((a, b) => a.datum < b.datum ? -1 : 1), E = [];
   l.forEach((k, j) => { const nach = l[j + 1]; if (nach) { const M = new Map(nach.saetze.map(d => [String(d.uid), d.min || 0])), q = k.saetze.filter(d => d.min > 0 && M.has(String(d.uid))); if (!q.length || q.filter(d => M.get(String(d.uid)) < d.min).length < .3 * q.length) return; } E.unshift({ d: k.datum, max: Math.max(0, ...k.saetze.map(d => d.min || 0)) }); });
-  saisonEnden.l = App.kaderAlt; saisonEnden.n = l.length; return saisonEnden.E = E;
+  return E;
 }
 /* Hat die neue Saison gerade erst begonnen, geht es um die alte */
 const saisonStandard = () => { const E = saisonEnden(), P = App.paket, da = q => q.d === P.datum || App.staende.some(s => s.datum === q.d); return E.length > 1 && E[0].max < REF_MINUTEN && da(E[1]) ? E[1].d : E.length ? E[0].d : null; };

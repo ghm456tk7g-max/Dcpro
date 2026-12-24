@@ -2,6 +2,7 @@
 module.exports = {
   '01-felder': [["n: 'Vorgeschobener Spielmacher'", "n: 'Vorgezogener Spielmacher'"]],
   '04-modell': [
+    ["const pause = () => new Promise(r => setTimeout(r));", "const pause = () => warteMs(0);"],
     ["'Laut Import nicht zu verkaufen'", "'Nicht zu verkaufen'"],
     ["Verletzungsrisiko laut Import: ", "Verletzungsrisiko: "],
     ["Dein Kader ist noch nicht importiert, die Spielzeit lässt sich nicht prüfen.", "Dein Kader fehlt, die Spielzeit lässt sich nicht prüfen."],

@@ -1,0 +1,39 @@
+/* Lädt von selbst: nur wenn das Spiel steht, genug Zeit vergangen ist, niemand etwas macht und der Spielstand sicher derselbe ist */
+const { lauf, daten } = require('./hilf.js');
+lauf('selbst', 8768, { frist: 8000, selbst: true }, async H => {
+  const { pr, gleich } = H, s = await H.seite(), flott = () => s.evaluate(() => { SB.takt = 150; SB.ruhe = 0; }), datum = () => s.evaluate(() => App.paket.datum), warte = ms => s.waitForTimeout(ms);
+  /* Erstes Laden nur auf Klick */
+  await flott(); await warte(700); pr('Ohne Spielstand passiert nichts', await s.evaluate(() => !App.paket && !App.laden.an)); await H.lade(s); gleich('Voreingestellt ist jede Woche', await s.evaluate(() => App.P.selbst), 7); const d0 = await datum();
+  const plus = n => new Date(Date.parse(d0) + n * 864e5).toISOString().slice(0, 10), basis = daten('alt'), zeit = n => H.art(plus(n)), spiel = (n, f) => { const d = JSON.parse(JSON.stringify(basis)); d.datum = plus(n); if (f) f(d); H.spiel(d); };
+  /* Abfrage läuft im Test alle 150 ms, dafür einmal neu anstoßen */
+  const stand = async d => { await s.waitForFunction(d => App.paket.datum === d && !App.laden.an, d, { timeout: 9000 }).catch(async e => { console.log('    wartet auf ' + d, await s.evaluate(() => [App.paket.datum, App.uhr, App.spielLaeuft, App.laden, App.laeuft, App.lernt, SB, selbstFrei(), document.activeElement.outerHTML.slice(0, 80), App.staende.map(s => s.datum)])); throw e; }); await H.ruhe(s); };
+  /* Eine neue Testdatei wirkt wie ein Neustart des Spiels. In echt dauert der viel länger als eine Abfrage, hier muss die Abfrage das alte Datum erst gesehen haben */
+  const gesehen = async d => s.waitForFunction(d => App.uhr === d && SB.gelesen === 0 && !App.laden.an, d, { timeout: 9000 });
+  await s.evaluate(() => { uhr(); }); zeit(3); await warte(1500); gleich('Nach drei Tagen noch nicht', await datum(), d0);
+  /* Eine Woche ist um: Die Seite bleibt, wie sie war */
+  await H.klick(s, 'scout'); await s.evaluate(() => { document.activeElement.blur(); scrollTo(0, 300); }); zeit(8); await stand(plus(8)); pr('Nach einer Woche von selbst geladen', true); gleich('Bereich bleibt offen', await s.evaluate(() => App.ansicht), 'scout'); pr('Meldung sagt, dass es von selbst war', /Von selbst geladen/.test(await H.text(s, 'body'))); gleich('Zwei Stände', await s.evaluate(() => App.staende.length), 2);
+  /* Offenes Blatt, Dialog, Eingabefeld: nichts tun */
+  await s.evaluate(() => oeffneSpieler(App.K.eigene[0])); zeit(16); await warte(1300); gleich('Offener Spieler stört nicht', await datum(), plus(8)); await s.keyboard.press('Escape'); await stand(plus(16));
+  await s.focus('.suchbox input'); zeit(24); await warte(1300); gleich('Beim Tippen wird nicht geladen', await datum(), plus(16)); await s.evaluate(() => document.activeElement.blur()); await stand(plus(24));
+  await s.evaluate(() => { SB.ruhe = 5000; }); await s.mouse.move(700, 600); await s.mouse.wheel(0, 40); zeit(32); await warte(1500); gleich('Wer gerade klickt, wird nicht gestört', await datum(), plus(24)); await s.evaluate(() => { SB.ruhe = 0; }); await stand(plus(32));
+  /* Solange die Zeit im Spiel läuft, wird gewartet */
+  let lief = false; for (let i = 0; i < 24; i++) { zeit(40 + i); await warte(45); lief = lief || await datum() !== plus(32); } pr('Läuft die Zeit im Spiel, wird gewartet', !lief); zeit(72); await stand(plus(72)); H.art(null);
+  /* Anderer Verein und älterer Stand: keine Frage, nur ein Hinweis */
+  H.spiel('ajax'); await s.waitForFunction(() => SB.sperre, null, { timeout: 9000 }); await warte(600); gleich('Anderer Verein wird nicht übernommen', await datum(), plus(72)); pr('Kein Fenster geht auf', !await s.$('dialog[open]') && /anderer Spielstand/.test(await H.text(s, '#kopf'))); const n1 = await s.evaluate(async () => (await (await dienst('GET', 'ablage')).json()).dateien.some(d => d.name === 'spieler')); gleich('Nichts bleibt liegen', n1, false);
+  await H.lade(s, 'neuer Spielstand'); gleich('Auf Klick fragt es und nimmt an', await s.evaluate(() => [App.P.karrieren.length, App.paket.klub.name, SB.sperre]), [2, 'Test Ajax', null]);
+  await s.evaluate(async () => { await waehleKarriere(App.P.karrieren[0].id); }); await H.ruhe(s); spiel(20); await gesehen(plus(20)); await warte(700); gleich('Ein älterer Stand wird nicht übernommen', await datum(), plus(72));
+  /* Derselbe Verein, aber fast alle Spieler andere: ein neuer Spielstand mit gleichem Namen */
+  spiel(85, d => { for (const q of d.spieler) if (q.verein === 'Telstar') q.uid += 5000000; }); await s.waitForFunction(d => SB.sperre === d, plus(85), { timeout: 9000 }).catch(async e => { console.log('    wartet auf die Sperre', JSON.stringify(await s.evaluate(() => [App.paket.datum, App.uhr, App.spielLaeuft, App.laden, App.laeuft, App.lernt, SB, Date.now(), selbstFrei(), document.activeElement.outerHTML.slice(0, 80)]))); throw e; }); gleich('Fremder Kader wird nicht übernommen', await datum(), plus(72));
+  /* Fehler stören nicht und werden später wieder versucht */
+  await gesehen(plus(85)); H.art('leer'); await s.evaluate(() => { SB.sperre = null; }); spiel(87); await s.waitForFunction(() => SB.fehler > 0, null, { timeout: 9000 }); pr('Ein Fehler bleibt still', await s.evaluate(() => !App.laden.fehler && App.ansicht !== 'daten' && SB.ab > Date.now() + 3e4)); H.art(null); await s.evaluate(() => { SB.ab = 0; }); await stand(plus(87)); await gesehen(plus(87));
+  /* Abschalten und Einstellung */
+  await H.klick(s, 'einst'); await s.selectOption('#p_selbst', '0'); await s.evaluate(() => document.activeElement.blur()); spiel(87); await warte(300); zeit(105); await warte(1500); gleich('Abgeschaltet heißt abgeschaltet', await datum(), plus(87)); await H.klick(s, 'daten'); pr('Daten sagt, was gilt', /nur, wenn du klickst/.test(await H.text(s, '#haupt'))); await s.click('text=Ändern'); gleich('Ändern führt zur Einstellung', await s.evaluate(() => [App.ansicht, document.activeElement.id]), ['einst', 'p_selbst']); await s.selectOption('#p_selbst', '30'); await s.evaluate(() => document.activeElement.blur()); zeit(110); await warte(1300); gleich('Ein Monat ist noch nicht um', await datum(), plus(87)); zeit(118); await stand(plus(118));
+  /* Nach dem Neustart kennt ScoutIQ das Datum im Spiel noch nicht und liest einmal nach */
+  await s.waitForFunction(() => !Speicher.offen); await H.aus(); await H.an(); H.art(null); spiel(155); await s.goto(H.url); H.err.length = 0; await H.bereit(s); await flott(); await s.evaluate(() => { uhr(); }); await stand(plus(155)); pr('Nach dem Neustart holt es den neuen Stand', true);
+  /* Das Spiel wird neu gestartet: Datum unbekannt, einmal nachlesen, dann Ruhe */
+  H.art('aus'); await warte(500); spiel(185); H.art(null); await stand(plus(185)); pr('Nach einem Neustart des Spiels liest es einmal nach', await s.evaluate(() => SB.gelesen > 0 || !!App.uhr));
+  /* Aufräumen: Der letzte Stand jeder Saison bleibt, auch wenn jede Woche geladen wird */
+  const r = await s.evaluate(() => { const tag = n => new Date(Date.parse('2026-07-01') + n * 864e5).toISOString().slice(0, 10), kader = [], daten = []; let fehl = 0; for (let n = 0; n < 1500; n += 7) { const d = tag(n), saison = Math.floor(n / 365), min = (n % 365) * 8; kader.push({ datum: d, saetze: Array.from({ length: 20 }, (_, i) => ({ uid: i + 1, min: min ? min + i : 0 })) }); daten.push(d); const fest = saisonGrenzen(kader); for (const x of zuVieleStaende(daten, fest)) daten.splice(daten.indexOf(x), 1); const neu = duenneKader(kader, daten, 40); kader.length = 0; kader.push(...neu); }
+    const enden = saisonGrenzen(kader); return { enden, da: enden.every(d => daten.includes(d)), n: daten.length, k: kader.length, erst: daten[0], alleDa: daten.every(d => kader.some(q => q.datum === d)) }; });
+  pr('Jede Saison behält ihren letzten Stand', r.enden.length === 4 && r.da && r.erst === '2026-07-01' && r.n < 32 && r.k <= 40 && r.alleDa, r);
+});
