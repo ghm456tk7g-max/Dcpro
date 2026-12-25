@@ -1,4 +1,4 @@
-# ScoutIQ 2.5
+# ScoutIQ 2.6
 
 Scouting und Transfers für den **Football Manager 27** unter Windows. ScoutIQ liest alle Spieler direkt aus dem laufenden Spiel, findet die passenden und rechnet aus, welcher Kauf und welcher Verkauf sich lohnt. Es ist eine einzige Datei: **`ScoutIQ.exe`**. Keine Installation, kein Internet, kein Export.
 
@@ -45,6 +45,7 @@ Windows warnt beim ersten Start, weil die Datei nicht signiert ist: **Weitere In
 | Modell | Wie gerechnet wird, welche Annahmen darin stecken und was das Modell aus deinem Spielstand gelernt hat |
 | Vereinsfarbe | Dunkel oder hell, dazu die Farbe deines Vereins, für jeden Spielstand eine eigene |
 | Experten-Modus | Blendet Attribute aus und alles, was aus ihnen gerechnet ist. Du scoutest nur mit Statistik. Auf Wunsch rechnet auch das Modell ohne Attribute |
+| Im Spiel | Ein eigenes Fenster direkt im Football Manager (**F7**): Zeig mit der Maus auf einen Spieler, und du siehst seine Bewertung. Dazu Kader, Käufe, Talente und Merkliste. Braucht BepInEx, das kommt zum Beispiel mit dem WTS Skin |
 | Rückblick | ScoutIQ versetzt sich auf einen alten Stand zurück und zeigt, was aus seinen Empfehlungen geworden wäre, auch die Fehler |
 
 Eine Gegneranalyse oder Taktik gibt es bewusst nicht.
@@ -60,6 +61,7 @@ Eine Gegneranalyse oder Taktik gibt es bewusst nicht.
 - **Deine Daten** liegen in `%LOCALAPPDATA%\ScoutIQ 2`. Liegt neben der EXE ein Ordner `ScoutIQ-Daten`, nimmt ScoutIQ diesen, zum Beispiel auf einem USB-Stick. Von allem außer den Spielern entsteht jeden Tag eine Kopie.
 - **Umzug von ScoutIQ 1:** ScoutIQ findet die alten Daten meist selbst und bietet die Übernahme an. Sonst unter **Daten → Aus dem alten ScoutIQ übernehmen**. Es kommen Shortlist, Ordner, Notizen, Suchen, Diagramme und geänderte Rollen mit. Die alten Dateien bleiben unverändert.
 - **Umzug aus dem Transferbüro:** Die Sicherung lädst du unter **Daten → Sicherung laden**.
+- **ScoutIQ im Spiel:** **Daten → Ins Spiel einbauen**, das Spiel neu starten, dann öffnet **F7** das Fenster. ScoutIQ legt dafür eine einzige Datei nach `BepInEx\plugins\ScoutIQ` und fasst den Skin und den Spielstand nicht an. „Wieder ausbauen“ nimmt sie weg. Mehr dazu in [`scoutiq-im-spiel`](../scoutiq-im-spiel).
 - **Views im Spiel:** **Daten → Views ins Spiel kopieren**, dann im Spiel in der Spielersuche über der Tabelle auf den Namen der Ansicht klicken und **Ansicht laden** wählen. „MB Kader“ gehört in den Kader. Vorhandene Dateien überschreibt ScoutIQ nie.
 
 ## So rechnet der Wunderkind-Finder
@@ -107,6 +109,7 @@ Das verborgene Potenzial liest ScoutIQ nicht. Der Talentwert ist eine Schätzung
 | `spiel/` | Liest den Arbeitsspeicher. Alle Adressen stehen in `aufbau.go` |
 | `*.go` | Lokaler Dienst auf 127.0.0.1 mit Schlüssel, Ablage, Fenster |
 | `views/` | Die acht Views als Dateien für das Spiel |
+| `imspiel/` | Das fertige Plugin, gebaut aus [`../scoutiq-im-spiel`](../scoutiq-im-spiel). `imspiel.go` ist die Brücke dorthin |
 | `web/` | Oberfläche. `bauen.js` fügt sie mit dem Bewertungsmodell aus `../fm27-transfer/src` zusammen |
 | `attrappe/` | Künstliches Spiel für Tests, auch als Windows-Programm |
 | `symbol/` | Programmsymbol und Versionsangaben |

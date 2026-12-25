@@ -5,29 +5,23 @@ using System.Linq;
 
 namespace MatchPredictor
 {
-    internal struct DrawItem { public float X, Y, W, H, Radius; public uint Color; public string Text; public int Size; public bool Bold; public int Align; /* 0 links, 1 mitte, 2 rechts */ }
-    internal struct HitArea { public float X, Y, W, H; public Action Click; }
-
     internal enum Page { Opponent, BuildUp, Players, Forecast, Options, Links }
 
     /// <summary>
     /// Baut das Bild des Overlays als Liste von Rechtecken und Texten. Kennt Unity nicht und läuft nur, wenn es neue Daten gibt.
     /// Gezeichnet wird die fertige Liste in MatchOverlayUI.cs.
     /// </summary>
-    internal sealed class OverlayView
+    internal sealed class OverlayView : Board
     {
         public const float Width = 440;
         private const float Pad = 14, MaxBody = 620, Inner = Width - 2 * Pad;
         public const uint Back = 0x10151CF4, Card = 0x1B232EFF, Line = 0x2C3746FF, Ink = 0xEDF2F7FF, Soft = 0xA3B3C4FF, Mine = 0x4DA3FFFF, Other = 0xFF9F5AFF, Fresh = 0xFFD24AFF, Dark = 0x10151CFF, Neutral = 0x7C8A9AFF;
         private const float FreshSeconds = 45;
 
-        public readonly List<DrawItem> Items = new List<DrawItem>();
-        public readonly List<HitArea> Hits = new List<HitArea>();
-        public float Height { get; private set; }
         public Page Page = Page.Opponent;
 
         private readonly MatchMonitor monitor; private readonly PredictorSettings settings; private readonly GameNames names;
-        private readonly Func<string, int, bool, float> measure; private readonly Func<float> clock;
+        private readonly Func<float> clock;
         private int sub, sheet, sheets; private bool myPlayers = true;
         private readonly List<(float height, Action<float> draw)> blocks = new List<(float, Action<float>)>();
 
@@ -35,7 +29,7 @@ namespace MatchPredictor
         public Action ToggleDemo = () => { }, WriteClasses = () => { };
         public bool DemoRunning; public string Note = "";
 
-        public OverlayView(MatchMonitor monitor, PredictorSettings settings, GameNames names, Func<string, int, bool, float> measure, Func<float> clock) { this.monitor = monitor; this.settings = settings; this.names = names; this.measure = measure; this.clock = clock; }
+        public OverlayView(MatchMonitor monitor, PredictorSettings settings, GameNames names, Func<string, int, bool, float> measure, Func<float> clock) : base(measure) { this.monitor = monitor; this.settings = settings; this.names = names; this.clock = clock; }
 
         public void NextPage() { Go(Page == Page.Links ? Page.Opponent : (Page)(((int)Page + 1) % 5)); }
         public void Go(Page p) { Page = p; sheet = 0; sub = 0; }
@@ -248,20 +242,6 @@ namespace MatchPredictor
             const float h = 146; Fill(Pad, y, Inner, h, 0x1E3A2CFF, 6); Fill(Pad + Inner / 2 - 0.5f, y + 6, 1, h - 12, 0x4C6B5AFF, 0); Fill(Pad + 6, y + h / 2 - 28, 1, 56, 0x4C6B5AFF, 0); Fill(Width - Pad - 7, y + h / 2 - 28, 1, 56, 0x4C6B5AFF, 0);
             var x0 = Width - Pad - 30; var step = (Inner - 80) / rows.Length; Dot(x0, y + h / 2 - 5, Ink);
             for (var r = 0; r < rows.Length; r++) for (var i = 0; i < rows[r]; i++) Fill(x0 - (r + 1) * step - 1, y + h * (i + 1) / (rows[r] + 1) - 6, 12, 12, Other, 6);
-        }
-
-        private void Fill(float x, float y, float w, float h, uint c, float radius) => Items.Add(new DrawItem { X = x, Y = y, W = w, H = h, Color = c, Radius = radius });
-        private void Text(float x, float y, float w, float h, string t, int size, uint c, bool bold, int align, bool cut = false)
-        {
-            if (cut && measure(t, size, bold) > w) { while (t.Length > 1 && measure(t + "…", size, bold) > w) t = t.Substring(0, t.Length - 1); t = t.TrimEnd() + "…"; }
-            if (t != "") Items.Add(new DrawItem { X = x, Y = y, W = w, H = h, Color = c, Text = t, Size = size, Bold = bold, Align = align });
-        }
-
-        public List<string> Wrap(string t, float w, int size, bool bold)
-        {
-            var l = new List<string>(); var line = "";
-            foreach (var word in t.Split(' ')) { var n = line == "" ? word : line + " " + word; if (line != "" && measure(n, size, bold) > w) { l.Add(line); line = word; } else line = n; }
-            l.Add(line); return l;
         }
 
         private static float Step(float v, float by, float min, float max) => (float)Math.Round(Math.Max(min, Math.Min(max, v + by)), 1);

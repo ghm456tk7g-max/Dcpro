@@ -70,7 +70,7 @@ Kommen die Daten aus einer anderen Quelle, etwa aus der Oberfläche oder aus `ga
 | `ChangeTracker.cs` | erkennt Umstellungen |
 | `TacticFit.cs` | Umsetzung je Spieler und Vergleich des Aufbauspiels |
 | `ScoreForecast.cs` | Ergebnisprognose |
-| `OverlayView.cs`, `MatchOverlayUI.cs`, `Input32.cs` | Aufbau, Zeichnen, Taste und Maus |
+| `OverlayView.cs`, `MatchOverlayUI.cs`, `Painter.cs`, `Input32.cs` | Aufbau, Zeichnen, Taste und Maus. `Painter.cs` und `Input32.cs` nutzt auch [`../scoutiq-im-spiel`](../scoutiq-im-spiel) |
 
 ## So rechnet die Prognose
 

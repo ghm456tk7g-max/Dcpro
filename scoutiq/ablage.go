@@ -83,23 +83,33 @@ func (a *ablage) schreib(key string, b []byte) error {
 	if !gueltig(key) {
 		return errors.New("ungültiger Name: " + key)
 	}
+	p := packe(b)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.sichere()
+	return tausche(a.pfad(key), p)
+}
+
+func packe(b []byte) []byte {
 	var p bytes.Buffer
 	z, _ := gzip.NewWriterLevel(&p, gzip.BestSpeed)
 	z.Write(b)
 	z.Close()
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.sichere()
-	n := a.pfad(key) + ".neu"
+	return p.Bytes()
+}
+
+// tausche ersetzt eine Datei in einem Zug. Wer sie gerade liest, sieht nie eine halbe.
+func tausche(ziel string, b []byte) error {
+	n := ziel + ".neu"
 	f, e := os.OpenFile(n, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if e != nil {
 		return e
 	}
-	_, e = f.Write(p.Bytes())
+	_, e = f.Write(b)
 	e = errors.Join(e, f.Sync(), f.Close())
 	if e == nil {
 		for i := range 5 { // ein Virenscanner hält die alte Datei manchmal kurz fest
-			if e = os.Rename(n, a.pfad(key)); e == nil {
+			if e = os.Rename(n, ziel); e == nil {
 				break
 			}
 			time.Sleep(time.Duration(50*(i+1)) * time.Millisecond)

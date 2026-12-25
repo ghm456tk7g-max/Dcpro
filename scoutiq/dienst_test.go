@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -285,5 +286,129 @@ func TestAblage(t *testing.T) {
 	}
 	if x := hol("viel"); len(x) != 100000 || strings.Trim(x, x[:1]) != "" {
 		t.Error("vermischt")
+	}
+}
+
+func TestImSpiel(t *testing.T) {
+	p := stelleAuf(t)
+	o := p.d.imSpiel.ordner
+	if e := p.d.imSpiel.melde("http://127.0.0.1:8737/"); e != nil {
+		t.Fatal(e)
+	}
+	b, _ := os.ReadFile(filepath.Join(o, "verbindung.txt"))
+	l := strings.Split(string(b), "\n")
+	if len(l) != 4 || l[0] != "127.0.0.1:8737" || l[1] != p.d.imSpiel.token || len(l[1]) != 48 || l[1] == p.d.token || l[2] == "" {
+		t.Fatalf("verbindung.txt: %q", l)
+	}
+	plugin := []string{"X-ScoutIQ", "", "X-ScoutIQ-Spiel", l[1]}
+	erwarte := func(art, pfad, koerper string, soll int, teil string, kopf ...string) string {
+		t.Helper()
+		c, x, _ := p.frage(art, pfad, koerper, kopf...)
+		if c != soll || !strings.Contains(x, teil) {
+			t.Fatalf("%s %s %q: %d %s", art, pfad, koerper, c, x)
+		}
+		return x
+	}
+	/* Jeder Schlüssel öffnet nur seine Tür */
+	erwarte("GET", "/api/spiel/stand", "", 403, "Schlüssel", "X-ScoutIQ-Spiel", p.d.token)
+	erwarte("GET", "/api/liste", "", 403, "", "X-ScoutIQ", l[1])
+	erwarte("GET", "/api/liste", "", 403, "", plugin...)
+	erwarte("GET", "/api/spiel/stand", "", 403, "", append(plugin, "Origin", "http://example.com")...)
+	/* Erst wenn sich das Plugin meldet, gilt es als verbunden */
+	erwarte("POST", "/api/imspiel", `{"zustand":"ruhig"}`, 200, `"verbunden":false`)
+	if x := erwarte("GET", "/api/spiel/stand", "", 200, "ruhig\t0.000\t", plugin...); x != "ruhig\t0.000\t\t0" {
+		t.Fatalf("%q", x)
+	}
+	erwarte("POST", "/api/imspiel", `{"zustand":"laedt","anteil":0.42,"text":"Liest\tdie\nSpieler"}`, 200, `"verbunden":true,"wuensche":[]`)
+	erwarte("GET", "/api/spiel/stand", "", 200, "laedt\t0.420\tLiest die Spieler\t0", plugin...)
+	/* Wünsche: nur bekannte, der Reihe nach, jeder genau einmal */
+	for _, w := range []string{"", "merk", "merk 0", "merk 12x", "merk 12345678901", "loesche 1", "laden 1", "merk 1\nmerk 2"} {
+		erwarte("POST", "/api/spiel/wunsch", w, 400, "nicht", plugin...)
+	}
+	for _, w := range []string{"merk 11", "entmerk 12\n", "bewerte 13", "laden"} {
+		erwarte("POST", "/api/spiel/wunsch", w, 200, "", plugin...)
+	}
+	erwarte("POST", "/api/imspiel", `{}`, 200, `"wuensche":["merk 11","entmerk 12","bewerte 13","laden"]`)
+	erwarte("POST", "/api/imspiel", `{}`, 200, `"wuensche":[]`)
+	for range 70 {
+		p.frage("POST", "/api/spiel/wunsch", "laden", plugin...)
+	}
+	if n := len(p.d.imSpiel.wuensche); n != meisteWunsch {
+		t.Fatal("Wünsche ohne Grenze:", n)
+	}
+	p.d.imSpiel.lageVon = time.Now().Add(-time.Minute)
+	erwarte("GET", "/api/spiel/stand", "", 200, "zu\t", plugin...)
+	erwarte("GET", "/api/spiel/sonst", "", 404, "", plugin...)
+	/* Der Auszug landet gepackt im Ordner, andere Namen nicht */
+	erwarte("PUT", "/api/imspiel/spieler", "ä\tb\n", 200, "ok")
+	erwarte("PUT", "/api/imspiel/../x", "x", 404, "")
+	g, _ := os.ReadFile(filepath.Join(o, "spieler.gz"))
+	z, e := gzip.NewReader(bytes.NewReader(g))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if k, _ := io.ReadAll(z); string(k) != "ä\tb\n" {
+		t.Fatalf("%q", k)
+	}
+	/* Nachfragen des Plugins halten ScoutIQ nicht am Leben */
+	p.d.mu.Lock()
+	p.d.letztes = time.Now().Add(-time.Hour)
+	p.d.mu.Unlock()
+	erwarte("GET", "/api/spiel/stand", "", 200, "", plugin...)
+	if p.d.still() < 50*time.Minute {
+		t.Fatal("das Plugin hält ScoutIQ offen")
+	}
+}
+
+func TestEinbau(t *testing.T) {
+	p := stelleAuf(t)
+	alt, altU := spiel.Ordner, ueblicherOrdner
+	t.Cleanup(func() { spiel.Ordner, ueblicherOrdner = alt, altU })
+	o := ""
+	spiel.Ordner, ueblicherOrdner = func() string { return o }, ""
+	tu := func(was string, soll int, teil string) {
+		t.Helper()
+		art, k := "GET", ""
+		if was != "" {
+			art, k = "POST", `{"was":"`+was+`"}`
+		}
+		if c, x, _ := p.frage(art, "/api/einbau", k); c != soll || !strings.Contains(x, teil) {
+			t.Fatalf("%s: %d %s", was, c, x)
+		}
+	}
+	tu("", 200, `"ordner":"","bepinex":false,"stand":"fehlt"`)
+	tu("rein", 409, "Starte den Football Manager")
+	o = t.TempDir()
+	tu("", 200, `"bepinex":false,"stand":"fehlt"`)
+	tu("rein", 409, "fehlt BepInEx")
+	if l, _ := os.ReadDir(o); len(l) != 0 {
+		t.Fatal("ohne BepInEx darf nichts entstehen")
+	}
+	skin := filepath.Join(o, "BepInEx", "plugins", "WTSSkin", "skin.dll")
+	for _, f := range []string{skin, filepath.Join(o, "BepInEx", "core", "BepInEx.Unity.IL2CPP.dll")} {
+		os.MkdirAll(filepath.Dir(f), 0o755)
+		os.WriteFile(f, []byte("x"), 0o644)
+	}
+	merk := o
+	tu("rein", 200, `"bepinex":true,"stand":"da"`)
+	f := filepath.Join(o, "BepInEx", "plugins", "ScoutIQ", pluginName)
+	if b, _ := os.ReadFile(f); !bytes.Equal(b, pluginDatei) || len(b) < 50000 || string(b[:2]) != "MZ" {
+		t.Fatal("falsche Datei eingebaut:", len(b))
+	}
+	os.WriteFile(f, []byte("alt"), 0o644)
+	o = "" // Spiel ist zu: Der Ordner ist gemerkt
+	tu("", 200, `"stand":"anders"`)
+	tu("rein", 200, `"stand":"da"`)
+	if l, _ := os.ReadDir(filepath.Dir(f)); len(l) != 1 {
+		t.Fatal("Reste im Ordner:", l)
+	}
+	tu("quatsch", 400, "Unbekannt")
+	tu("raus", 200, `"stand":"fehlt"`)
+	tu("raus", 200, `"stand":"fehlt"`)
+	if _, e := os.Stat(filepath.Join(merk, "BepInEx", "plugins", "ScoutIQ")); !os.IsNotExist(e) {
+		t.Fatal("Ordner bleibt übrig")
+	}
+	if b, _ := os.ReadFile(skin); string(b) != "x" {
+		t.Fatal("der Skin wurde angefasst")
 	}
 }

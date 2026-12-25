@@ -25,6 +25,7 @@ type Speicher interface {
 var (
 	Laeuft   = laeuft   // ist der Football Manager gestartet?
 	Verbinde = verbinde // öffnet das laufende Spiel zum Lesen
+	Ordner   = ordner   // Ordner des laufenden Spiels, leer wenn es nicht läuft
 )
 
 // Fehler für den Nutzer: was ist los, was kann er tun?

@@ -13,7 +13,7 @@ function expertenSuche() {
   if (!zeigbar(SU.sort.k)) SU.sort = { k: 'swert', r: -1 }; if (ATTR_SAETZE.has(SU.satz)) SU.satz = 'ueberblick'; if (!zeigbar(SU.x)) SU.x = 'npxg90'; if (!zeigbar(SU.y)) SU.y = 'xa90'; if (KT.sort === 'talent') KT.sort = 'swert'; return weg;
 }
 function setzeExperte(an) {
-  App.E.experte = !!an; sichereEinst(); expertenSuche(); if (an) { if (['training', 'umschulung'].includes(App.verein.sub)) App.verein.sub = 'kader'; } Scout.alles = true; zeichneKopf(); zeichne(); melde(an ? 'Experten-Modus an. Attribute sind ausgeblendet.' : 'Attribute sind wieder da.');
+  App.E.experte = !!an; sichereEinst(); isNeu(true); expertenSuche(); if (an) { if (['training', 'umschulung'].includes(App.verein.sub)) App.verein.sub = 'kader'; } Scout.alles = true; zeichneKopf(); zeichne(); melde(an ? 'Experten-Modus an. Attribute sind ausgeblendet.' : 'Attribute sind wieder da.');
 }
 /* Gewicht der Attribute auf null, das alte Gewicht wird für später gemerkt */
 function modellOhneAttribute(an) { const E = App.E; if (an) { if (E.gewAttr > 0) E.gewAttrVor = E.gewAttr; E.gewAttr = 0; } else { E.gewAttr = E.gewAttrVor || STANDARD.gewAttr; E.gewAttrVor = 0; } sichereEinst(); rechne(false).then(() => { if (App.ansicht === 'einst') zeichne(); }); }

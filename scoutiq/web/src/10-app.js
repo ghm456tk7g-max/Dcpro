@@ -9,9 +9,9 @@ const App = {
 };
 const kopie = o => JSON.parse(JSON.stringify(o));
 function mitStandard(e) { const s = kopie(STANDARD); if (!e) return s; for (const k in s) if (e[k] !== undefined) s[k] = (typeof s[k] === 'object' && !Array.isArray(s[k])) ? Object.assign({}, s[k], e[k]) : e[k]; return s; }
-const sichereEinst = () => Speicher.schreib('einst', App.E);
+const sichereEinst = () => { isNeu(); return Speicher.schreib('einst', App.E); };
 const sichereBuch = () => Speicher.schreib('buch', App.buch);
-const sichereMerk = () => Speicher.schreib('merk', App.merk);
+const sichereMerk = () => { isNeu(); return Speicher.schreib('merk', App.merk); };
 
 async function start() {
   App.E = mitStandard(); App.P = Object.assign(kopie(PROGRAMM), await Speicher.lies('programm')); neuerLook(); rollenAnwenden(); setzeHell();
@@ -48,7 +48,7 @@ async function rechne(zusammen) {
         App.planErg = null; if (!App.K.leer && Object.keys(App.merk).length) { merkPflege(App.merk, App.K); sichereMerk(); }
       } while (App.offen);
     } catch (e) { console.error(e); melde('Beim Rechnen ist ein Fehler aufgetreten: ' + e.message); }
-    App.laeuft = false; lade.remove(); document.body.classList.remove('rechnet'); Scout.modellNeu();
+    App.laeuft = false; lade.remove(); document.body.classList.remove('rechnet'); Scout.modellNeu(); IS.saison = 0; isNeu(true);
     zeichneKopf(); const f = document.activeElement; if (!($id('haupt').contains(f) && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName) && (App.ansicht === 'einst' || App.ansicht === 'scout'))) zeichne();
     if (App.blatt) { const p = spielerZu(App.blatt); if (p) oeffneSpieler(p, true, App.blattFrei); }
   })();
@@ -78,7 +78,7 @@ const bild = (d, gr) => sv('svg', { width: gr || 20, height: gr || 20, viewBox: 
 function zeichneSeite() {
   const s = leere($id('seite')), k = karriere(), neu = { kaufen: App.K && !App.K.leer ? merkNeu() : 0, scout: App.suchen.reduce((a, q) => a + (q.neu || 0), 0), talente: App.K && !App.laeuft && App.zeitDa ? neueTalente() : 0, nachrichten: neueNachrichten() };
   const eintrag = ([v, t, d]) => h('button', { type: 'button', 'data-b': v, 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, bild(d), h('span', null, t), neu[v] ? h('em', { title: v === 'scout' ? 'Neue Treffer in deinen Suchen' : v === 'talente' ? 'Neue Wunderkinder und große Talente' : v === 'nachrichten' ? 'Wechsel und neue Verträge deiner Spieler' : 'Meldungen auf deiner Merkliste' }, neu[v]) : null);
-  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.5')),
+  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.6')),
     k ? h('button', { type: 'button', class: 'karriere', id: 'karriereknopf', title: 'Spielstand wechseln', onclick: karrierenDialog }, h('b', null, k.verein || k.name), h('small', null, k.datum ? datumText(k.datum) : 'noch nichts geladen'), sv('svg', { width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true' }, sv('path', { d: 'M3 4.500L6 7.500l3-3', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }))) : null,
     h('nav', { 'aria-label': 'Bereiche' }, BEREICHE.slice(0, 10).filter(b => b[0] !== 'talente' || !experte()).map(eintrag)), h('nav', { class: 'unten', 'aria-label': 'Programm' }, BEREICHE.slice(10).map(eintrag))]);
 }

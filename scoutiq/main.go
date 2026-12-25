@@ -24,7 +24,7 @@ var seite string
 
 const (
 	name    = "ScoutIQ"
-	version = "2.5.0"
+	version = "2.6.0"
 	kennung = "scoutiq-2"
 	ersterP = 8737
 )
@@ -52,6 +52,12 @@ func main() {
 		ende("Der Ordner für deine Daten lässt sich nicht anlegen:\n" + e.Error())
 	}
 	d := neuerDienst(adresse, a)
+	if c, e := os.UserCacheDir(); *daten == "" && e == nil { // fester Platz, damit das Plugin ihn auch findet, wenn ScoutIQ vom USB-Stick läuft
+		d.imSpiel.ordner = filepath.Join(c, "ScoutIQ 2", "Im Spiel")
+	}
+	if e := d.imSpiel.melde(adresse); e != nil {
+		log.Println("Verbindung ins Spiel:", e)
+	}
 	srv := &http.Server{Handler: d, ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if e := srv.Serve(l); !errors.Is(e, http.ErrServerClosed) {

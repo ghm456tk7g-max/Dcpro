@@ -29,19 +29,15 @@ namespace MatchPredictor
     {
         private static PredictorSettings settings; private static MatchMonitor monitor; private static OverlayView view; private static IMatchSource game;
         private static MatchOverlayUI ui; private static Action writeClasses;
-        private static bool visible, outside, dirty, failed, keyDown, mouseDown, dragging; private static int seenVersion = -1, errors; private static float nextRefresh, dragX, dragY, dragToX, dragToY, lastFactor;
+        private static bool visible, outside, dirty, failed, keyDown, mouseDown, dragging; private static int seenVersion = -1, errors; private static float nextRefresh, dragX, dragY, dragToX, dragToY;
         private static string toast = ""; private static float toastUntil;
 
-        // Einmal angelegt, immer wieder benutzt: kein Müll für den Speicher
-        private static readonly Dictionary<(int size, bool bold, int align), GUIStyle> Styles = new Dictionary<(int, bool, int), GUIStyle>();
-        private static readonly List<(Rect rect, Color color, float radius, GUIContent content, GUIStyle style)> Ready = new List<(Rect, Color, float, GUIContent, GUIStyle)>();
-        private static readonly Dictionary<(string, int, bool), float> Widths = new Dictionary<(string, int, bool), float>();
-        private static Texture2D white; private static bool rounded = true;
+        private static readonly Painter painter = new Painter();
 
         public static void Start(PredictorSettings s, GameNames names, MatchOverlayUI component, Action writeClassList)
         {
             settings = s; ui = component; writeClasses = writeClassList; game = new GameSource(names, s); monitor = new MatchMonitor(s, game, Now);
-            view = new OverlayView(monitor, s, names, Measure, Now) { ToggleDemo = ToggleDemo, WriteClasses = () => { view.Note = "Die Liste wird geschrieben: BepInEx\\config\\MatchPredictor.Klassen.txt"; writeClasses(); } };
+            view = new OverlayView(monitor, s, names, painter.Measure, Now) { ToggleDemo = ToggleDemo, WriteClasses = () => { view.Note = "Die Liste wird geschrieben: BepInEx\\config\\MatchPredictor.Klassen.txt"; writeClasses(); } };
             s.Changed += () => { monitor.SettingsChanged(); dirty = true; };
         }
 
@@ -134,7 +130,7 @@ namespace MatchPredictor
         /* Baut die Liste neu. Läuft nur bei neuen Daten oder nach einem Klick, nicht in jedem Bild. */
         private static void Rebuild()
         {
-            var f = Factor; if (f != lastFactor) { Widths.Clear(); lastFactor = f; }
+            var f = Factor; painter.Scale = f;
             dirty = false; seenVersion = monitor.Version; nextRefresh = Now() + 5; IEnumerable<DrawItem> items; float x, y;
             if (visible) { view.Build(); (x, y) = Corner(); items = view.Items; }
             else
@@ -145,18 +141,8 @@ namespace MatchPredictor
                 for (var i = 0; i < l.Count; i++) ToastItems.Add(new DrawItem { X = 18, Y = 8 + i * 20, W = w - 30, H = 20, Text = l[i], Size = 14, Bold = true, Color = OverlayView.Ink });
                 x = (Screen.width - w * f) / 2; y = 90 * f; items = ToastItems;
             }
-            var n = 0;
-            foreach (var i in items)
-            {
-                var rect = new Rect(x + i.X * f, y + i.Y * f, i.W * f, i.H * f); var color = new Color((i.Color >> 24) / 255f, (i.Color >> 16 & 255) / 255f, (i.Color >> 8 & 255) / 255f, (i.Color & 255) / 255f);
-                /* GUIContent wiederverwenden: Jedes neue Objekt müsste das Spiel wieder wegräumen */
-                var content = n < Ready.Count ? Ready[n].content : null; if (i.Text != null) { content ??= new GUIContent(); if (content.text != i.Text) content.text = i.Text; }
-                var entry = (rect, color, i.Radius * f, content, i.Text == null ? null : Style((int)Math.Round(i.Size * f), i.Bold, i.Align));
-                if (n < Ready.Count) Ready[n] = entry; else Ready.Add(entry); n++;
-            }
-            count = n;
+            painter.Set(items, x, y);
         }
-        private static int count;
 
         public static void Draw()
         {
@@ -169,35 +155,7 @@ namespace MatchPredictor
         {
             if (Event.current.type != EventType.Repaint) return;
             if (dirty) Rebuild();   // hier und nicht in Update: Schriftbreiten misst Unity sicher nur in OnGUI
-            if (white == null) white = Texture2D.whiteTexture;
-            var old = GUI.color;
-            for (var i = 0; i < count; i++)
-            {
-                var (rect, color, radius, content, style) = Ready[i];
-                if (style != null) { GUI.color = color; style.Draw(rect, content, false, false, false, false); continue; }
-                if (rounded && radius >= 1) try { GUI.color = Color.white; DrawRound(rect, color, radius); continue; } catch (Exception) { rounded = false; }  // fehlt in manchen Spielen: dann eckig
-                GUI.color = color; GUI.DrawTexture(rect, white);
-            }
-            GUI.color = old;
-        }
-
-        /* Eigene Methode: Fehlt die Unity-Funktion ganz, scheitert nur dieser Aufruf und nicht das ganze Zeichnen */
-        [MethodImpl(MethodImplOptions.NoInlining)] private static void DrawRound(Rect rect, Color color, float radius) => GUI.DrawTexture(rect, white, ScaleMode.StretchToFill, true, 0, color, 0, radius);
-
-        private static GUIStyle Style(int size, bool bold, int align)
-        {
-            size = Math.Max(8, size); if (Styles.TryGetValue((size, bold, align), out var s)) return s;
-            s = new GUIStyle { fontSize = size, fontStyle = bold ? FontStyle.Bold : FontStyle.Normal, alignment = align == 1 ? TextAnchor.MiddleCenter : align == 2 ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft, clipping = TextClipping.Overflow, wordWrap = false, richText = false };
-            var state = s.normal; state.textColor = Color.white; return Styles[(size, bold, align)] = s;
-        }
-
-        private static readonly Dictionary<int, GUIContent> Probe = new Dictionary<int, GUIContent>();
-        private static float Measure(string text, int size, bool bold)
-        {
-            if (text == "") return 0; if (Widths.TryGetValue((text, size, bold), out var w)) return w;
-            if (Widths.Count > 4000) Widths.Clear();
-            if (!Probe.TryGetValue(0, out var c)) Probe[0] = c = new GUIContent();
-            var f = Factor; c.text = text; return Widths[(text, size, bold)] = Style((int)Math.Round(size * f), bold, 0).CalcSize(c).x / f;
+            painter.Draw();
         }
     }
 }

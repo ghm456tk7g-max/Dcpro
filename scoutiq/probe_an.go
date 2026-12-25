@@ -22,6 +22,13 @@ func probe() {
 	var vorher time.Time
 	var letzte string
 	spiel.Laeuft = func() bool { return art() != "aus" }
+	spiel.Ordner = func() string {
+		if art() == "aus" {
+			return ""
+		}
+		return os.Getenv("PROBE_ORDNER")
+	}
+	ueblicherOrdner = ""
 	hol := func() *attrappe.Abbild {
 		mu.Lock()
 		defer mu.Unlock()

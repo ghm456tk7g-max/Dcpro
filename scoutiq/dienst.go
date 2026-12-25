@@ -29,6 +29,7 @@ type dienst struct {
 	stand                stand
 	spiel                *spiel.Spiel // nur anfassen, wenn nicht geladen wird
 	spielMu              sync.Mutex
+	imSpiel              *imSpiel
 }
 
 type stand struct {
@@ -48,6 +49,7 @@ func neuerDienst(adresse string, a *ablage) *dienst {
 	}
 	d := &dienst{adresse: adresse, host: strings.TrimSuffix(strings.TrimPrefix(adresse, "http://"), "/"), token: hex.EncodeToString(b), ablage: a, schluss: make(chan struct{}), letztes: time.Now()}
 	d.html = []byte(mitSchluessel(d.token))
+	d.imSpiel = neuesImSpiel(filepath.Join(a.ordner, "Im Spiel"))
 	return d
 }
 
@@ -115,6 +117,10 @@ func (d *dienst) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	case "/favicon.ico":
 		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/api/spiel/") { // das Plugin im Spiel hat einen eigenen Schlüssel und darf nur das
+		d.imSpiel.plugin(w, r)
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-ScoutIQ")), []byte(d.token)) != 1 {
@@ -185,6 +191,10 @@ func (d *dienst) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		antwort(w, 200, s)
+	case "POST /api/imspiel", "PUT /api/imspiel/spieler", "PUT /api/imspiel/listen":
+		d.imSpiel.seite(w, r)
+	case "GET /api/einbau", "POST /api/einbau":
+		d.einbauAnfrage(w, r)
 	case "GET /api/alt":
 		antwort(w, 200, altDaten(d.ablage.ordner, r.URL.Query().Get("weit") != ""))
 	case "POST /api/ende":

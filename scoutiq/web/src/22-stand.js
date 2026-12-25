@@ -2,7 +2,7 @@
    22 · SPIELSTÄNDE: laden, zuordnen, aufheben, Verlauf
    Ein Spielstand (Karriere) hat seine eigenen Daten. Von jedem Laden bleibt ein „Stand“ mit allen Spielern.
    =================================================================== */
-const PROGRAMM = { hell: 'dunkel', kurs: 1.15, umfang: 'pflicht', marktzahl: 20000, jugend: false, karrieren: [], aktiv: null, naechste: 1, seite: false, rollen: null, diagramme: [], altFertig: false, selbst: 7 };
+const PROGRAMM = { hell: 'dunkel', kurs: 1.15, umfang: 'pflicht', marktzahl: 20000, jugend: false, karrieren: [], aktiv: null, naechste: 1, seite: false, rollen: null, diagramme: [], altFertig: false, selbst: 7, imspiel: false };
 const UMFANG = [['pflicht', 'Alle Pflichtspiele'], ['liga', 'Nur Liga'], ['pokal', 'Nur Pokale'], ['kontinental', 'Nur Europapokal und Ähnliches'], ['alles', 'Alle Spiele, auch Testspiele']];
 const karriere = () => App.P.karrieren.find(k => k.id === App.P.aktiv) || null;
 const sichereProgramm = () => Speicher.schreib('programm', App.P);

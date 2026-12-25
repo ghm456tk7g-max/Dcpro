@@ -4,6 +4,7 @@ package spiel
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"unsafe"
@@ -146,10 +147,35 @@ func (p *prozess) Modul() (uint64, int, error) {
 	return 0, 0, &Fehler{Text: "Das Spiel ist noch nicht bereit.", Hinweis: "Warte, bis das Hauptmenü da ist, lade deinen Spielstand und versuche es noch einmal.", Details: []string{"game_plugin.dll nicht geladen"}}
 }
 
-func (p *prozess) Version() string {
+// ordner nennt den Ordner des laufenden Spiels, sonst nichts
+func ordner() string {
+	pid, e := sucheSpiel()
+	if e != nil || pid == 0 {
+		return ""
+	}
+	h, e := syscall.OpenProcess(0x1000, false, pid) // PROCESS_QUERY_LIMITED_INFORMATION
+	if e != nil {
+		return ""
+	}
+	defer syscall.CloseHandle(h)
+	if b := programmDatei(h); b != nil {
+		return filepath.Dir(syscall.UTF16ToString(b))
+	}
+	return ""
+}
+
+func programmDatei(h syscall.Handle) []uint16 {
 	b := make([]uint16, 32768)
 	n := uint32(len(b))
-	if r, _, _ := imageName.Call(uintptr(p.handle), 0, uintptr(unsafe.Pointer(&b[0])), uintptr(unsafe.Pointer(&n))); r == 0 {
+	if r, _, _ := imageName.Call(uintptr(h), 0, uintptr(unsafe.Pointer(&b[0])), uintptr(unsafe.Pointer(&n))); r == 0 {
+		return nil
+	}
+	return b
+}
+
+func (p *prozess) Version() string {
+	b := programmDatei(p.handle)
+	if b == nil {
 		return ""
 	}
 	g, _, _ := infoSize.Call(uintptr(unsafe.Pointer(&b[0])), 0)
