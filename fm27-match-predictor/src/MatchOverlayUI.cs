@@ -7,7 +7,7 @@ namespace MatchPredictor
 {
     /// <summary>
     /// Zeichnet das Overlay (IMGUI). Diese Komponente ist nur an, solange es etwas zu sehen gibt: Ist das Overlay zu, kostet sie nichts.
-    /// Sie zeichnet eine fertige Liste (OverlayView) und rechnet dabei nichts.
+    /// Sie zeichnet eine fertige Liste (OverlayView) und baut sie nur bei neuen Daten neu.
     /// </summary>
     public class MatchOverlayUI : MonoBehaviour
     {
@@ -55,8 +55,7 @@ namespace MatchPredictor
             {
                 monitor.Step(); Keys(); News();
                 var show = visible || toast != "";
-                if (visible) { Mouse(); if (dirty || monitor.Version != seenVersion || Now() > nextRefresh) Rebuild(); }
-                else if (dirty && show) Rebuild();
+                if (visible) { Mouse(); if (monitor.Version != seenVersion || Now() > nextRefresh) dirty = true; }
                 if (ui.enabled != show) ui.enabled = show;
                 errors = 0;
             }
@@ -164,6 +163,7 @@ namespace MatchPredictor
             try
             {
                 if (Event.current.type != EventType.Repaint) return;
+                if (dirty) Rebuild();   // hier und nicht in Update: Schriftbreiten misst Unity sicher nur in OnGUI
                 if (white == null) white = Texture2D.whiteTexture;
                 var old = GUI.color;
                 for (var i = 0; i < count; i++)

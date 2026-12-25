@@ -21,7 +21,9 @@ namespace MatchPredictor
             MatchPredictor.Log.Warn = m => base.Log.LogWarning(m);
 
             var settings = new PredictorSettings(Config);
-            var types = new TypeFinder(Path.Combine(Paths.BepInExRootPath, "interop")); RealType.Types = types;
+            /* Meist BepInEx\interop. Der Ordner lässt sich in BepInEx verlegen, deshalb zählt, woher Unity geladen wurde. */
+            var folder = Path.GetDirectoryName(typeof(UnityEngine.GUI).Assembly.Location);
+            var types = new TypeFinder(string.IsNullOrEmpty(folder) ? Path.Combine(Paths.BepInExRootPath, "interop") : folder); RealType.Types = types;
             var names = new GameNames(new ConfigFile(Path.Combine(Paths.ConfigPath, "MatchPredictor.Namen.cfg"), true), types);
 
             harmony = new Harmony(Id);
