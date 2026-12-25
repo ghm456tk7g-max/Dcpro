@@ -18,7 +18,7 @@ namespace BepInEx.Configuration
         {
             /* Diese Zeichen verbietet auch das echte BepInEx */
             foreach (var x in s + k) if ("=\n\t\\\"'[]".IndexOf(x) >= 0) throw new ArgumentException("verbotenes Zeichen in " + s + "/" + k);
-            return new ConfigEntry<T> { File = this }.Start(typeof(T) == typeof(string) && Text.TryGetValue(k, out var o) ? (T)(object)o : d);
+            return new ConfigEntry<T> { File = this }.Start(Text.TryGetValue(k, out var o) ? (T)(typeof(T) == typeof(bool) ? (object)bool.Parse(o) : o) : d);
         }
     }
 }

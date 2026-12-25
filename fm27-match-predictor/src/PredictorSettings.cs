@@ -35,7 +35,7 @@ namespace MatchPredictor
 
             Interval = c.Bind("3 Daten", "AktualisierungSekunden", 1f, new ConfigDescription("So oft wird das Spiel gelesen. Dauert das Lesen zu lange, streckt das Plugin den Abstand selbst.", new AcceptableValueRange<float>(0.5f, 10f)));
             MyTeam = c.Bind("3 Daten", "MeineMannschaft", MyTeamChoice.Automatisch, "Falls das Plugin deine Mannschaft nicht selbst erkennt: Heim oder Auswaerts.");
-            WriteClassList = c.Bind("3 Daten", "KlassenlisteSchreiben", false, "Schreibt beim nächsten Start einmal alle passenden Klassen des Spiels nach MatchPredictor.Klassen.txt.");
+            WriteClassList = c.Bind("3 Daten", "KlassenlisteSchreiben", false, "Schreibt MatchPredictor.Klassen.txt beim nächsten Start neu, zum Beispiel nach einem Update des Spiels. Beim allerersten Start entsteht die Datei von selbst.");
 
             c.SettingChanged += (_, _) => Changed?.Invoke();
         }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace MatchPredictor
@@ -160,23 +161,28 @@ namespace MatchPredictor
         public static void Draw()
         {
             if (failed) return;
-            try
-            {
-                if (Event.current.type != EventType.Repaint) return;
-                if (dirty) Rebuild();   // hier und nicht in Update: Schriftbreiten misst Unity sicher nur in OnGUI
-                if (white == null) white = Texture2D.whiteTexture;
-                var old = GUI.color;
-                for (var i = 0; i < count; i++)
-                {
-                    var (rect, color, radius, content, style) = Ready[i];
-                    if (style != null) { GUI.color = color; style.Draw(rect, content, false, false, false, false); continue; }
-                    if (rounded && radius >= 1) try { GUI.color = Color.white; GUI.DrawTexture(rect, white, ScaleMode.StretchToFill, true, 0, color, 0, radius); continue; } catch (Exception) { rounded = false; }  // fehlt in manchen Spielen: dann eckig
-                    GUI.color = color; GUI.DrawTexture(rect, white);
-                }
-                GUI.color = old;
-            }
+            try { DrawAll(); }
             catch (Exception e) { failed = true; ui.enabled = false; Log.Warn("IMGUI lässt sich in dieser Version nicht zeichnen: " + e); }
         }
+
+        [MethodImpl(MethodImplOptions.NoInlining)] private static void DrawAll()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            if (dirty) Rebuild();   // hier und nicht in Update: Schriftbreiten misst Unity sicher nur in OnGUI
+            if (white == null) white = Texture2D.whiteTexture;
+            var old = GUI.color;
+            for (var i = 0; i < count; i++)
+            {
+                var (rect, color, radius, content, style) = Ready[i];
+                if (style != null) { GUI.color = color; style.Draw(rect, content, false, false, false, false); continue; }
+                if (rounded && radius >= 1) try { GUI.color = Color.white; DrawRound(rect, color, radius); continue; } catch (Exception) { rounded = false; }  // fehlt in manchen Spielen: dann eckig
+                GUI.color = color; GUI.DrawTexture(rect, white);
+            }
+            GUI.color = old;
+        }
+
+        /* Eigene Methode: Fehlt die Unity-Funktion ganz, scheitert nur dieser Aufruf und nicht das ganze Zeichnen */
+        [MethodImpl(MethodImplOptions.NoInlining)] private static void DrawRound(Rect rect, Color color, float radius) => GUI.DrawTexture(rect, white, ScaleMode.StretchToFill, true, 0, color, 0, radius);
 
         private static GUIStyle Style(int size, bool bold, int align)
         {

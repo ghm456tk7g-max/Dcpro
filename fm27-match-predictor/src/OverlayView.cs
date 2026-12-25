@@ -165,15 +165,15 @@ namespace MatchPredictor
             Block(34, y => { Text(Pad, y, 250, 26, "Größe", 13, Ink, false, 0); Button(Width - Pad - 130, y, 36, 26, "–", false, () => settings.Scale.Value = Step(settings.Scale.Value, -0.1f, 0.7f, 1.8f)); Text(Width - Pad - 92, y, 54, 26, Math.Round(settings.Scale.Value * 100) + " %", 13, Ink, true, 1); Button(Width - Pad - 36, y, 36, 26, "+", false, () => settings.Scale.Value = Step(settings.Scale.Value, 0.1f, 0.7f, 1.8f)); });
             Choice("Neue Zahlen alle", settings.Interval.Value.ToString("0.#").Replace('.', ',') + " s", () => settings.Interval.Value = settings.Interval.Value >= 5 ? 0.5f : settings.Interval.Value >= 2 ? 5 : settings.Interval.Value >= 1 ? 2 : 1);
             Choice("Beispielspiel", DemoRunning ? "Beenden" : "Starten", () => ToggleDemo());
-            Choice("Verbindung zum Spiel", names.Methods.Count(m => m.Resolve() != null) + " von " + names.Methods.Count(m => m.Text != "") + " Hooks", () => Go(Page.Links));
+            Choice("Verbindung zum Spiel", !names.Connected ? "Noch aus" : names.Methods.Count(m => m.Resolve() != null) + " von " + names.Methods.Count(m => m.Text != "") + " Hooks", () => Go(Page.Links));
             Para("Verschieben: oben am Spielstand ziehen. Klicks auf das Overlay kommen auch im Spiel darunter an.", Soft);
             if (monitor.Active) Para("Letzte Messung: " + monitor.Cost.ToString("0.0").Replace('.', ',') + " ms, verteilt auf vier Bilder.", Soft);
         }
 
         private void Links()
         {
-            Para("Verbindung zum Spiel", Ink, true); Para("Die Namen stehen in BepInEx\\config\\MatchPredictor.Namen.cfg. Nach dem Ändern das Spiel neu starten.", Soft);
-            Block(34, y => { Button(Pad, y, 190, 26, "Klassenliste schreiben", false, () => WriteClasses()); Button(Width - Pad - 100, y, 100, 26, "Zurück", false, () => Go(Page.Options)); });
+            Para("Verbindung zum Spiel", Ink, true); Para("Die Klassen deines Spiels stehen in BepInEx\\config\\MatchPredictor.Klassen.txt. Die passenden Namen kommen in MatchPredictor.Namen.cfg, dazu Verbinden = true. Danach das Spiel neu starten.", Soft);
+            Block(34, y => { Button(Pad, y, 190, 26, "Klassenliste neu schreiben", false, () => WriteClasses()); Button(Width - Pad - 100, y, 100, 26, "Zurück", false, () => Go(Page.Options)); });
             if (Note != "") Para(Note, Ink);
             Head("Hooks", false); foreach (var m in names.Methods) Entry(m.Resolve() != null ? "ja" : "nein", m.Key + ": " + (m.Resolve() != null ? m.Text : m.Problem), m.Resolve() != null ? Ink : Soft, 40);
             var no = names.Paths.Where(p => p.Works == false).ToList(); var yes = names.Paths.Count(p => p.Works == true);
@@ -184,7 +184,8 @@ namespace MatchPredictor
         private void NoMatch()
         {
             Para("Gerade läuft kein Spiel.", Ink, true);
-            if (names.Tick.Resolve() == null && names.Instance.Resolve() == null) Para("Das Plugin ist noch nicht mit dem Spiel verbunden: " + names.Tick.Problem + ". Trage die Namen in MatchPredictor.Namen.cfg ein.", Fresh);
+            if (!names.Connected) Para("Das Plugin ist noch nicht mit dem Spiel verbunden. Es braucht dafür die richtigen Namen, siehe Verbindung.", Fresh);
+            else if (names.Tick.Resolve() == null && names.Instance.Resolve() == null) Para("Das Plugin ist noch nicht mit dem Spiel verbunden: " + names.Tick.Problem + ". Trage die Namen in MatchPredictor.Namen.cfg ein.", Fresh);
             Block(36, y => { Button(Pad, y + 2, 180, 28, "Beispielspiel ansehen", true, () => ToggleDemo()); Button(Pad + 190, y + 2, 120, 28, "Verbindung", false, () => Go(Page.Links)); });
         }
 

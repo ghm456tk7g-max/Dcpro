@@ -40,14 +40,14 @@ namespace MatchPredictor.Tests
             Check(new MethodName("a", "Inner::Run(2)", t).Resolve()?.GetParameters().Length == 2 && new MethodName("a", "Inner::Run()", t).Resolve()?.GetParameters().Length == 0, "Methode nach Zahl der Parameter");
             Check(new MethodName("a", "MatchEngine.Update", t) is var m1 && m1.Resolve() == null && m1.Problem.Contains("Schreibweise"), "falsche Schreibweise erklärt"); Check(new MethodName("a", "MatchEngine::Nix", t) is var m2 && m2.Resolve() == null && m2.Problem.Contains("Nix"), "fehlende Methode erklärt");
             var list = Path.Combine(folder, "liste.txt"); var n = t.WriteList(list); var text = File.ReadAllText(list);
-            Check(n >= 8 && text.Contains("FM.Match.TacticsManager") && text.Contains("CurrentMinute : Single") && text.Contains("UseShout(Int32 team, ShoutType type)"), "Klassenliste");
+            Check(n >= 8 && text.Contains("FM.Match.TacticsManager") && text.Contains("CurrentMinute : Single") && text.Contains("UseShout(Int32 team, ShoutType type) : Void") && text.Contains("Players : SpielListe<MatchPlayer>") && text.Contains("None, Formation_4_4_2"), "Klassenliste: " + n); Check(text.IndexOf("SPIEL UND TAKTIK") < text.IndexOf("FM.Match.MatchEngine") && text.Split("] FM.Match.MatchPlayer").Length == 2, "jede Klasse nur einmal, Wichtiges zuerst");
         }
 
         private static ConfigFile file; private static PredictorSettings settings; private static GameNames names; private static MatchMonitor monitor;
 
         private static void Hooks(string folder)
         {
-            var types = new TypeFinder(folder); RealType.Types = types; var nc = new ConfigFile(); nc.Text["Abpfiff"] = "MatchEngine::GibtEsNicht";
+            var types = new TypeFinder(folder); RealType.Types = types; var nc = new ConfigFile(); var off = new Harmony("aus"); names = new GameNames(nc, types); MatchHooks.Apply(off, names); Check(!names.Connected && !off.GetPatchedMethods().Any() && names.Tick.Resolve() == null && names.Tick.Problem.Contains("Verbinden"), "ab Werk hängt sich nichts ein"); nc.Text["Verbinden"] = "true"; nc.Text["Abpfiff"] = "MatchEngine::GibtEsNicht";
             names = new GameNames(nc, types); var h = new Harmony("test"); MatchHooks.Apply(h, names);
             Check(h.GetPatchedMethods().Count() == 5, "fünf von sechs Hooks trotz eines falschen Namens: " + h.GetPatchedMethods().Count()); h.UnpatchSelf();
             nc.Text.Remove("Abpfiff"); names = new GameNames(nc, types); MatchHooks.Apply(h, names); Check(h.GetPatchedMethods().Count() == 6, "alle Hooks");

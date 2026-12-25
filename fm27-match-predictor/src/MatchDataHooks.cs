@@ -96,6 +96,7 @@ namespace MatchPredictor
         public static void Apply(Harmony harmony, GameNames names)
         {
             Names = names;
+            if (!names.Connected) { Log.Info("Noch nicht verbunden: In MatchPredictor.Namen.cfg steht Verbinden = false."); return; }
             foreach (var t in All)
                 try { harmony.CreateClassProcessor(t).Patch(); }
                 catch (Exception e) { Log.Warn(t.Name + " ließ sich nicht einhängen: " + (e.InnerException ?? e).Message); }

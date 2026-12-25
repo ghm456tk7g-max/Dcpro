@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -12,8 +13,8 @@ namespace MatchPredictor
 {
     /// <summary>
     /// HIER VERKNÜPFST DU DAS PLUGIN MIT DEM SPIEL.
-    /// Alle Namen stehen in BepInEx\config\MatchPredictor.Namen.cfg. Du trägst dort die echten Namen aus deinem Dump ein,
-    /// neu übersetzen musst du nichts. Die Vorgaben unten sind Platzhalter: Sie sind geraten und nicht aus FM27 ausgelesen.
+    /// Alle Namen stehen in BepInEx\config\MatchPredictor.Namen.cfg. Du trägst dort die echten Namen aus deinem Dump ein
+    /// und stellst Verbinden auf true. Neu übersetzen musst du nichts. Die Vorgaben unten sind Platzhalter: Sie sind geraten und nicht aus FM27 ausgelesen.
     ///
     /// Schreibweise
     ///   Methode:  Klasse::Methode        zum Beispiel MatchEngine::Update oder FM.Match.MatchEngine::Update
@@ -24,6 +25,9 @@ namespace MatchPredictor
     /// </summary>
     internal sealed class GameNames
     {
+        /// <summary>false = nichts einhängen und nichts lesen. So kann das Plugin mit falschen Namen keinen Schaden anrichten.</summary>
+        public readonly bool Connected;
+
         // Methoden, an die sich Harmony hängt (MatchDataHooks.cs)
         public readonly MethodName Tick, KickOff, FullTime, TacticsApplied, Substitution, Shout;
         // Statische Eigenschaft mit der laufenden Match-Engine. Nur nötig, wenn es keine passende Tick-Methode gibt
@@ -45,7 +49,8 @@ namespace MatchPredictor
 
         public GameNames(ConfigFile c, TypeFinder types)
         {
-            MethodName M(string key, string start, string what) { var m = new MethodName(key, c.Bind("1 Methoden", key, start, what).Value, types); Methods.Add(m); return m; }
+            Connected = c.Bind("0 Start", "Verbinden", false, "Erst auf true stellen, wenn unten echte Namen stehen. Bei false hängt sich das Plugin nirgends ein.").Value;
+            MethodName M(string key, string start, string what) { var m = new MethodName(key, c.Bind("1 Methoden", key, start, what).Value, Connected ? types : null); Methods.Add(m); return m; }
             MemberPath P(string part, string key, string start, string what) { var p = new MemberPath(part + " / " + key, c.Bind(part, key, start, what).Value); Paths.Add(p); return p; }
 
             Tick = M("Takt", "MatchEngine::Update", "Läuft während des Spiels regelmäßig. Liefert das MatchEngine-Objekt. Nimm keine Methode, die für jeden Spieler einzeln läuft.");
@@ -101,6 +106,7 @@ namespace MatchPredictor
         {
             if (searched) return found;
             searched = true;
+            if (types == null) { Problem = "aus, siehe Verbinden"; return null; }
             if (Text == "") { Problem = "nicht eingetragen"; return null; }
             var cut = Text.IndexOf("::", StringComparison.Ordinal);
             if (cut <= 0) { Problem = "Schreibweise: Klasse::Methode"; return null; }
@@ -171,27 +177,82 @@ namespace MatchPredictor
         /* Über den Namen laden, damit BepInEx dieselbe Datei nicht zweimal lädt */
         private static Assembly Load(string file) { try { return Assembly.Load(new AssemblyName(Path.GetFileNameWithoutExtension(file))); } catch (Exception) { return Assembly.LoadFrom(file); } }
 
-        private static readonly string[] Words = { "match", "tactic", "formation", "instruction", "shout", "substitut", "mentality", "lineup" };
+        /* Wichtigstes zuerst. Die letzte Gruppe zeigt, wie die Oberfläche an ihre Daten kommt. */
+        private static readonly (string title, string[] words)[] Groups =
+        {
+            ("SPIEL UND TAKTIK", new[] { "match", "tactic", "formation", "instruction", "shout", "substitut", "mentality", "lineup" }),
+            ("KADER UND SPIELER", new[] { "squad", "player", "person", "attribute", "contract" }),
+            ("SUCHE UND TRANSFERS", new[] { "search", "shortlist", "scout", "recruit", "transfer" }),
+            ("DATENWEGE", new[] { "binding", "interop", "datahandler", "gameplugin", "channel" })
+        };
+        private const int MaxLetters = 12_000_000;
 
-        /// <summary>Schreibt alle Klassen, die nach Spiel oder Taktik klingen, mit ihren Eigenschaften und Methoden in eine Textdatei. Läuft im Hintergrund.</summary>
+        /// <summary>
+        /// Schreibt alle Klassen, die nach Spiel, Taktik, Kader oder Suche klingen, mit Eigenschaften und Methoden in eine Textdatei.
+        /// Liest dafür nur die Dateien in BepInEx\interop und lädt keine davon ins Spiel. Läuft im Hintergrund.
+        /// </summary>
         public int WriteList(string target)
         {
-            var hits = Index().Values.SelectMany(l => l).Distinct().Where(x => Words.Any(w => x.name.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0) && x.name.IndexOf('<') < 0).OrderBy(x => x.name, StringComparer.Ordinal).ToList();
-            var b = new StringBuilder("Klassen in " + folder + ", die nach Spiel oder Taktik klingen: " + hits.Count + "\r\nDie passenden Namen trägst du in MatchPredictor.Namen.cfg ein.\r\n");
-            const BindingFlags own = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-            foreach (var (file, name) in hits)
+            var b = new StringBuilder("Match Predictor: Klassen deines Spiels aus BepInEx\\interop\r\nDie passenden Namen kommen in MatchPredictor.Namen.cfg.\r\n"); var done = new HashSet<(string, string)>(); var total = 0;
+            var all = Index().Values.SelectMany(l => l).Distinct().Where(x => x.name.IndexOf('<') < 0).OrderBy(x => x.name, StringComparer.Ordinal).ToList(); var open = new Dictionary<string, (PEReader pe, MetadataReader r, Dictionary<string, TypeDefinitionHandle> types)>();
+            try
             {
-                b.Append("\r\n[").Append(Path.GetFileName(file)).Append("] ").Append(name).Append("\r\n");
-                try
+                foreach (var (title, words) in Groups)
                 {
-                    var t = Load(file).GetType(name, false); if (t == null) continue;
-                    foreach (var p in t.GetProperties(own)) if (!p.Name.StartsWith("Native", StringComparison.Ordinal)) b.Append("    ").Append(p.Name).Append(" : ").Append(p.PropertyType.Name).Append("\r\n");
-                    foreach (var m in t.GetMethods(own)) if (!m.IsSpecialName) b.Append("    ").Append(m.Name).Append('(').Append(string.Join(", ", m.GetParameters().Select(q => q.ParameterType.Name + " " + q.Name))).Append(")\r\n");
+                    var hits = all.Where(x => !done.Contains(x) && Fits(x.name, words)).ToList(); b.Append("\r\n==================== ").Append(title).Append(": ").Append(hits.Count).Append(" Klassen\r\n");
+                    foreach (var x in hits)
+                    {
+                        if (b.Length > MaxLetters) { b.Append("\r\n… gekürzt, die Liste wäre zu groß.\r\n"); goto Ende; }
+                        done.Add(x); total++; b.Append("\r\n[").Append(Path.GetFileName(x.file)).Append("] ").Append(x.name);
+                        try
+                        {
+                            if (!open.TryGetValue(x.file, out var o)) { var pe = new PEReader(File.OpenRead(x.file)); var r = pe.GetMetadataReader(); o = (pe, r, new Dictionary<string, TypeDefinitionHandle>()); foreach (var h in r.TypeDefinitions) o.types[FullName(r, h)] = h; open[x.file] = o; }
+                            Describe(o.r, o.r.GetTypeDefinition(o.types[x.name]), b);
+                        }
+                        catch (Exception e) { b.Append("\r\n    (nicht lesbar: ").Append(e.GetType().Name).Append(")\r\n"); }
+                    }
                 }
-                catch (Exception e) { b.Append("    (nicht lesbar: ").Append(e.GetType().Name).Append(")\r\n"); }
+                Ende: File.WriteAllText(target, b.ToString(), Encoding.UTF8);
             }
-            File.WriteAllText(target, b.ToString(), Encoding.UTF8);
-            return hits.Count;
+            finally { foreach (var o in open.Values) o.pe.Dispose(); }
+            return total;
+        }
+
+        /* „Information“ enthält „formation“, hat aber nichts damit zu tun */
+        private static bool Fits(string name, string[] words) { var n = name.Substring(name.LastIndexOf('.') + 1).ToLowerInvariant().Replace("information", ""); return words.Any(w => n.Contains(w)); }
+
+        private static void Describe(MetadataReader r, TypeDefinition t, StringBuilder b)
+        {
+            var parent = t.BaseType.IsNil ? "" : t.BaseType.Kind switch { HandleKind.TypeReference => r.GetString(r.GetTypeReference((TypeReferenceHandle)t.BaseType).Name), HandleKind.TypeDefinition => r.GetString(r.GetTypeDefinition((TypeDefinitionHandle)t.BaseType).Name), _ => "" };
+            b.Append(parent == "" || parent == "Object" ? "" : " : " + parent).Append("\r\n");
+            if (parent == "Enum") { b.Append("    ").Append(string.Join(", ", t.GetFields().Select(f => r.GetString(r.GetFieldDefinition(f).Name)).Where(n => n != "value__").Take(80))).Append("\r\n"); return; }
+            foreach (var h in t.GetProperties()) { var p = r.GetPropertyDefinition(h); b.Append("    ").Append(r.GetString(p.Name)).Append(" : ").Append(p.DecodeSignature(TypeText.One, null).ReturnType).Append("\r\n"); }
+            foreach (var h in t.GetMethods())
+            {
+                var m = r.GetMethodDefinition(h); var n = r.GetString(m.Name); if ((m.Attributes & MethodAttributes.SpecialName) != 0 || n.StartsWith("get_", StringComparison.Ordinal) || n.StartsWith("set_", StringComparison.Ordinal)) continue;
+                var sig = m.DecodeSignature(TypeText.One, null); var args = m.GetParameters().Select(q => r.GetParameter(q)).Where(q => q.SequenceNumber > 0).OrderBy(q => q.SequenceNumber).Select(q => r.GetString(q.Name)).ToArray();
+                b.Append("    ").Append((m.Attributes & MethodAttributes.Static) != 0 ? "static " : "").Append(n).Append('(').Append(string.Join(", ", sig.ParameterTypes.Select((x, i) => x + (i < args.Length ? " " + args[i] : "")))).Append(") : ").Append(sig.ReturnType).Append("\r\n");
+            }
+        }
+
+        /// <summary>Macht aus den Typangaben einer DLL lesbaren Text, ohne die DLL zu laden</summary>
+        private sealed class TypeText : ISignatureTypeProvider<string, object>
+        {
+            public static readonly TypeText One = new TypeText();
+            public string GetPrimitiveType(PrimitiveTypeCode c) => c.ToString();
+            public string GetTypeFromDefinition(MetadataReader r, TypeDefinitionHandle h, byte k) => r.GetString(r.GetTypeDefinition(h).Name);
+            public string GetTypeFromReference(MetadataReader r, TypeReferenceHandle h, byte k) => r.GetString(r.GetTypeReference(h).Name);
+            public string GetTypeFromSpecification(MetadataReader r, object c, TypeSpecificationHandle h, byte k) => r.GetTypeSpecification(h).DecodeSignature(this, c);
+            public string GetGenericInstantiation(string t, ImmutableArray<string> a) => (t.IndexOf('`') is var i && i > 0 ? t.Substring(0, i) : t) + "<" + string.Join(", ", a) + ">";
+            public string GetSZArrayType(string t) => t + "[]";
+            public string GetArrayType(string t, ArrayShape s) => t + "[" + new string(',', s.Rank - 1) + "]";
+            public string GetByReferenceType(string t) => "ref " + t;
+            public string GetPointerType(string t) => t + "*";
+            public string GetPinnedType(string t) => t;
+            public string GetModifiedType(string m, string t, bool required) => t;
+            public string GetFunctionPointerType(MethodSignature<string> s) => "Funktion";
+            public string GetGenericMethodParameter(object c, int i) => "T" + i;
+            public string GetGenericTypeParameter(object c, int i) => "T" + i;
         }
     }
 }

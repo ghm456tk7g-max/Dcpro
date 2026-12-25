@@ -6,7 +6,7 @@ Plugin für BepInEx 6 (Unity IL2CPP, x64). Eigener Code, keine Dateien aus dem S
 
 ## Bitte zuerst lesen
 
-- **Die Klassennamen sind Platzhalter.** `MatchEngine`, `TacticsManager` und die anderen Namen sind geraten. Solange du keine echten Namen einträgst, siehst du nur das Beispielspiel.
+- **Die Klassennamen sind Platzhalter.** `MatchEngine`, `TacticsManager` und die anderen Namen sind geraten. Solange in `MatchPredictor.Namen.cfg` nicht `Verbinden = true` steht, hängt sich das Plugin nirgends ein, und du siehst nur das Beispielspiel.
 - **Die Spielberechnung von FM27 steckt in `game_plugin.dll`.** Das ist C++ und kein IL2CPP. Il2CppDumper liest nur `GameAssembly.dll`. Eine Klasse wie `MatchEngine` findest du dort deshalb vielleicht gar nicht. Finden kannst du die Klassen der Oberfläche, zum Beispiel in `FM.UI.dll`, `FM.GamePlugin.dll` und `SI.Bindable.dll`. Harmony erreicht auch nur diese.
 - **Das Endergebnis steht nicht fertig im Speicher.** Die Prognose wird deshalb gerechnet und ist eine Schätzung.
 - **Im echten FM27 ist das Plugin nicht getestet.** Getestet ist es mit einem nachgebauten Mini-Spiel und echtem Harmony (siehe unten).
@@ -41,8 +41,8 @@ Die Klassen des Spiels musst du nicht verlinken, das Plugin sucht sie nach Namen
 
 ## Mit dem Spiel verbinden
 
-1. Im Spiel **Umschalt+F8** drücken, dann Optionen → Verbindung zum Spiel → **Klassenliste schreiben**. Das Plugin schreibt alle Klassen, die nach Spiel oder Taktik klingen, nach `BepInEx\config\MatchPredictor.Klassen.txt`. Dein Il2CppDumper-Output geht genauso.
-2. Die passenden Namen in `BepInEx\config\MatchPredictor.Namen.cfg` eintragen. Neu bauen musst du nichts.
+1. Das Spiel einmal mit dem Plugin starten. Dabei entsteht `BepInEx\config\MatchPredictor.Klassen.txt` mit allen Klassen, die nach Spiel, Taktik, Kader oder Suche klingen. Dein Il2CppDumper-Output geht genauso. Nach einem Update des Spiels schreibst du die Liste neu: **Umschalt+F8**, dann Optionen → Verbindung zum Spiel.
+2. Die passenden Namen in `BepInEx\config\MatchPredictor.Namen.cfg` eintragen und dort `Verbinden = true` setzen. Neu bauen musst du nichts.
 3. Das Spiel neu starten. Unter „Verbindung zum Spiel“ siehst du, welche Namen gefunden wurden.
 
 | Schreibweise | Bedeutung |
