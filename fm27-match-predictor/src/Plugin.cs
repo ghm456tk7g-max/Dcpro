@@ -1,0 +1,48 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Unity.IL2CPP;
+using HarmonyLib;
+
+namespace MatchPredictor
+{
+    /// <summary>Einstieg: BepInEx lädt diese Klasse beim Start des Spiels.</summary>
+    [BepInPlugin(Id, "Match Predictor", "1.0.0")]
+    public class Plugin : BasePlugin
+    {
+        public const string Id = "matchpredictor.fm27";
+        private Harmony harmony;
+
+        public override void Load()
+        {
+            MatchPredictor.Log.Info = m => base.Log.LogInfo(m);
+            MatchPredictor.Log.Warn = m => base.Log.LogWarning(m);
+
+            var settings = new PredictorSettings(Config);
+            var types = new TypeFinder(Path.Combine(Paths.BepInExRootPath, "interop")); RealType.Types = types;
+            var names = new GameNames(new ConfigFile(Path.Combine(Paths.ConfigPath, "MatchPredictor.Namen.cfg"), true), types);
+
+            harmony = new Harmony(Id);
+            MatchHooks.Apply(harmony, names);
+
+            var ui = AddComponent<MatchOverlayUI>();
+            Overlay.Start(settings, names, ui, () => WriteClassList(types));
+            AddComponent<MatchPredictorRunner>();
+
+            if (settings.WriteClassList.Value) { settings.WriteClassList.Value = false; WriteClassList(types); }
+            MatchPredictor.Log.Info("Match Predictor ist bereit. Taste: " + settings.ToggleKey.Value);
+        }
+
+        /* Im Hintergrund: Das Durchsuchen aller Klassen dauert ein paar Sekunden */
+        private static void WriteClassList(TypeFinder types) => Task.Run(() =>
+        {
+            var target = Path.Combine(Paths.ConfigPath, "MatchPredictor.Klassen.txt");
+            try { var n = types.WriteList(target); MatchPredictor.Log.Info(n + " Klassen geschrieben nach " + target); }
+            catch (Exception e) { MatchPredictor.Log.Warn("Klassenliste: " + e.Message); }
+        });
+
+        public override bool Unload() { harmony?.UnpatchSelf(); return true; }
+    }
+}

@@ -1,0 +1,4 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Nachgebautes Mini-Spiel für die Tests. Hat nichts mit den echten Klassen von FM27 zu tun. -->
+  <PropertyGroup><TargetFramework>net8.0</TargetFramework><AssemblyName>Test.Spiel</AssemblyName><RootNamespace>FM.Match</RootNamespace></PropertyGroup>
+</Project>
