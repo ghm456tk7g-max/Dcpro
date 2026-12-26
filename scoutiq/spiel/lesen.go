@@ -28,6 +28,7 @@ type Spieler struct {
 	Stufe                    int    // wie genau die Statistik ist, siehe werte.go
 	eigen, fremd             bool   // gehört die Statistik nachweislich zu ihm?
 	torwart                  *torwartSumme
+	adresse                  uint64
 }
 
 // Leser hält beim Lesen aller Spieler, was mehrfach vorkommt: Namen, Vereine, Ligen
@@ -68,6 +69,10 @@ func (g *Spiel) Alle(umfang string, fortschritt func(float64)) ([]*Spieler, int)
 		da[p.UID] = len(aus)
 		aus = append(aus, p)
 	}
+	g.wo = make(map[uint32]uint64, len(aus))
+	for _, p := range aus {
+		g.wo[p.UID] = p.adresse
+	}
 	return aus, fremd
 }
 
@@ -79,7 +84,7 @@ func (l *leser) spieler(a uint64) *Spieler {
 	}
 	vorn := func(o int) []byte { return b[o-v-blockVon:] } // Felder vor dem Teilobjekt
 	hinten := func(o int) []byte { return b[o-blockVon:] }
-	p := &Spieler{UID: u32(hinten(pUID)), Alter: -1}
+	p := &Spieler{UID: u32(hinten(pUID)), Alter: -1, adresse: a}
 	p.Name = l.name(u64(hinten(pRufname)))
 	if p.Name == "" {
 		vor, nach := l.name(u64(hinten(pVorname))), l.name(u64(hinten(pNachname)))

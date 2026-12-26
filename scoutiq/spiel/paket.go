@@ -97,6 +97,12 @@ func Packe(k Kopf, l []*Spieler) []byte {
 	})
 	ganz("groesse", func(p *Spieler) int32 { return int32(p.Groesse) })
 	ganz("stufe", func(p *Spieler) int32 { return int32(p.Stufe) })
+	ganz("statDa", func(p *Spieler) int32 { // 0: Das Spiel hat keine Saisondaten. So bleibt „fehlt“ von einer echten Null unterscheidbar
+		if p.Zeile == nil {
+			return 0
+		}
+		return 1
+	})
 	leer := &zeile{}
 	z := func(name string, f func(z *zeile) int) {
 		ganz(name, func(p *Spieler) int32 {

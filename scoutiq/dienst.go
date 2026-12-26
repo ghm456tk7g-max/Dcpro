@@ -195,6 +195,8 @@ func (d *dienst) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		d.imSpiel.seite(w, r)
 	case "GET /api/einbau", "POST /api/einbau":
 		d.einbauAnfrage(w, r)
+	case "POST /api/export/kader", "POST /api/export/ordner", "POST /api/export/messung":
+		d.exportAnfrage(w, r)
 	case "GET /api/alt":
 		antwort(w, 200, altDaten(d.ablage.ordner, r.URL.Query().Get("weit") != ""))
 	case "POST /api/ende":

@@ -40,6 +40,8 @@ class Paket {
   gehalt(i) { const w = this.S.gehalt[i]; return w < 0 ? null : Math.round(w * this.kurs * 52); }
   attr(i, k) { const j = this.attrNr.get(k); if (j == null) return null; const v = this.S.attr[i * this.nAttr + j]; return v > 0 ? klemme(Math.round(v / 5), 1, 20) : null; }
   stat(i, k) { const v = this.S[k][i]; return isNaN(v) ? null : v; }
+  /* Nennt das Spiel für ihn Saisondaten? Ältere Stände auf der Platte wissen das nicht, dann zählt, ob er gespielt hat */
+  statDa(i) { const S = this.S; return S.statDa ? S.statDa[i] === 1 : S.min[i] > 0 || S.starts[i] + S.einw[i] > 0; }
   verein(i) { return this.L.verein[this.S.verein[i]]; }
   besitzer(i) { return this.L.verein[this.S.besitzer[i]]; }
   liga(i) { return this.L.liga[this.S.liga[i]]; }

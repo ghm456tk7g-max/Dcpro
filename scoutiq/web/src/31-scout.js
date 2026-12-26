@@ -136,9 +136,9 @@ function datenTabelle(o) {
   } };
 }
 function alsCsv(l, spalten, sort) {
-  const p = App.paket, F = ['name', 'verein', 'liga'].concat(spalten.filter(k => k !== 'verein' && k !== 'liga')).map(Scout.feld), text = s => { s = String(s == null ? '' : s); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const z = ['ID;' + F.map(f => text(f.name)).join(';')]; for (const i of Scout.sortiere(l.slice(), sort.k, sort.r)) z.push(p.uid(i) + ';' + F.map(f => { if (f.k === 'name') return text(p.name[i]); if (f.k === 'pos') return text(p.posText(i)); if (f.k === 'fuss') return p.fuss(i); if (f.text) return text(p.L[f.liste][p.S[f.liste][i]]); const v = Scout.werte(f.k)[i]; return isNaN(v) ? '' : (Math.round(v * 1000) / 1000).toString().replace('.', ','); }).join(';'));
-  speichereDatei('ScoutIQ-Spieler-' + p.datum + '.csv', '\ufeff' + z.join('\r\n'), 'text/csv'); melde(zahl(l.length) + ' Spieler gespeichert. Du findest die Datei bei deinen Downloads.');
+  const p = App.paket, F = ['name', 'verein', 'liga'].concat(spalten.filter(k => k !== 'verein' && k !== 'liga')).map(Scout.feld), OHNE = new Set(['min', 'starts', 'einw']);
+  const z = [['ID'].concat(F.map(f => f.name))]; for (const i of Scout.sortiere(l.slice(), sort.k, sort.r)) z.push([p.uid(i)].concat(F.map(f => { if (f.k === 'name') return p.name[i]; if (f.k === 'pos') return p.posText(i); if (f.k === 'fuss') return p.fuss(i); if (f.text) return p.L[f.liste][p.S[f.liste][i]]; const v = Scout.werte(f.k)[i]; return isNaN(v) || OHNE.has(f.k) && !p.statDa(i) ? null : +(Math.round(v * 1000) / 1000); })));
+  speichereDatei('ScoutIQ-Spieler-' + p.datum + '.csv', csvText(z), 'text/csv'); melde(zahl(l.length) + ' Spieler gespeichert. Du findest die Datei bei deinen Downloads.');
 }
 function speichereDatei(name, inhalt, art) { const u = URL.createObjectURL(new Blob([inhalt], { type: art })), a = h('a', { href: u, download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2e4); }
 

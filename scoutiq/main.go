@@ -24,7 +24,7 @@ var seite string
 
 const (
 	name    = "ScoutIQ"
-	version = "2.6.0"
+	version = "2.7.0"
 	kennung = "scoutiq-2"
 	ersterP = 8737
 )

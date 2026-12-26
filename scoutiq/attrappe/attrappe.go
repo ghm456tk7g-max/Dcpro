@@ -383,7 +383,20 @@ func (b *bauer) spieler(s *Spieler, nation uint64, heute uint32, heuteText strin
 	b.p8(q-0x5A, s.Groesse)
 	b.p32(q-0x54, s.Wert)
 	b.statistik(s, q-0x180)
+	/* Fitness und Verletzung: Diese Plätze sind frei erfunden und nur da, um die Suche zu prüfen. Im echten Spiel liegen sie woanders */
+	b.p16(p+FitnessPlatz, 100*Fitness(s.UID)+int(s.UID%100))
+	if Verletzt(s.UID) {
+		l := b.hol(16)
+		b.p64(l, b.hol(0x40))
+		b.p64(p+VerletztPlatz, l)
+		b.p64(p+VerletztPlatz+8, l+8)
+	}
 }
+
+const FitnessPlatz, VerletztPlatz = 0x1D4, 0x200
+
+func Fitness(uid uint32) int   { return 61 + int(uid*7%39) }
+func Verletzt(uid uint32) bool { return uid%17 == 3 }
 
 type werte struct{ kurz, lang []int }
 

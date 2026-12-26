@@ -24,6 +24,7 @@ type Spiel struct {
 	stab     map[uint64]bool
 	menschen []uint64
 	teams    []uint64
+	wo       map[uint32]uint64 // UID → Adresse, seit dem letzten Lesen aller Spieler
 }
 
 // Oeffne liest das Spielmodul und sucht darin die Klassen. Das dauert etwa eine Sekunde und ist nur einmal je Spielstart nötig.

@@ -1,4 +1,4 @@
-# ScoutIQ 2.6
+# ScoutIQ 2.7
 
 Scouting und Transfers für den **Football Manager 27** unter Windows. ScoutIQ liest alle Spieler direkt aus dem laufenden Spiel, findet die passenden und rechnet aus, welcher Kauf und welcher Verkauf sich lohnt. Es ist eine einzige Datei: **`ScoutIQ.exe`**. Keine Installation, kein Internet, kein Export.
 
@@ -31,6 +31,7 @@ Windows warnt beim ersten Start, weil die Datei nicht signiert ist: **Weitere In
 | Verkaufen | JETZT VERKAUFEN, HALTEN oder ERST VERLÄNGERN mit Mindest- und Wunschpreis, Nachfolger, Leih-Check |
 | Käufer finden | Welche Vereine einen deiner Spieler brauchen und bezahlen können, und warum |
 | Mein Verein | Kader, Entwicklung seit dem letzten Jahr, Kaderplan für drei Jahre |
+| Kader-Export | **Mein Verein → Kader → Kader als CSV**: eine Zeile je Spieler mit Saisondaten und allen sichtbaren Attributen, passend für Excel. Die Datei landet im Ordner `exports` neben der EXE |
 | Kader-Info | Bestenlisten im Kader, Alter und Leistung gegen Minuten, alle Verträge Saison für Saison mit Gehaltssumme, Nationen |
 | Saisonabschluss | Ein Zeugnis für jeden Spieler: Statistiken der Saison, Rang in der Liga und ein Vorschlag: HALTEN, VERKAUFEN oder NEU BESETZEN, dann gleich mit Nachfolgern. Deine eigene Entscheidung geht vor |
 | Gehalts-Check | Wer mehr oder weniger verdient als ähnliche Spieler, und wie viel du bei einer Verlängerung bieten solltest |
@@ -62,6 +63,8 @@ Eine Gegneranalyse oder Taktik gibt es bewusst nicht.
 - **Umzug von ScoutIQ 1:** ScoutIQ findet die alten Daten meist selbst und bietet die Übernahme an. Sonst unter **Daten → Aus dem alten ScoutIQ übernehmen**. Es kommen Shortlist, Ordner, Notizen, Suchen, Diagramme und geänderte Rollen mit. Die alten Dateien bleiben unverändert.
 - **Umzug aus dem Transferbüro:** Die Sicherung lädst du unter **Daten → Sicherung laden**.
 - **ScoutIQ im Spiel:** **Daten → Ins Spiel einbauen**, das Spiel neu starten, dann öffnet **F7** das Fenster. ScoutIQ legt dafür eine einzige Datei nach `BepInEx\plugins\ScoutIQ` und fasst den Skin und den Spielstand nicht an. „Wieder ausbauen“ nimmt sie weg. Mehr dazu in [`scoutiq-im-spiel`](../scoutiq-im-spiel).
+- **Kader-Export:** UTF-8 mit BOM, Semikolon, Komma als Dezimalzeichen. Es zählt der zuletzt geladene Stand. Einsätze sind Startelf plus Einwechslungen in den Spielen, die in den Einstellungen gewählt sind. Verliehene sind dabei, die Jugend nicht. Nennt das Spiel einen Wert nicht, bleibt die Zelle leer. Torwart-Werte stehen nur bei Torhütern, dafür fehlen dort die Technik-Werte, die das Spiel bei ihnen nicht zeigt. Jeder Export ist eine neue Datei.
+- **Fitness und Verletzung** sind im Export noch leer, weil nicht bekannt ist, wo das Spiel sie ablegt. Unter **Daten → Fitness und Verletzung finden** trägst du ein, was du im Spiel siehst. ScoutIQ sucht dann passende Stellen, liest dabei nur und speichert eine Messdatei in `exports`. Übernommen wird davon nichts von selbst.
 - **Views im Spiel:** **Daten → Views ins Spiel kopieren**, dann im Spiel in der Spielersuche über der Tabelle auf den Namen der Ansicht klicken und **Ansicht laden** wählen. „MB Kader“ gehört in den Kader. Vorhandene Dateien überschreibt ScoutIQ nie.
 
 ## So rechnet der Wunderkind-Finder
@@ -110,6 +113,7 @@ Das verborgene Potenzial liest ScoutIQ nicht. Der Talentwert ist eine Schätzung
 | `*.go` | Lokaler Dienst auf 127.0.0.1 mit Schlüssel, Ablage, Fenster |
 | `views/` | Die acht Views als Dateien für das Spiel |
 | `imspiel/` | Das fertige Plugin, gebaut aus [`../scoutiq-im-spiel`](../scoutiq-im-spiel). `imspiel.go` ist die Brücke dorthin |
+| `export.go`, `spiel/messung.go` | Export-Ordner und die Suche nach Fitness und Verletzung. Die Kader-Daten selbst liefert `kaderDaten()` in `web/src/68-export.js`, auch für spätere Auswertungen |
 | `web/` | Oberfläche. `bauen.js` fügt sie mit dem Bewertungsmodell aus `../fm27-transfer/src` zusammen |
 | `attrappe/` | Künstliches Spiel für Tests, auch als Windows-Programm |
 | `symbol/` | Programmsymbol und Versionsangaben |

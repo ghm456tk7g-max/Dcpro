@@ -69,6 +69,7 @@ main{padding:22px 26px 70px;display:grid;gap:18px;grid-template-columns:minmax(0
 .teile,.lb-teile{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 .kopfzeile{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between}
 .reihe{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#messblatt details{border:0}#messblatt{padding-top:8px;padding-bottom:8px}#messinnen td{vertical-align:middle}#messinnen ol{margin:10px 0 16px;padding-left:22px}#messinnen li{margin:4px 0}#messinnen .rolle{margin-top:14px}#messknoepfe{margin-top:16px}#messlage p{margin:12px 0 0}
 .gitter2{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .gitter3{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
 .knopf{border:1px solid var(--linie2);background:var(--blatt);border-radius:8px;padding:8px 15px;min-height:42px;font-weight:600}.knopf:hover{background:var(--blatt2);border-color:var(--tinte2)}
