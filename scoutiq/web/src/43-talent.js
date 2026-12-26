@@ -3,7 +3,7 @@
    Das verborgene Potenzial (PA) liest ScoutIQ nicht. Gerechnet wird nur mit dem, was zu sehen ist:
    1. Platz unter allen Gleichaltrigen auf seiner Position, nach der Eignung in seiner besten Rolle
    2. Prognose: Was können heute die Spieler, die mit 24 auf einem ähnlichen Platz stehen?
-   3. Fortschritt, Spielpraxis und Entschlossenheit
+   3. Fortschritt, Spielpraxis und Zielstrebigkeit
    =================================================================== */
 const TALENT_BIS = 23, WUNDER_BIS = 21, REIF = 24, PROFI_BIS = 31;
 const TALENT_GEW = { p: 60, f: 15, s: 15, e: 10 };

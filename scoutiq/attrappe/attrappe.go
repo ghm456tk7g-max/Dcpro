@@ -23,7 +23,8 @@ type Spieler struct {
 	Attr                                                  map[string]int
 	Stat                                                  map[string]float64
 	Stab, Rufname, Tot, OhneZweiteUID, Doppelt, AlteLeihe bool
-	Stufe                                                 int // 0 voll, 1 teilweise, 2 einfach
+	OhneStat                                              bool // das Spiel hat keine Statistik zu ihm
+	Stufe                                                 int  // 0 voll, 1 teilweise, 2 einfach
 }
 
 type Welt struct {
@@ -386,8 +387,10 @@ func (b *bauer) spieler(s *Spieler, nation uint64, heute uint32, heuteText strin
 	/* Fitness und Verletzung: Diese Plätze sind frei erfunden und nur da, um die Suche zu prüfen. Im echten Spiel liegen sie woanders */
 	b.p16(p+FitnessPlatz, 100*Fitness(s.UID)+int(s.UID%100))
 	if Verletzt(s.UID) {
-		l := b.hol(16)
-		b.p64(l, b.hol(0x40))
+		l, eintrag, art := b.hol(16), b.hol(0x40), b.hol(0x40)
+		b.p64(l, eintrag)
+		b.p64(eintrag+0x18, art)
+		b.p64(art+0x20, b.text("Muskelfaserriss"))
 		b.p64(p+VerletztPlatz, l)
 		b.p64(p+VerletztPlatz+8, l+8)
 	}
@@ -401,6 +404,9 @@ func Verletzt(uid uint32) bool { return uid%17 == 3 }
 type werte struct{ kurz, lang []int }
 
 func (b *bauer) statistik(s *Spieler, feld uint64) {
+	if s.OhneStat {
+		return
+	}
 	st := b.hol(0x80)
 	b.p64(feld, st)
 	b.p32(st+0x20+0x40, s.UID^0x5A5A)

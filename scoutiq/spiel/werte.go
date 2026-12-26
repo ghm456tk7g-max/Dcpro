@@ -79,8 +79,10 @@ func (l *leser) statistik(p *Spieler, q uint64, nummer uint32) {
 	if !p.eigen {
 		return
 	}
+	leer := true
 	if len(l.umfang.teile) == 5 { // „alles“: die fertige Summe im Spiel ist unvollständig, deshalb selbst addieren
 		for _, t := range l.umfang.teile {
+			leer = leer && u64(b[t:]) == 0
 			if z := l.g.liesZeile(u64(b[t:])); z != nil {
 				if p.Zeile == nil {
 					p.Zeile = z
@@ -90,8 +92,10 @@ func (l *leser) statistik(p *Spieler, q uint64, nummer uint32) {
 			}
 		}
 	} else {
+		leer = u64(b[l.umfang.wo:]) == 0
 		p.Zeile = l.g.liesZeile(u64(b[l.umfang.wo:]))
 	}
+	p.ohneSpiele = leer
 	if p.Zeile == nil || p.Zeile.minuten == 0 {
 		return
 	}

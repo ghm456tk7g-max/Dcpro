@@ -1,4 +1,4 @@
-# ScoutIQ 2.7
+# ScoutIQ 2.8
 
 Scouting und Transfers für den **Football Manager 27** unter Windows. ScoutIQ liest alle Spieler direkt aus dem laufenden Spiel, findet die passenden und rechnet aus, welcher Kauf und welcher Verkauf sich lohnt. Es ist eine einzige Datei: **`ScoutIQ.exe`**. Keine Installation, kein Internet, kein Export.
 
@@ -60,11 +60,12 @@ Eine Gegneranalyse oder Taktik gibt es bewusst nicht.
 - **Attribute** sind die genauen Werte, auch bei Spielern, die du im Spiel noch nicht gescoutet hast.
 - **Beträge** rechnet das Spiel in Pfund. ScoutIQ nimmt 1,15 € je Pfund, änderbar in den Einstellungen.
 - **Deine Daten** liegen in `%LOCALAPPDATA%\ScoutIQ 2`. Liegt neben der EXE ein Ordner `ScoutIQ-Daten`, nimmt ScoutIQ diesen, zum Beispiel auf einem USB-Stick. Von allem außer den Spielern entsteht jeden Tag eine Kopie.
+- **Neue Version:** Einfach die neue `ScoutIQ.exe` starten. Läuft im Hintergrund noch eine ältere, beendet die neue sie und übernimmt. Nur während die alte gerade lädt, wartet sie nicht: Dann ScoutIQ danach noch einmal starten.
 - **Umzug von ScoutIQ 1:** ScoutIQ findet die alten Daten meist selbst und bietet die Übernahme an. Sonst unter **Daten → Aus dem alten ScoutIQ übernehmen**. Es kommen Shortlist, Ordner, Notizen, Suchen, Diagramme und geänderte Rollen mit. Die alten Dateien bleiben unverändert.
 - **Umzug aus dem Transferbüro:** Die Sicherung lädst du unter **Daten → Sicherung laden**.
 - **ScoutIQ im Spiel:** **Daten → Ins Spiel einbauen**, das Spiel neu starten, dann öffnet **F7** das Fenster. ScoutIQ legt dafür eine einzige Datei nach `BepInEx\plugins\ScoutIQ` und fasst den Skin und den Spielstand nicht an. „Wieder ausbauen“ nimmt sie weg. Mehr dazu in [`scoutiq-im-spiel`](../scoutiq-im-spiel).
-- **Kader-Export:** UTF-8 mit BOM, Semikolon, Komma als Dezimalzeichen. Es zählt der zuletzt geladene Stand. Einsätze sind Startelf plus Einwechslungen in den Spielen, die in den Einstellungen gewählt sind. Verliehene sind dabei, die Jugend nicht. Nennt das Spiel einen Wert nicht, bleibt die Zelle leer. Torwart-Werte stehen nur bei Torhütern, dafür fehlen dort die Technik-Werte, die das Spiel bei ihnen nicht zeigt. Jeder Export ist eine neue Datei.
-- **Fitness und Verletzung** sind im Export noch leer, weil nicht bekannt ist, wo das Spiel sie ablegt. Unter **Daten → Fitness und Verletzung finden** trägst du ein, was du im Spiel siehst. ScoutIQ sucht dann passende Stellen, liest dabei nur und speichert eine Messdatei in `exports`. Übernommen wird davon nichts von selbst.
+- **Kader-Export:** UTF-8 mit BOM, Semikolon, Komma als Dezimalzeichen. Es zählt der zuletzt geladene Stand. Einsätze sind Startelf plus Einwechslungen in den Spielen, die in den Einstellungen gewählt sind. Verliehene sind dabei, die Jugend nicht. Die zweite Mannschaft lässt sich mit einem Haken weglassen. 0 heißt: Das Spiel zählt noch keinen Einsatz. Leer heißt: ScoutIQ findet keinen Wert. Die Attribute heißen wie im deutschen FM27. Torwart-Werte stehen nur bei Torhütern, dafür fehlen dort die Technik-Werte, die das Spiel bei ihnen nicht zeigt. Jeder Export ist eine neue Datei.
+- **Fitness und Verletzung** sind im Export noch leer, weil nicht bekannt ist, wo das Spiel sie ablegt. Unter **Daten → Fitness und Verletzung finden** trägst du die Verletzten ein, alle anderen gelten als gesund. ScoutIQ sucht dann passende Stellen, liest dabei nur und speichert eine Messdatei in `exports`. Übernommen wird davon nichts von selbst.
 - **Views im Spiel:** **Daten → Views ins Spiel kopieren**, dann im Spiel in der Spielersuche über der Tabelle auf den Namen der Ansicht klicken und **Ansicht laden** wählen. „MB Kader“ gehört in den Kader. Vorhandene Dateien überschreibt ScoutIQ nie.
 
 ## So rechnet der Wunderkind-Finder
@@ -72,7 +73,7 @@ Eine Gegneranalyse oder Taktik gibt es bewusst nicht.
 Das verborgene Potenzial liest ScoutIQ nicht. Der Talentwert ist eine Schätzung aus dem, was zu sehen ist.
 
 - **Platz im Jahrgang (60 %):** Eignung in der besten Rolle, verglichen mit allen Gleichaltrigen auf derselben Position. Wunderkind heißt Platz 1 bis 5 und höchstens 5 % des Jahrgangs, großes Talent Platz 1 bis 25 und höchstens 15 %, Talent Platz 1 bis 100 und höchstens 40 %.
-- **Fortschritt (15 %)** seit einem Stand, der mindestens 60 Tage alt ist, **Spielpraxis (15 %)** und **Entschlossenheit (10 %)**. Fehlt etwas, zählt der Rest mehr und die Datensicherheit sinkt. Alle Gewichte sind änderbar.
+- **Fortschritt (15 %)** seit einem Stand, der mindestens 60 Tage alt ist, **Spielpraxis (15 %)** und **Zielstrebigkeit (10 %)**. Fehlt etwas, zählt der Rest mehr und die Datensicherheit sinkt. Alle Gewichte sind änderbar.
 - **Prognose bis 24:** Was können heute die 23- bis 25-Jährigen auf seinem Platz? Annahme: Sein Platz verdoppelt sich im vorsichtigen Fall jedes Jahr, im realistischen alle drei Jahre, im optimistischen hält er ihn. Liegt ein Stand rund ein Jahr zurück, misst ScoutIQ das im eigenen Spielstand nach.
 - **Schnäppchen** brauchen mindestens zwei Gründe: Vertrag endet in zwölf Monaten, weniger als 35 % der Minuten des Meistgespielten, bessere Attribute als der Stammspieler, hohes Gehalt auf der Bank, voller Kader auf der Position, Marktwert mindestens 20 % unter dem fairen Wert.
 

@@ -24,10 +24,11 @@ var seite string
 
 const (
 	name    = "ScoutIQ"
-	version = "2.7.0"
 	kennung = "scoutiq-2"
 	ersterP = 8737
 )
+
+var version = "2.8.0" // eine Variable nur für die Tests
 
 func main() {
 	port := flag.Int("port", 0, "fester Port (sonst der erste freie ab 8737)")
@@ -105,9 +106,20 @@ func horche(fest int) (net.Listener, string) {
 		if l, e := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", p)); e == nil {
 			return l, adresse
 		}
-		if schonDa(adresse) {
-			return nil, adresse
+		alt, da := schonDa(adresse)
+		if !da {
+			continue
 		}
+		if aelter(alt, version) && beendeAlte(adresse) {
+			for range 40 {
+				time.Sleep(250 * time.Millisecond)
+				if l, e := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", p)); e == nil {
+					log.Println("Version", alt, "beendet,", version, "übernimmt")
+					return l, adresse
+				}
+			}
+		}
+		return nil, adresse
 	}
 	ende("Es ist kein Port frei. Starte den PC neu und versuche es noch einmal.")
 	return nil, ""

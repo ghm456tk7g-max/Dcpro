@@ -2,6 +2,7 @@ package spiel
 
 import (
 	"math"
+	"strconv"
 	"time"
 )
 
@@ -51,6 +52,8 @@ type Messung struct {
 	Spieler    []*messSpieler `json:"spieler"`
 	Fitness    Fund           `json:"fitness"`
 	Verletzung Fund           `json:"verletzung"`
+
+	Stuecke map[string][]byte `json:"stuecke"` // was weiter weg liegt, nach Adresse (hexadezimal)
 }
 
 const (
@@ -102,6 +105,91 @@ func (g *Spiel) messe(uid uint32, a uint64, ziele bool) *messSpieler {
 		}
 	}
 	return m
+}
+
+const (
+	meistesUmfeld = 12 << 20 // Bytes in der Messdatei, damit sie sich noch verschicken lässt
+	laengsteListe = 0x2000
+)
+
+// umfeld liest, was hinter den Zeigern der Spieler weitergeht. Eine Verletzung steht vermutlich nicht beim Spieler selbst, sondern in einer Liste:
+// Liste → Eintrag → Art der Verletzung → Name. Listen gehen deshalb tiefer, und Verletzte kommen vor allen anderen.
+// Jeder Zweig hat ein eigenes Limit. Sonst füllt ein einziger Verein mit all seinen Spielern die Datei.
+func (g *Spiel) umfeld(l []Angabe, da map[uint32]*messSpieler) map[string][]byte {
+	aus, summe := map[string][]byte{}, 0
+	hol := func(a uint64, n int, rest *int) []byte {
+		k := strconv.FormatUint(a, 16)
+		if !moeglicherZeiger(a) || a >= g.basis && a < g.basis+g.groesse || len(aus[k]) >= n || n > *rest || summe+n > meistesUmfeld {
+			return nil
+		}
+		b := make([]byte, n)
+		if !g.liesWeit(a, b) {
+			return nil
+		}
+		summe += n
+		*rest -= n
+		aus[k] = b
+		return b
+	}
+	/* Schritt für Schritt nach außen: erst alle Einträge, dann was dahinter liegt */
+	weiter := func(b []byte, tiefe int, rest *int) {
+		for reihe := [][]byte{b}; tiefe > 0 && len(reihe) > 0; tiefe-- {
+			var neu [][]byte
+			for _, b := range reihe {
+				for i := 0; i+8 <= len(b); i += 8 {
+					if z := hol(u64(b[i:]), messZiel, rest); z != nil {
+						neu = append(neu, z)
+					}
+				}
+			}
+			reihe = neu
+		}
+	}
+	liste := func(b []byte, rest int) {
+		if ja, geht := gesetzt(b, listeArt); ja && geht && (u64(b[8:])-u64(b))%8 == 0 {
+			weiter(hol(u64(b), int(min(u64(b[8:])-u64(b), laengsteListe)), &rest), 3, &rest)
+		}
+	}
+	direkt := func(s *messSpieler, rest int) {
+		for i := 0; i+16 <= messVorn+messHinten; i += 8 {
+			if b := s.hol(i, 16); b != nil {
+				liste(b, rest)
+			}
+		}
+	}
+	dahinter := func(s *messSpieler, jeListe, jeSpieler int) {
+		for i := 0; i < messVorn+messHinten; i += 8 {
+			for j, z := 0, s.Ziele[i]; j+16 <= len(z); j += 8 {
+				liste(z[j:], jeListe)
+			}
+		}
+		for i := 0; i < messVorn+messHinten; i += 8 {
+			weiter(s.Ziele[i], 1, &jeSpieler)
+		}
+	}
+	var krank, gesund []*messSpieler
+	for _, x := range l {
+		if s := da[x.UID]; s == nil {
+			continue
+		} else if x.Verletzt != "" {
+			krank = append(krank, s)
+		} else {
+			gesund = append(gesund, s)
+		}
+	}
+	for _, s := range krank {
+		direkt(s, 96<<10)
+	}
+	for _, s := range gesund {
+		direkt(s, 24<<10)
+	}
+	for _, s := range krank {
+		dahinter(s, 16<<10, 256<<10)
+	}
+	for _, s := range gesund {
+		dahinter(s, 8<<10, 32<<10)
+	}
+	return aus
 }
 
 // hol gibt n Bytes ab Platz i. Plätze zählen erst durch Vorn, dann durch Hinten.
@@ -165,6 +253,7 @@ func (g *Spiel) Miss(l []Angabe) *Messung {
 			m.Spieler, da[x.UID] = append(m.Spieler, s), s
 		}
 	}
+	m.Stuecke = g.umfeld(l, da)
 	var stufen bool
 	m.Fitness, stufen = sucheFitness(l, da)
 	m.Verletzung = sucheVerletzung(l, da)

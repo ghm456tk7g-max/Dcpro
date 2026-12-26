@@ -2,6 +2,7 @@ package spiel_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"scoutiq/attrappe"
@@ -61,7 +62,19 @@ func TestMessung(t *testing.T) {
 	if !m.Verletzung.Genug || !hat(m.Verletzung, "hinten", attrappe.VerletztPlatz, -1, "Liste") {
 		t.Errorf("Verletzung: %+v", m.Verletzung)
 	}
-	if m.Verletzung.Anzahl > 12 {
+	/* Die Datei enthält den ganzen Weg bis zum Namen der Verletzung */
+	name, summe := false, 0
+	for _, b := range m.Stuecke {
+		summe += len(b)
+		name = name || strings.HasPrefix(string(b[4:]), "Muskelfaserriss")
+	}
+	if !name {
+		t.Error("der Name der Verletzung fehlt in", len(m.Stuecke), "Stücken")
+	}
+	if summe > 12<<20 {
+		t.Error("Messung zu groß", summe)
+	}
+	if m.Verletzung.Anzahl > 16 { // Liste, Eintrag und Art zählen mehrfach
 		t.Errorf("zu viele Stellen für Verletzung: %d", m.Verletzung.Anzahl)
 	}
 

@@ -97,8 +97,8 @@ func Packe(k Kopf, l []*Spieler) []byte {
 	})
 	ganz("groesse", func(p *Spieler) int32 { return int32(p.Groesse) })
 	ganz("stufe", func(p *Spieler) int32 { return int32(p.Stufe) })
-	ganz("statDa", func(p *Spieler) int32 { // 0: Das Spiel hat keine Saisondaten. So bleibt „fehlt“ von einer echten Null unterscheidbar
-		if p.Zeile == nil {
+	ganz("statDa", func(p *Spieler) int32 { // 0: ScoutIQ findet keine Saisondaten. So bleibt „fehlt“ von einer echten Null unterscheidbar
+		if p.Zeile == nil && !p.ohneSpiele {
 			return 0
 		}
 		return 1

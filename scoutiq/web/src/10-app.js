@@ -78,7 +78,7 @@ const bild = (d, gr) => sv('svg', { width: gr || 20, height: gr || 20, viewBox: 
 function zeichneSeite() {
   const s = leere($id('seite')), k = karriere(), neu = { kaufen: App.K && !App.K.leer ? merkNeu() : 0, scout: App.suchen.reduce((a, q) => a + (q.neu || 0), 0), talente: App.K && !App.laeuft && App.zeitDa ? neueTalente() : 0, nachrichten: neueNachrichten() };
   const eintrag = ([v, t, d]) => h('button', { type: 'button', 'data-b': v, 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, bild(d), h('span', null, t), neu[v] ? h('em', { title: v === 'scout' ? 'Neue Treffer in deinen Suchen' : v === 'talente' ? 'Neue Wunderkinder und große Talente' : v === 'nachrichten' ? 'Wechsel und neue Verträge deiner Spieler' : 'Meldungen auf deiner Merkliste' }, neu[v]) : null);
-  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.7')),
+  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.8')),
     k ? h('button', { type: 'button', class: 'karriere', id: 'karriereknopf', title: 'Spielstand wechseln', onclick: karrierenDialog }, h('b', null, k.verein || k.name), h('small', null, k.datum ? datumText(k.datum) : 'noch nichts geladen'), sv('svg', { width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true' }, sv('path', { d: 'M3 4.500L6 7.500l3-3', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }))) : null,
     h('nav', { 'aria-label': 'Bereiche' }, BEREICHE.slice(0, 10).filter(b => b[0] !== 'talente' || !experte()).map(eintrag)), h('nav', { class: 'unten', 'aria-label': 'Programm' }, BEREICHE.slice(10).map(eintrag))]);
 }

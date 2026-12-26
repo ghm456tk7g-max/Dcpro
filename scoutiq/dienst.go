@@ -11,6 +11,8 @@ import (
 	"log"
 	"net/http"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -53,14 +55,66 @@ func neuerDienst(adresse string, a *ablage) *dienst {
 	return d
 }
 
-func schonDa(adresse string) bool {
+// schonDa: Läuft unter dieser Adresse schon ein ScoutIQ, und welche Version?
+func schonDa(adresse string) (string, bool) {
 	r, e := (&http.Client{Timeout: 2 * time.Second}).Get(adresse + "api/ping")
 	if e != nil {
-		return false
+		return "", false
 	}
 	defer r.Body.Close()
-	var a struct{ App string }
-	return json.NewDecoder(io.LimitReader(r.Body, 1000)).Decode(&a) == nil && a.App == kennung
+	var a struct{ App, Version string }
+	return a.Version, json.NewDecoder(io.LimitReader(r.Body, 1000)).Decode(&a) == nil && a.App == kennung
+}
+
+// aelter vergleicht „2.7.0“ mit „2.10.0“ Zahl für Zahl. Was keine Version ist, gilt nicht als älter.
+func aelter(a, b string) bool {
+	x, y := strings.Split(a, "."), strings.Split(b, ".")
+	if len(x) != len(y) {
+		return false
+	}
+	for i := range x {
+		n, e := strconv.Atoi(x[i])
+		m, f := strconv.Atoi(y[i])
+		if e != nil || f != nil {
+			return false
+		}
+		if n != m {
+			return n < m
+		}
+	}
+	return false
+}
+
+var schluesselMarke = regexp.MustCompile(`<meta name="scoutiq" content="([0-9a-f]+)">`)
+
+// beendeAlte bittet ein älteres ScoutIQ, sich zu beenden, genau wie der Knopf „ScoutIQ beenden“. Sonst öffnet die neue EXE nur das alte Fenster.
+func beendeAlte(adresse string) bool {
+	c := &http.Client{Timeout: 3 * time.Second}
+	frag := func(art, was, key string) ([]byte, bool) {
+		q, e := http.NewRequest(art, adresse+was, nil)
+		if e != nil {
+			return nil, false
+		}
+		q.Header.Set("X-ScoutIQ", key)
+		r, e := c.Do(q)
+		if e != nil {
+			return nil, false
+		}
+		defer r.Body.Close()
+		b, e := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+		return b, e == nil && r.StatusCode == 200
+	}
+	seite, ok := frag("GET", "", "")
+	m := schluesselMarke.FindSubmatch(seite)
+	if !ok || m == nil {
+		return false
+	}
+	var s stand
+	if b, ok := frag("GET", "api/stand", string(m[1])); !ok || json.Unmarshal(b, &s) != nil || s.Laedt { // mitten im Laden nicht stören
+		return false
+	}
+	_, ok = frag("POST", "api/ende", string(m[1]))
+	return ok
 }
 
 func (d *dienst) still() time.Duration {

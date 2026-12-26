@@ -70,7 +70,7 @@ function talentKarte(l) {
 function talentImScout() { SU.F = Object.assign(kopie(Scout.LEER), { aMax: TL.aMax, pos: TL.pos === '' ? [] : [+TL.pos] }); if (TL.ort) { if (TL.ort.art === 'verein') SU.F.text = TL.ort.name; else SU.F[TL.ort.art === 'liga' ? 'ligen' : 'nationen'] = [TL.ort.name]; } if (!TL.welt) SU.F.wMax = Math.round(App.E.transferbudget * App.E.budgetanteil / 100 / (1 + App.E.kaufaufschlag / 100)); SU.satz = 'talente'; SU.sort = { k: 'talent', r: -1 }; SU.sicht = 'tabelle'; SU.name = ''; Scout.alles = true; gehe('scout'); }
 
 /* ---------- Erklärung mit änderbaren Gewichten ---------- */
-const TALENT_TEILE = { p: ['Platz im Jahrgang', 'Platz 1 gibt 100 Punkte, jeder zehnfache Platz kostet 20: Platz 10 gibt 80, Platz 100 gibt 60'], f: ['Fortschritt', 'Rang seiner Verbesserung unter Gleichaltrigen, sobald ein Stand mindestens 60 Tage alt ist'], s: ['Spielpraxis', 'Rang seiner Minuten mal Ligastärke unter Gleichaltrigen'], e: ['Entschlossenheit', 'Das Attribut aus dem Spiel, 1 bis 20 mal 5'] };
+const TALENT_TEILE = { p: ['Platz im Jahrgang', 'Platz 1 gibt 100 Punkte, jeder zehnfache Platz kostet 20: Platz 10 gibt 80, Platz 100 gibt 60'], f: ['Fortschritt', 'Rang seiner Verbesserung unter Gleichaltrigen, sobald ein Stand mindestens 60 Tage alt ist'], s: ['Spielpraxis', 'Rang seiner Minuten mal Ligastärke unter Gleichaltrigen'], e: ['Zielstrebigkeit', 'Das Attribut aus dem Spiel, 1 bis 20 mal 5'] };
 function talentErklaerung() {
   const T = Talent.tempo(), prozentJ = t => 'nach drei Jahren von Platz 10 auf Platz ' + zahl(10 * Math.pow(2, 3 * t));
   return h('section', { class: 'blatt' }, klappe('So rechnet ScoutIQ', '', () => {

@@ -9,7 +9,7 @@ const SCOUTIQ_STAMM = new Set(['uid', 'name', 'pos', 'alter', 'verein', 'liga', 
 const istScoutIQ = spalten => { const n = new Set(spalten.map(s => s.norm)); return n.has('spielerid') && n.has('statistikprofil') && n.has('profilwert'); };
 const NUR_TW = new Set(['xgp90', 'svq', 'gg90', 'zn90']);
 /* Reihenfolge der 15 Positionswerte. Ab 15 beherrscht ein Spieler die Position */
-const SPIEL_POS = [['TW'], ['IV'], ['V', 'L'], ['V', 'Z'], ['V', 'R'], ['DM'], ['M', 'L'], ['M', 'Z'], ['M', 'R'], ['OM', 'L'], ['OM', 'Z'], ['OM', 'R'], ['ST'], ['FV', 'L'], ['FV', 'R']];
+const SPIEL_POS = [['TW'], ['IV'], ['V', 'L'], ['V', 'Z'], ['V', 'R'], ['DM'], ['M', 'L'], ['M', 'Z'], ['M', 'R'], ['OM', 'L'], ['OM', 'Z'], ['OM', 'R'], ['ST', 'Z'], ['FV', 'L'], ['FV', 'R']];
 const SPIEL_FUSS = { Left: 'Links', Right: 'Rechts', Either: 'Beidfüßig' };
 const JUGEND = /\bU ?-?\d\d\b|youth|jugend|junior/i;
 

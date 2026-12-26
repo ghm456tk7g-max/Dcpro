@@ -27,6 +27,7 @@ type Spieler struct {
 	Zeile                    *zeile // nil: keine Saisondaten
 	Stufe                    int    // wie genau die Statistik ist, siehe werte.go
 	eigen, fremd             bool   // gehört die Statistik nachweislich zu ihm?
+	ohneSpiele               bool   // seine Statistik ist da, zählt in diesem Umfang aber noch kein Spiel. FM27 zeigt dann 0
 	torwart                  *torwartSumme
 	adresse                  uint64
 }

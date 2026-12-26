@@ -23,7 +23,7 @@ function deuteWorte(roh) {
   nimm(new RegExp(' (?:(?:bis|unter|hoechstens|maximal|max|fuer|weniger als)(?: zu)? )?' + Z + ' (?:' + E + '(?: euro)?|(euro))(?= )', 'g'), m => { F.wMax = geldVon(m[1], m[2]); was.push('bis ' + geld(F.wMax)); });
   nimm(/ (?:bis|unter|hoechstens|maximal|max) (1[4-9]\d|2[01]\d) ?cm(?= )/g, m => { F.grMax = +m[1]; was.push('bis ' + m[1] + ' cm'); }); nimm(/ (?:ab |ueber |mindestens )?(1[4-9]\d|2[01]\d) ?cm(?= )/g, m => { F.grMin = +m[1]; was.push('ab ' + m[1] + ' cm'); });
   /* Attribut mit Zahl: „Schnelligkeit 15“, „Dribbling ab 14“ */
-  for (const f of FELDER) if (f.attr && !experte()) { const n = normName(f.name); if (t.includes(' ' + n)) nimm(new RegExp(' ' + n + '(?: ab| mindestens| uber| von)? (\\d{1,2})(?= )', 'g'), m => { if (+m[1] < 1 || +m[1] > 20) return false; regeln.push({ k: f.key, op: '>', art: 'wert', w: +m[1] }); was.push(f.name + ' ab ' + m[1]); }); }
+  for (const f of FELDER) if (f.attr && !experte()) for (const n of attrWorte(f)) { if (t.includes(' ' + n)) nimm(new RegExp(' ' + n + '(?: ab| mindestens| uber| von)? (\\d{1,2})(?= )', 'g'), m => { if (+m[1] < 1 || +m[1] > 20) return false; regeln.push({ k: f.key, op: '>', art: 'wert', w: +m[1] }); was.push(f.name + ' ab ' + m[1]); }); }
   nimm(/ (?:zwischen )?(\d\d) (?:bis|und) (\d\d)(?: jahren?| jaehrige?r?)?(?= )/g, m => { if (+m[1] > 45 || +m[2] > 45) return false; F.aMin = Math.min(+m[1], +m[2]); F.aMax = Math.max(+m[1], +m[2]); was.push(F.aMin + ' bis ' + F.aMax + ' Jahre'); });
   nimm(/ u ?(\d\d)(?= )/g, m => { F.aMax = +m[1]; was.push('bis ' + m[1] + ' Jahre'); });
   nimm(/ (unter|juenger als) (\d\d)(?: jahren?)?(?: alt)?(?= )/g, m => { F.aMax = +m[2] - 1; was.push('bis ' + F.aMax + ' Jahre'); }); nimm(/ (ueber|aelter als) (\d\d)(?: jahren?)?(?: alt)?(?= )/g, m => { F.aMin = +m[2] + 1; was.push('ab ' + F.aMin + ' Jahre'); });
@@ -44,6 +44,9 @@ function deuteWorte(roh) {
   for (const [w, k] of WORT_KANN) if (zeigbar(k)) nimm(wort(w), () => { if (!regeln.some(r => r.k === k)) { regeln.push({ k, op: '>', art: 'rang', w: 75 }); was.push((Scout.feld(k).name).replace('/90', ' pro 90') + ': bestes Viertel'); } });
   const rest = t.trim().split(/\s+/).filter(w => w && !WORT_FUELL.has(w)); if (regeln.length) F.regeln = regeln; return was.length ? { F, was, rest } : null;
 }
+/* „Fausten“ statt „Fausten (Tendenz)“, dazu die Namen, die ScoutIQ früher verwendet hat */
+const ATTR_FRUEHER = { kopfball: 'Kopfball', entschlossenheit: 'Entschlossenheit', flair: 'Flair', strafraum: 'Strafraumbeherrschung', fangen: 'Fangsicherheit', fausten: 'Fausttendenz' };
+function attrWorte(f) { return [...new Set([f.name, f.name.replace(/ \(.*/, ''), ATTR_FRUEHER[f.key]].filter(Boolean).map(normName))]; }
 /* Wie normName, aber Kommazahlen bleiben: „1,5 Mio.“ → „1,5 mio“ */
 function wortForm(roh) { const teile = String(roh).replace(/(\d)\.(?=\d{3}(?!\d))/g, '$1').replace(/(\d)\.(\d)/g, '$1,$2').replace(/€/g, ' euro ').replace(/(\d)([a-zäöü]+)/gi, '$1 $2').split(/(\d+,\d+)/); return teile.map((x, i) => i % 2 ? x : normName(x)).join(' ').replace(/\s+/g, ' ').trim(); }
 function sucheWorte(d) { SU.F = Object.assign(kopie(Scout.LEER), d.F); SU.satz = d.F.regeln && d.F.regeln.some(r => r.k === 'tplatz') ? 'talente' : 'ueberblick'; const stat = (d.F.regeln || [])[0]; SU.sort = stat && stat.k === 'tplatz' ? { k: 'talent', r: -1 } : { k: d.F.rolle || (stat ? stat.k : 'wert'), r: -1 }; SU.sicht = 'tabelle'; SU.name = ''; Scout.alles = true; if (App.ansicht === 'scout') { schliesse(); zeichne(); } else gehe('scout'); if (d.rest.length) melde('Nicht verstanden: ' + d.rest.join(', ') + '. Der Rest ist eingestellt.'); }

@@ -350,7 +350,7 @@ attr('dribbling', 'Dribbling', 'Technik', 'Dri');
 attr('abschluss', 'Abschluss', 'Technik', 'Fin|Finishing|Torabschluss');
 attr('ballannahme', 'Ballannahme', 'Technik', 'Fir|First Touch|Erster Kontakt|Ballan');
 attr('freistoesse', 'Freistöße', 'Technik', 'Fre|Free Kick Taking|Free Kicks|Fre.');
-attr('kopfball', 'Kopfball', 'Technik', 'Hea|Heading|Kopfballtechnik|Kopfballspiel|Kopf');
+attr('kopfball', 'Kopfballtechnik', 'Technik', 'Hea|Heading|Kopfball|Kopfballspiel|Kopf');
 attr('weitschuesse', 'Weitschüsse', 'Technik', 'Lon|Long Shots|Fernschüsse');
 attr('einwuerfe', 'Weite Einwürfe', 'Technik', 'L Th|Long Throws|Lange Einwürfe|LTh');
 attr('deckung', 'Deckung', 'Technik', 'Mar|Marking|Manndeckung');
@@ -364,8 +364,8 @@ attr('mut', 'Mut', 'Mental', 'Bra|Bravery|Tapferkeit');
 attr('nerven', 'Nervenstärke', 'Mental', 'Cmp|Composure|Gelassenheit|Ruhe');
 attr('konzentration', 'Konzentration', 'Mental', 'Cnt|Concentration|Konz');
 attr('entscheidungen', 'Entscheidungen', 'Mental', 'Dec|Decisions|Entscheidungsfindung');
-attr('entschlossenheit', 'Entschlossenheit', 'Mental', 'Det|Determination|Zielstrebigkeit');
-attr('flair', 'Flair', 'Mental', 'Fla');
+attr('entschlossenheit', 'Zielstrebigkeit', 'Mental', 'Det|Determination|Entschlossenheit');
+attr('flair', 'Kreativität', 'Mental', 'Fla|Flair');
 attr('fuehrung', 'Führungsqualitäten', 'Mental', 'Ldr|Leadership|Führungsstärke|Führung');
 attr('ohneball', 'Ohne Ball', 'Mental', 'OtB|Off The Ball|Bewegung ohne Ball|Spiel ohne Ball|oB');
 attr('stellungsspiel', 'Stellungsspiel', 'Mental', 'Pos|Positioning|Stell');
@@ -381,15 +381,15 @@ attr('tempo', 'Schnelligkeit', 'Physis', 'Pac|Pace|Grundschnelligkeit|Tempo');
 attr('ausdauer', 'Ausdauer', 'Physis', 'Sta|Stamina|Kondition');
 attr('kraft', 'Kraft', 'Physis', 'Str|Strength|Stärke');
 attr('hohebaelle', 'Hohe Bälle', 'Torwart', 'Aer|Aerial Reach|Aerial Ability|Lufthoheit');
-attr('strafraum', 'Strafraumbeherrschung', 'Torwart', 'Cmd|Command Of Area');
+attr('strafraum', 'Strafraumkontrolle', 'Torwart', 'Cmd|Command Of Area|Strafraumbeherrschung');
 attr('kommunikation', 'Kommunikation', 'Torwart', 'Com|Communication');
 attr('exzentrik', 'Exzentrizität', 'Torwart', 'Ecc|Eccentricity');
-attr('fangen', 'Fangsicherheit', 'Torwart', 'Han|Handling|Ballsicherheit');
+attr('fangen', 'Halten', 'Torwart', 'Han|Handling|Fangsicherheit|Ballsicherheit');
 attr('abschlag', 'Abschlag', 'Torwart', 'Kic|Kicking|Abschläge');
 attr('eins', 'Eins gegen Eins', 'Torwart', '1v1|One On Ones|1 gegen 1|1g1');
-attr('fausten', 'Fausttendenz', 'Torwart', 'Pun|Punching|Punching (Tendency)|Fausten|TPun');
+attr('fausten', 'Fausten (Tendenz)', 'Torwart', 'Pun|Punching|Punching (Tendency)|Fausten|Fausttendenz|TPun');
 attr('reflexe', 'Reflexe', 'Torwart', 'Ref|Reflexes');
-attr('herauslaufen', 'Herauslaufen', 'Torwart', 'TRO|Rushing Out|Rushing Out (Tendency)');
+attr('herauslaufen', 'Herauslaufen (Tendenz)', 'Torwart', 'TRO|Rushing Out|Rushing Out (Tendency)|Herauslaufen');
 attr('abwurf', 'Abwurf', 'Torwart', 'Thr|Throwing|Abwürfe');
 
 /* ---------- Rollen ----------
@@ -914,7 +914,7 @@ const SCOUTIQ_STAMM = new Set(['uid', 'name', 'pos', 'alter', 'verein', 'liga', 
 const istScoutIQ = spalten => { const n = new Set(spalten.map(s => s.norm)); return n.has('spielerid') && n.has('statistikprofil') && n.has('profilwert'); };
 const NUR_TW = new Set(['xgp90', 'svq', 'gg90', 'zn90']);
 /* Reihenfolge der 15 Positionswerte. Ab 15 beherrscht ein Spieler die Position */
-const SPIEL_POS = [['TW'], ['IV'], ['V', 'L'], ['V', 'Z'], ['V', 'R'], ['DM'], ['M', 'L'], ['M', 'Z'], ['M', 'R'], ['OM', 'L'], ['OM', 'Z'], ['OM', 'R'], ['ST'], ['FV', 'L'], ['FV', 'R']];
+const SPIEL_POS = [['TW'], ['IV'], ['V', 'L'], ['V', 'Z'], ['V', 'R'], ['DM'], ['M', 'L'], ['M', 'Z'], ['M', 'R'], ['OM', 'L'], ['OM', 'Z'], ['OM', 'R'], ['ST', 'Z'], ['FV', 'L'], ['FV', 'R']];
 const SPIEL_FUSS = { Left: 'Links', Right: 'Rechts', Either: 'Beidfüßig' };
 const JUGEND = /\bU ?-?\d\d\b|youth|jugend|junior/i;
 
