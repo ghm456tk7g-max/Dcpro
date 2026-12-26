@@ -5,7 +5,7 @@
    =================================================================== */
 /* [Kennung, Name, mit oder ohne Ball, Gruppen, Attribute mit Gewicht 3 | 1] */
 const MEHR_ROLLEN = [
-  ['nngk', 'Kompromissloser Torhüter', 'mit', 'TW', 'abschlag fangen reflexe|hohebaelle strafraum konzentration mut'],
+  ['nngk', 'Kompromissloser Torwart', 'mit', 'TW', 'abschlag fangen reflexe|hohebaelle strafraum konzentration mut'],
   ['scb', 'Stoppender Innenverteidiger', 'ohne', 'IV', 'tackling kraft entscheidungen|aggressivitaet antizipation mut deckung sprung'],
   ['ccb', 'Absichernder Innenverteidiger', 'ohne', 'IV', 'tempo stellungsspiel entscheidungen|antizipation konzentration deckung antritt tackling'],
   ['acb', 'Aufrückender Innenverteidiger', 'mit', 'IV', 'passen dribbling entscheidungen|technik ballannahme nerven uebersicht ohneball'],

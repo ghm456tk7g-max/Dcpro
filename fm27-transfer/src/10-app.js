@@ -8,7 +8,7 @@ const App = {
   verkauf: { sub: 'status', status: '' }, hilfe: {}, merk: {}, lern: null, plan: { verkauf: [] }, verh: new Map()
 };
 const kopie = o => JSON.parse(JSON.stringify(o));
-function mitStandard(e) { const s = kopie(STANDARD); if (!e) return s; for (const k in s) if (e[k] !== undefined) s[k] = (typeof s[k] === 'object' && !Array.isArray(s[k])) ? Object.assign({}, s[k], e[k]) : e[k]; return s; }
+function mitStandard(e) { const s = kopie(STANDARD); if (!e) return s; for (const k in s) if (e[k] !== undefined) s[k] = (typeof s[k] === 'object' && !Array.isArray(s[k])) ? Object.assign({}, s[k], e[k]) : e[k]; for (const t in s.rollen) if (s.rollen[t] === 'Ballspielender Torhüter') s.rollen[t] = 'Ballspielender Torwart'; return s; }
 const hatTest = () => App.importe.some(i => i.test);
 
 async function start() {

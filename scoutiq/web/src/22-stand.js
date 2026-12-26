@@ -69,7 +69,8 @@ async function waehleKarriere(id, ohneStand) {
   App.P.aktiv = id; sichereProgramm(); Speicher.waehle(id);
   const l = async (k, sonst) => await Speicher.lies(k) || sonst;
   App.E = mitStandard(await l('einst', null)); anzeigeEinheit = App.E.gehaltEinheit; setzeFarben(); expertenSuche();
-  [App.buch, App.deals, App.merk, App.lern, App.suchen, App.staende, App.kaderAlt, App.wechselWeg, App.ordner, App.training, App.planspiel, App.blind, App.erfolge, App.saison, App.fahrplan, App.tipps] = await Promise.all([l('buch', []), l('deals', {}), l('merk', {}), l('lern', null), l('suchen', []), l('staende', []), l('kader', []), l('wechsel', {}), l('ordner', []), l('training', {}), l('planspiel', null), l('blind', null), l('erfolge', {}), l('saison', {}), l('fahrplan', null), l('tipps', null)]);
+  [App.buch, App.deals, App.merk, App.lern, App.suchen, App.staende, App.kaderAlt, App.wechselWeg, App.ordner, App.training, App.planspiel, App.blind, App.erfolge, App.saison, App.fahrplan, App.tipps, App.taktik] = await Promise.all([l('buch', []), l('deals', {}), l('merk', {}), l('lern', null), l('suchen', []), l('staende', []), l('kader', []), l('wechsel', {}), l('ordner', []), l('training', {}), l('planspiel', null), l('blind', null), l('erfolge', {}), l('saison', {}), l('fahrplan', null), l('tipps', null), l('taktik', null)]);
+  App.taktik = App.taktik ? tkPruefe(App.taktik) : null;
   Object.assign(App, { paket: null, K: null, db: { spieler: [], stichtag: null }, zeit: [], zeitDa: false, planErg: null, buchForm: null, vergleich: [], extra: new Set() }); App.plan.verkauf = []; App.verh.clear(); Scout.neu();
   if (ohneStand) return;
   const s = App.staende[App.staende.length - 1]; if (!s) { zeichneKopf(); zeichne(); return; }

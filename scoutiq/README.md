@@ -1,4 +1,4 @@
-# ScoutIQ 2.8
+# ScoutIQ 2.9
 
 Scouting und Transfers für den **Football Manager 27** unter Windows. ScoutIQ liest alle Spieler direkt aus dem laufenden Spiel, findet die passenden und rechnet aus, welcher Kauf und welcher Verkauf sich lohnt. Es ist eine einzige Datei: **`ScoutIQ.exe`**. Keine Installation, kein Internet, kein Export.
 
@@ -32,6 +32,7 @@ Windows warnt beim ersten Start, weil die Datei nicht signiert ist: **Weitere In
 | Käufer finden | Welche Vereine einen deiner Spieler brauchen und bezahlen können, und warum |
 | Mein Verein | Kader, Entwicklung seit dem letzten Jahr, Kaderplan für drei Jahre |
 | Kader-Export | **Mein Verein → Kader → Kader als CSV**: eine Zeile je Spieler mit Saisondaten und allen sichtbaren Attributen, passend für Excel. Die Datei landet im Ordner `exports` neben der EXE |
+| Taktik | **Mein Verein → Taktik**: die beste 4-2-3-1 aus dem eigenen Kader, mit Rollen mit und ohne Ball. Die Statistik entscheidet, wer spielt, die Attribute entscheiden die Rolle, umschaltbar auf „Beides“ oder nur Attribute. Spieler festsetzen oder ausfallen lassen, Rollen ändern, jeden Rang aufschlüsseln, Schwachstellen direkt im Scout suchen |
 | Kader-Info | Bestenlisten im Kader, Alter und Leistung gegen Minuten, alle Verträge Saison für Saison mit Gehaltssumme, Nationen |
 | Saisonabschluss | Ein Zeugnis für jeden Spieler: Statistiken der Saison, Rang in der Liga und ein Vorschlag: HALTEN, VERKAUFEN oder NEU BESETZEN, dann gleich mit Nachfolgern. Deine eigene Entscheidung geht vor |
 | Gehalts-Check | Wer mehr oder weniger verdient als ähnliche Spieler, und wie viel du bei einer Verlängerung bieten solltest |
@@ -49,7 +50,7 @@ Windows warnt beim ersten Start, weil die Datei nicht signiert ist: **Weitere In
 | Im Spiel | Ein eigenes Fenster direkt im Football Manager (**F7**): Zeig mit der Maus auf einen Spieler, und du siehst seine Bewertung. Dazu Kader, Käufe, Talente und Merkliste. Braucht BepInEx, das kommt zum Beispiel mit dem WTS Skin |
 | Rückblick | ScoutIQ versetzt sich auf einen alten Stand zurück und zeigt, was aus seinen Empfehlungen geworden wäre, auch die Fehler |
 
-Eine Gegneranalyse oder Taktik gibt es bewusst nicht.
+Eine Gegneranalyse gibt es bewusst nicht.
 
 ## Gut zu wissen
 

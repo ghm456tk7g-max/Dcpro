@@ -183,7 +183,7 @@ const ROLLEN = {
   TW: [
     { n: 'Torwart', a: ['reflexe fangen eins stellungsspiel|strafraum hohebaelle antizipation konzentration nerven|beweglichkeit kommunikation entscheidungen'], s: { xgp90: 4, svq: 3, gg90: 2, zn90: 1, note: 3, fehler90: 1 } },
     { n: 'Linientorhüter', a: ['reflexe fangen stellungsspiel beweglichkeit|eins hohebaelle konzentration|strafraum nerven antizipation'], s: { xgp90: 4, svq: 4, gg90: 2, zn90: 1, note: 3, fehler90: 1 } },
-    { n: 'Ballspielender Torhüter', a: ['reflexe passen ballannahme nerven|fangen eins abschlag entscheidungen uebersicht|abwurf technik antizipation konzentration'], s: { xgp90: 4, svq: 2, passq: 3, gg90: 1, note: 3, fehler90: 2 } },
+    { n: 'Ballspielender Torwart', a: ['reflexe passen ballannahme nerven|fangen eins abschlag entscheidungen uebersicht|abwurf technik antizipation konzentration'], s: { xgp90: 4, svq: 2, passq: 3, gg90: 1, note: 3, fehler90: 2 } },
     { n: 'Libero-Torhüter', a: ['herauslaufen eins antizipation antritt|reflexe nerven entscheidungen passen|fangen strafraum tempo ballannahme'], s: { xgp90: 4, svq: 2, passq: 2, gg90: 2, note: 3, fehler90: 1 } }
   ],
   IV: [

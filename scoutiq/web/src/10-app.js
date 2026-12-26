@@ -8,7 +8,7 @@ const App = {
   verkauf: { sub: 'status', status: '' }, verein: { sub: 'kader' }
 };
 const kopie = o => JSON.parse(JSON.stringify(o));
-function mitStandard(e) { const s = kopie(STANDARD); if (!e) return s; for (const k in s) if (e[k] !== undefined) s[k] = (typeof s[k] === 'object' && !Array.isArray(s[k])) ? Object.assign({}, s[k], e[k]) : e[k]; return s; }
+function mitStandard(e) { const s = kopie(STANDARD); if (!e) return s; for (const k in s) if (e[k] !== undefined) s[k] = (typeof s[k] === 'object' && !Array.isArray(s[k])) ? Object.assign({}, s[k], e[k]) : e[k]; for (const t in s.rollen) if (s.rollen[t] === 'Ballspielender Torhüter') s.rollen[t] = 'Ballspielender Torwart'; return s; }
 const sichereEinst = () => { isNeu(); return Speicher.schreib('einst', App.E); };
 const sichereBuch = () => Speicher.schreib('buch', App.buch);
 const sichereMerk = () => { isNeu(); return Speicher.schreib('merk', App.merk); };
@@ -78,7 +78,7 @@ const bild = (d, gr) => sv('svg', { width: gr || 20, height: gr || 20, viewBox: 
 function zeichneSeite() {
   const s = leere($id('seite')), k = karriere(), neu = { kaufen: App.K && !App.K.leer ? merkNeu() : 0, scout: App.suchen.reduce((a, q) => a + (q.neu || 0), 0), talente: App.K && !App.laeuft && App.zeitDa ? neueTalente() : 0, nachrichten: neueNachrichten() };
   const eintrag = ([v, t, d]) => h('button', { type: 'button', 'data-b': v, 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, bild(d), h('span', null, t), neu[v] ? h('em', { title: v === 'scout' ? 'Neue Treffer in deinen Suchen' : v === 'talente' ? 'Neue Wunderkinder und große Talente' : v === 'nachrichten' ? 'Wechsel und neue Verträge deiner Spieler' : 'Meldungen auf deiner Merkliste' }, neu[v]) : null);
-  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.8')),
+  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.9')),
     k ? h('button', { type: 'button', class: 'karriere', id: 'karriereknopf', title: 'Spielstand wechseln', onclick: karrierenDialog }, h('b', null, k.verein || k.name), h('small', null, k.datum ? datumText(k.datum) : 'noch nichts geladen'), sv('svg', { width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true' }, sv('path', { d: 'M3 4.500L6 7.500l3-3', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }))) : null,
     h('nav', { 'aria-label': 'Bereiche' }, BEREICHE.slice(0, 10).filter(b => b[0] !== 'talente' || !experte()).map(eintrag)), h('nav', { class: 'unten', 'aria-label': 'Programm' }, BEREICHE.slice(10).map(eintrag))]);
 }
@@ -130,7 +130,7 @@ function bereichVerkaufen() {
 }
 function bereichVerein() {
   const V = App.verein; if (!App.K.eigene.length) return ohneKader();
-  return [reiter([['kader', 'Kader'], ['info', 'Kader-Info'], ['saison', 'Saisonabschluss'], ['mb', 'MB Kader'], ['entwicklung', 'Entwicklung'], ['gehalt', 'Gehalts-Check'], ['training', 'Training'], ['umschulung', 'Umschulung'], ['plan', 'Kaderplan'], ['planspiel', 'Planspiel']].filter(t => !experte() || t[0] !== 'training' && t[0] !== 'umschulung'), V.sub, v => { V.sub = v; zeichne(); }, 'Mein Verein'), { kader: () => [exportBlatt(), ansichtKader()], info: kaderInfoAnsicht, saison: saisonAnsicht, mb: mbKader, entwicklung: entwicklungAnsicht, gehalt: gehaltsAnsicht, training: trainingAnsicht, umschulung: umschulAnsicht, plan: kaderplanAnsicht, planspiel: planspielAnsicht }[V.sub]()];
+  return [reiter([['kader', 'Kader'], ['taktik', 'Taktik'], ['info', 'Kader-Info'], ['saison', 'Saisonabschluss'], ['mb', 'MB Kader'], ['entwicklung', 'Entwicklung'], ['gehalt', 'Gehalts-Check'], ['training', 'Training'], ['umschulung', 'Umschulung'], ['plan', 'Kaderplan'], ['planspiel', 'Planspiel']].filter(t => !experte() || t[0] !== 'training' && t[0] !== 'umschulung'), V.sub, v => { V.sub = v; zeichne(); }, 'Mein Verein'), { kader: () => [exportBlatt(), ansichtKader()], taktik: taktikAnsicht, info: kaderInfoAnsicht, saison: saisonAnsicht, mb: mbKader, entwicklung: entwicklungAnsicht, gehalt: gehaltsAnsicht, training: trainingAnsicht, umschulung: umschulAnsicht, plan: kaderplanAnsicht, planspiel: planspielAnsicht }[V.sub]()];
 }
 const ohneKader = () => h('section', { class: 'blatt leer' }, h('h2', null, 'Dein Verein wurde nicht erkannt'), h('p', null, 'ScoutIQ hat im Spiel keinen Verein gefunden, den du trainierst. Lade neu, sobald du einen Verein hast.'));
 
