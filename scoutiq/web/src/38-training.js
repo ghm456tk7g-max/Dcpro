@@ -5,7 +5,8 @@
 /* Diese Attribute lassen sich im Training kaum gezielt verbessern (Annahme) */
 const KAUM_TRAINIERBAR = new Set(['entschlossenheit', 'flair', 'fuehrung', 'aggressivitaet', 'mut', 'fitness']);
 const PHYSIS_BIS = 30;   /* ab diesem Alter schlage ich keine körperlichen Attribute mehr vor (Annahme) */
-const meineLigaNr = () => { const P = App.paket, n = P.L.liga.indexOf(P.meineLiga()); return n > 0 ? n : 0; };
+/* je Datenstand gemerkt: meineLiga() geht jedes Mal alle Spieler durch */
+function meineLigaNr() { const P = App.paket; if (meineLigaNr.p !== P) { const n = P.L.liga.indexOf(P.meineLiga()); meineLigaNr.p = P; meineLigaNr.n = n > 0 ? n : 0; } return meineLigaNr.n; }
 /* Ziel für ein Attribut: ab hier beginnt das beste Viertel auf seiner Position, in der eigenen Liga, sonst weltweit */
 function trainZiel(a, g) { let s = Scout.vergleich(a, g, meineLigaNr()), liga = true; if (s.length < 30) { s = Scout.vergleich(a, g); liga = false; } return s.length < 8 ? null : { z: s[Math.floor(.75 * (s.length - 1))], liga }; }
 const trainRolle = i => { const P = App.paket, r = rolleZu(((App.training || {}).rolle || {})[P.id(i)]); return r && P.gruppen[i] >> GRUPPEN.indexOf(r.g) & 1 ? r : Scout.besteRolle(i).r; };

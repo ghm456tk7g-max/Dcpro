@@ -26,12 +26,12 @@ const TK_OHNE = {
 const TK_FALLEN = new Set(['Hängende Spitze', 'Falsche Neun']), TK_TIEFE = new Set(['Inverser Außenstürmer', 'Außenstürmer', 'Zweiter Stürmer']), TK_BREIT = new Set(['Flügelverteidiger', 'Spielmachender Flügelverteidiger', 'Vorgezogener Flügelverteidiger', 'Flügelspieler', 'Äußerer Mittelfeldspieler', 'Weiter Achter']);
 const TK_AUFBAU = new Set(['Tiefer Spielmacher', 'Box-to-Box-Spielmacher', 'Abkippender Sechser']), TK_HALTEN = new Set(['Tiefer Spielmacher', 'Defensiver Mittelfeldspieler', 'Abschirmender Sechser', 'Abkippender Sechser']);
 const TK_SPIELE = REF_MINUTEN / 90, TK_FUSS = { AV: [15, .5], IV: [12, .3], FL: [15, .6] };   /* Fuß, 1 bis 20: ab wann gut genug, Abzug je fehlendem Punkt. TK_SPIELE: Wer weniger ganze Spiele hat, dessen Statistik zählt nicht */
-const TK_BASIS = { statistik: 'Statistik', beides: 'Beides', attribute: 'Attribute' }, TK_FREI = () => ({ basis: 'statistik', zweite: false, aus: [], fest: {}, mit: {}, ohne: {} });
+const TK_BASIS = { statistik: 'Statistik', beides: 'Beides', attribute: 'Attribute' }, TK_FREI = () => ({ basis: 'statistik', zweite: false, aus: [], fest: {}, mit: {}, ohne: {}, stil: 'kader', spiel: {} });
 const taktik = () => App.taktik || (App.taktik = TK_FREI()), sichereTaktik = () => Speicher.schreib('taktik', App.taktik), tkBasis = () => experte() ? 'statistik' : taktik().basis;
 const tkRolle = (g, n) => SROLLEN[g].find(r => r.n === n) || null, tkRollen = (g, l) => l.map(n => tkRolle(g, n)).filter(Boolean);
 /* Aus einer Sicherung nur nehmen, was stimmen kann */
 function tkPruefe(d) {
-  const T = TK_FREI(), o = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}; d = o(d); if (TK_BASIS[d.basis]) T.basis = d.basis; T.zweite = d.zweite === true; T.aus = (Array.isArray(d.aus) ? d.aus : []).filter(x => typeof x === 'string' && x).slice(0, 200);
+  const T = TK_FREI(), o = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {}; d = o(d); if (typeof d.basis === 'string' && Object.hasOwn(TK_BASIS, d.basis)) T.basis = d.basis; T.zweite = d.zweite === true; if (typeof d.stil === 'string' && Object.hasOwn(SW_STILE, d.stil)) T.stil = d.stil; for (const [k, v] of Object.entries(o(d.spiel))) if (Object.hasOwn(SW_ANW, k) && typeof v === 'string' && Object.hasOwn(SW_ANW[k].o, v)) T.spiel[k] = v; T.aus = (Array.isArray(d.aus) ? d.aus : []).filter(x => typeof x === 'string' && x).slice(0, 200);
   for (const [k, v] of Object.entries(o(d.fest))) if (TK_PLATZ[k] && typeof v === 'string' && v && !Object.values(T.fest).includes(v)) T.fest[k] = v; for (const w of ['mit', 'ohne']) for (const [k, v] of Object.entries(o(d[w]))) if (TK_PLATZ[k] && typeof v === 'string' && SROLLEN[TK_PLATZ[k].g].some(r => r.k === v)) T[w][k] = v; return T;
 }
 
@@ -127,7 +127,7 @@ function tkStreit(e) {
 }
 
 /* ===== Ansicht ===== */
-const TK = App.taktiksicht = { wahl: null, ball: 'mit' };
+const TK = App.taktiksicht = { wahl: null, ball: 'mit', teil: 'elf' };
 /* Wo die elf auf dem Feld stehen, in Prozent. Mit Ball verschieben die Rollen die Plätze */
 const TK_ORT = {
   mit: { TW: [50, 92], LV: [12, 68], IVL: [36, 77], IVR: [64, 77], RV: [88, 68], DML: [36, 58], DMR: [64, 58], OML: [13, 30], OMZ: [50, 38], OMR: [87, 30], ST: [50, 11] },
@@ -150,7 +150,8 @@ function tkSuche(x) {
 }
 const TK_WAS = { statistik: 'Wer spielt, entscheidet nur die Statistik dieser Saison.', beides: 'Statistik und Attribute zählen zusammen. Je mehr einer gespielt hat, desto mehr zählt seine Statistik.', attribute: 'Wer spielt, entscheiden nur die Attribute.' };
 
-function taktikAnsicht() {
+const taktikAnsicht = () => [segment([['elf', 'Aufstellung'], ['spiel', 'Spielweise']], TK.teil, v => { TK.teil = v; zeichne(); }, 'Taktik')].concat(TK.teil === 'spiel' ? spielweiseAnsicht() : aufstellungAnsicht());
+function aufstellungAnsicht() {
   const P = App.paket, T = taktik(), e = tkElf(), ex = experte(), da = e.elf.filter(x => x.q), schwach = tkSchwach(e); if (!TK_PLATZ[TK.wahl]) TK.wahl = schwach.length ? schwach[0].x.s.k : 'ST'; const wahl = e.elf.find(x => x.s.k === TK.wahl), geaendert = Object.keys(T.fest).length + Object.keys(T.mit).length + Object.keys(T.ohne).length + T.aus.length;
   const schalter = (id, an, text, tun) => h('label', { class: 'schalter' }, h('input', { type: 'checkbox', id, checked: an, onchange: x => tun(x.target.checked) }), h('span', null, text)), zweite = meineZeilen().filter(tkUnten).length, ohneZahl = da.filter(x => x.q.w == null).length;
   const kopf = h('section', { class: 'blatt', id: 'tkkopf' }, h('div', { class: 'kopfzeile' }, h('h2', null, da.length < 11 ? 'Für die 4-2-3-1 fehlen dir ' + (11 - da.length === 1 ? 'ein Spieler' : 11 - da.length + ' Spieler') : 'Deine beste 4-2-3-1'), geaendert ? h('button', { type: 'button', class: 'textknopf', id: 'tkneu', onclick: () => tkAendern(T => { T.aus = []; T.fest = {}; T.mit = {}; T.ohne = {}; }) }, 'Meine Änderungen verwerfen') : null),

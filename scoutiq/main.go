@@ -28,7 +28,7 @@ const (
 	ersterP = 8737
 )
 
-var version = "2.9.0" // eine Variable nur für die Tests
+var version = "2.10.0" // eine Variable nur für die Tests
 
 func main() {
 	port := flag.Int("port", 0, "fester Port (sonst der erste freie ab 8737)")
