@@ -1,4 +1,4 @@
-# ScoutIQ 2.11
+# ScoutIQ 2.12
 
 Scouting und Transfers für den **Football Manager 27** unter Windows. ScoutIQ liest alle Spieler direkt aus dem laufenden Spiel, findet die passenden und rechnet aus, welcher Kauf und welcher Verkauf sich lohnt. Es ist eine einzige Datei: **`ScoutIQ.exe`**. Keine Installation, kein Internet, kein Export.
 
@@ -34,6 +34,7 @@ Windows warnt beim ersten Start, weil die Datei nicht signiert ist: **Weitere In
 | Kader-Export | **Mein Verein → Kader → Kader als CSV**: eine Zeile je Spieler mit Saisondaten und allen sichtbaren Attributen, passend für Excel. Die Datei landet im Ordner `exports` neben der EXE |
 | Taktik | **Mein Verein → Taktik**: die beste 4-2-3-1 aus dem eigenen Kader, mit Rollen mit und ohne Ball. Die Statistik entscheidet, wer spielt, die Attribute entscheiden die Rolle, umschaltbar auf „Beides“ oder nur Attribute. Spieler festsetzen oder ausfallen lassen, Rollen ändern, jeden Rang aufschlüsseln, Schwachstellen direkt im Scout suchen |
 | Spielweise | **Mein Verein → Taktik → Spielweise**: alle 27 Teamanweisungen aus FM27 und die Grundausrichtung, mit den Namen und Gruppen aus dem Spiel. Einmal eintragen, was dort eingestellt ist (Vorlage „Vertikales Tiki-Taka“), dann nennt ScoutIQ nur noch die Änderungen, höchstens sechs auf einmal, jede mit Grund. Grundlage sind die Stärken der Elf im Vergleich mit den Vereinen der eigenen Liga, die Statistik führt. Umschaltbar auf den Hürzeler-Stil mit der Liste, wer dafür noch nicht passt. Warnt, wenn sich Anweisungen beißen |
+| Passende Spieler | **Mein Verein → Taktik → Passende Spieler**: für die schwächsten Plätze der Elf je bis zu fünf Spieler, die besser sind, zur Spielweise passen und ins Budget passen. Es zählen der Rang auf dem Platz (50 %), was die Spielweise dort verlangt (30 %) und der erwartete Gewinn beim Verkauf (20 %). Ein Klick zeigt den Rechenweg, den Vergleich mit dem eigenen Spieler und wo die Elf mit ihm in der Liga stünde. Zahlen aus schwächeren Ligen zählen weniger. Die Gewichte sind Annahmen von ScoutIQ |
 | Kader-Info | Bestenlisten im Kader, Alter und Leistung gegen Minuten, alle Verträge Saison für Saison mit Gehaltssumme, Nationen |
 | Saisonabschluss | Ein Zeugnis für jeden Spieler: Statistiken der Saison, Rang in der Liga und ein Vorschlag: HALTEN, VERKAUFEN oder NEU BESETZEN, dann gleich mit Nachfolgern. Deine eigene Entscheidung geht vor |
 | Gehalts-Check | Wer mehr oder weniger verdient als ähnliche Spieler, und wie viel du bei einer Verlängerung bieten solltest |

@@ -111,15 +111,13 @@ function tkBalance(e) {
   const auf = ['DML', 'DMR'].filter(k => TK_AUFBAU.has(r(k))).length; A(auf >= 1, 'Spielaufbau', auf ? 'Im defensiven Mittelfeld ' + (auf > 1 ? 'verteilen zwei' : 'verteilt einer') + ' die Bälle.' : 'Im defensiven Mittelfeld fehlt ein Spielmacher.');
   const faellt = TK_FALLEN.has(r('ST')), tief = ['OML', 'OMZ', 'OMR'].filter(k => TK_TIEFE.has(r(k))).length; A(!faellt || tief > 0, 'Torgefahr', !faellt ? 'Der Stürmer bleibt vorne und besetzt den Strafraum' + (tief ? ', dazu geht einer aus dem Mittelfeld in die Spitze.' : '.') : tief ? 'Der Stürmer lässt sich fallen, ein anderer geht in den freien Raum.' : 'Der Stürmer lässt sich fallen, aber niemand geht in den freien Raum.'); return l;
 }
-function tkSchwach(e) {
-  const P = App.paket, l = [];
-  for (const x of e.elf) {
-    const g = [], q = x.q, b = x.ersatz.find(z => z.w != null); let w = 0; if (!q) { g.push('Dafür hast du niemanden.'); w = 100; } else if (q.w == null) { g.push(q.st && q.st.wenig ? 'Er hat zu wenig gespielt, um ihn zu beurteilen.' : 'Über ihn gibt es keine Zahlen.'); w = 60; } else if (e.mittel != null && q.w <= e.mittel - 12) { g.push('Rang ' + zahl(q.w) + ', deine Elf hat im Schnitt ' + zahl(e.mittel) + '.'); w = e.mittel - q.w; }
-    if (q && !x.ersatz.length) { g.push('Fällt er aus, hast du keinen Ersatz.'); w += 15; } else if (q && q.w != null && (!b || q.w - b.w >= 25)) { g.push(b ? 'Der Ersatz ist deutlich schwächer (Rang ' + zahl(b.w) + ').' : 'Der Ersatz hat zu wenig gespielt.'); w += 6; }
-    if (q && P.alter(q.i) >= 32) { g.push('Er ist schon ' + P.alter(q.i) + '.'); w += 6; } if (g.length && w >= 12) l.push({ x, g, w });
-  }
-  return l.sort((a, b) => b.w - a.w).slice(0, 4);
+/* Was auf einem Platz fehlt: g Gründe, w wie dringend, art: neuer Stammspieler oder nur Ersatz */
+function tkMangel(e, x) {
+  const P = App.paket, g = [], q = x.q, b = x.ersatz.find(z => z.w != null); let w = 0, art = 'stamm'; if (!q) { g.push('Dafür hast du niemanden.'); w = 100; } else if (q.w == null) { g.push(q.st && q.st.wenig ? 'Er hat zu wenig gespielt, um ihn zu beurteilen.' : 'Über ihn gibt es keine Zahlen.'); w = 60; } else if (e.mittel != null && q.w <= e.mittel - 12) { g.push('Rang ' + zahl(q.w) + ', deine Elf hat im Schnitt ' + zahl(e.mittel) + '.'); w = e.mittel - q.w; } else art = 'ersatz';
+  if (q && !x.ersatz.length) { g.push('Fällt er aus, hast du keinen Ersatz.'); w += 15; } else if (q && q.w != null && (!b || q.w - b.w >= 25)) { g.push(b ? 'Der Ersatz ist deutlich schwächer (Rang ' + zahl(b.w) + ').' : 'Der Ersatz hat zu wenig gespielt.'); w += 6; }
+  if (q && P.alter(q.i) >= 32) { g.push('Er ist schon ' + P.alter(q.i) + '.'); w += 6; } return { x, g, w, art };
 }
+const tkSchwach = e => e.elf.map(x => tkMangel(e, x)).filter(z => z.g.length && z.w >= 12).sort((a, b) => b.w - a.w).slice(0, 4);
 /* Wo Statistik und Attribute auseinandergehen: genau dort findet Moneyball Spieler, die andere übersehen */
 function tkStreit(e) {
   if (experte()) return null; const P = App.paket, l = []; for (const i of e.alle) { const s = TK_PLAETZE.filter(s => tkKannPlatz(i, s)).map(s => tkSpieler(i, s, s.s === 'L' ? e.L : e.R, 'beides')).filter(q => q.st && !q.st.wenig && q.at).sort((a, b) => b.w - a.w)[0]; if (s) l.push({ i, q: s, d: s.st.rang - s.at.rang }); }
@@ -150,7 +148,7 @@ function tkSuche(x) {
 }
 const TK_WAS = { statistik: 'Wer spielt, entscheidet nur die Statistik dieser Saison.', beides: 'Statistik und Attribute zählen zusammen. Je mehr einer gespielt hat, desto mehr zählt seine Statistik.', attribute: 'Wer spielt, entscheiden nur die Attribute.' };
 
-const taktikAnsicht = () => [segment([['elf', 'Aufstellung'], ['spiel', 'Spielweise']], TK.teil, v => { TK.teil = v; zeichne(); }, 'Taktik')].concat(TK.teil === 'spiel' ? spielweiseAnsicht() : aufstellungAnsicht());
+const taktikAnsicht = () => [segment([['elf', 'Aufstellung'], ['spiel', 'Spielweise'], ['neu', 'Passende Spieler']], TK.teil, v => { TK.teil = v; zeichne(); }, 'Taktik')].concat(TK.teil === 'spiel' ? spielweiseAnsicht() : TK.teil === 'neu' ? passendeAnsicht() : aufstellungAnsicht());
 function aufstellungAnsicht() {
   const P = App.paket, T = taktik(), e = tkElf(), ex = experte(), da = e.elf.filter(x => x.q), schwach = tkSchwach(e); if (!TK_PLATZ[TK.wahl]) TK.wahl = schwach.length ? schwach[0].x.s.k : 'ST'; const wahl = e.elf.find(x => x.s.k === TK.wahl), geaendert = Object.keys(T.fest).length + Object.keys(T.mit).length + Object.keys(T.ohne).length + T.aus.length;
   const schalter = (id, an, text, tun) => h('label', { class: 'schalter' }, h('input', { type: 'checkbox', id, checked: an, onchange: x => tun(x.target.checked) }), h('span', null, text)), zweite = meineZeilen().filter(tkUnten).length, ohneZahl = da.filter(x => x.q.w == null).length;
@@ -181,7 +179,7 @@ function tkRechnung(q) {
 }
 function tkStatTabelle(q) {
   const F = tkStatFeld(q.s.g), G = F.G, i = G.idx.get(q.st.p), r = ROLLEN[q.s.g].find(r => r.n === q.st.rolle), l = Object.entries(r.s).sort((a, b) => b[1] - a[1]);
-  return h('div', null, h('p', { class: 'klein leise' }, 'Verglichen mit ' + zahl(q.st.von) + ' ' + GRUPPE_PLURAL[q.s.g] + ' ab ' + REF_MINUTEN + ' Minuten. Am stärksten sind seine Zahlen als ' + q.st.rolle + '. Wenige Spiele werden mit dem Schnitt der Position aufgefüllt, schwächere Ligen zählen weniger.'),
+  return h('div', null, h('p', { class: 'klein leise' }, 'Verglichen mit ' + zahl(q.st.von) + ' Spielern auf dieser Position ab ' + REF_MINUTEN + ' Minuten. Am stärksten sind seine Zahlen als ' + q.st.rolle + '. Wenige Spiele werden mit dem Schnitt der Position aufgefüllt, schwächere Ligen zählen weniger.'),
     tabelle(['Wert', { t: 'Gemessen', z: 1 }, { t: 'Rang', z: 1 }, { t: 'Gewicht', z: 1 }], l.map(([k, w]) => { const z = G.stat[k], n = FELD[k].typ === 'prozent' ? 0 : 2; return z && !isNaN(z.roh[i]) ? [FELD[k].name + (FELD[k].neg ? ' (weniger ist besser)' : ''), komma(z.roh[i], n) + (n ? '' : ' %'), zahl(z.pct[i]), w] : [FELD[k].name, 'fehlt', '', w]; })));
 }
 function tkAttrTabelle(q) {
@@ -189,7 +187,7 @@ function tkAttrTabelle(q) {
   return h('div', null, h('p', { class: 'klein leise' }, q.mit.n + ' ' + komma(Scout.eignung(q.i, q.mit), 1) + ' von 20, ' + q.ohne.n + ' ' + komma(Scout.eignung(q.i, q.ohne), 1) + ' von 20. Der Schnitt daraus wird mit ' + zahl(q.at.von) + ' Spielern verglichen, die auf dieser Position spielen.'), tabelle(['Attribut', { t: 'Wert', z: 1 }, { t: 'Gewicht mit Ball', z: 1 }, { t: 'Gewicht ohne Ball', z: 1 }], l.map(([k, a, b]) => [FELD[k].name, P.attr(q.i, k) == null ? 'fehlt' : P.attr(q.i, k), a || '–', b || '–'])));
 }
 function tkSchwachTeil(e, l) {
-  return h('section', { class: 'blatt', id: 'tkschwach' }, h('h3', null, l.length ? 'Hier solltest du dich verstärken' : 'Keine klare Schwachstelle'), l.length ? h('ul', { class: 'tkliste' }, l.map(({ x, g }) => h('li', null, h('div', null, h('strong', null, x.s.n + (x.q ? ': ' + App.paket.name[x.q.i] : '')), h('p', { class: 'leise' }, g.join(' '))), knopf('Spieler suchen', () => tkSuche(x), 'klein')))) : h('p', { class: 'leise' }, 'Kein Platz fällt deutlich ab, und überall gibt es brauchbaren Ersatz.'));
+  return h('section', { class: 'blatt', id: 'tkschwach' }, h('h3', null, l.length ? 'Hier solltest du dich verstärken' : 'Keine klare Schwachstelle'), l.length ? h('ul', { class: 'tkliste' }, l.map(({ x, g }) => h('li', null, h('div', null, h('strong', null, x.s.n + (x.q ? ': ' + App.paket.name[x.q.i] : '')), h('p', { class: 'leise' }, g.join(' '))), knopf('Passende Spieler', () => psZeige(x.s.k), 'klein')))) : h('p', { class: 'leise' }, 'Kein Platz fällt deutlich ab, und überall gibt es brauchbaren Ersatz.'));
 }
 function tkBalanceTeil(e) {
   const l = tkBalance(e), schlecht = l.filter(b => !b.gut).length; return h('section', { class: 'blatt', id: 'tkbalance' }, h('h3', null, schlecht ? 'Deine Rollen passen noch nicht ganz zusammen' : 'So ergänzen sich die Rollen'), h('ul', { class: 'tkliste' }, l.map(b => h('li', null, zeichen(b.gut ? 'ja' : 'warn', b.gut ? 'var(--gut)' : 'var(--mittel)'), h('div', null, h('strong', null, b.titel), h('p', { class: 'leise' }, b.text))))));

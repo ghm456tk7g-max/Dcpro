@@ -71,21 +71,32 @@ const swArt = w => w.replace(/^(viel|sehr)_/, '');   /* „Viel enger“ zählt 
 const SW_MAX = 6, SW_ANTEIL = { statistik: .7, beides: .5, attribute: 0 }, SW_AB = 900;   /* SW_MAX: so viele Anweisungen höchstens ändern. SW_AB: wenige Minuten ziehen den Rang zur Mitte, wie beim Saisonabschluss */
 
 /* ---------- Stärken ---------- */
+/* Zahlen aus einer schwächeren Liga zählen weniger, wie bei der Leistung im Modell. In der eigenen Liga bleibt alles, wie es ist */
+function swWert(k, i) {
+  const P = App.paket, K = App.K, v = Scout.werte(k)[i], f = Scout.feld(k), lig = f.stat && FELD[k] ? FELD[k].lig || 0 : 0, nr = P.S.liga[i]; if (isNaN(v) || !lig || !meineLigaNr() || nr === meineLigaNr() || !K || !(K.ligaF > 0)) return v;
+  if (swWert.K !== K) { swWert.K = K; swWert.m = new Map(); } let x = swWert.m.get(nr); if (x === undefined) swWert.m.set(nr, x = ligaFaktor(P.liga(i), App.E).f); const q = (1 - lig * (1 - x)) / (1 - lig * (1 - K.ligaF)); return f.neg ? v / q : v * q;
+}
 /* Rang eines Werts unter allen auf der Position g in der eigenen Liga, sonst weltweit */
-function swRang(k, i, g) { const v = Scout.werte(k)[i]; if (isNaN(v)) return null; const nr = GRUPPEN.indexOf(g); let s = Scout.vergleich(k, nr, meineLigaNr()); if (s.length < 20) s = Scout.vergleich(k, nr); if (s.length < 8) return null; const r = rangAnteil(s, v); return 100 * (Scout.feld(k).neg ? 1 - r : r); }
+function swRang(k, i, g) { const v = swWert(k, i); if (isNaN(v)) return null; const nr = GRUPPEN.indexOf(g); let s = Scout.vergleich(k, nr, meineLigaNr()); if (s.length < 20) s = Scout.vergleich(k, nr); if (s.length < 8) return null; const r = rangAnteil(s, v); return 100 * (Scout.feld(k).neg ? 1 - r : r); }
 /* Ein Spieler in einer Stärke: { w, st, at, aS } oder null, wenn alle Daten fehlen */
 function swSpieler(i, g, q, basis) {
   const P = App.paket, m = l => { l = l.filter(v => v != null); return l.length ? schnitt(l) : null; }, min = P.S.min[i]; if (q.l) { const w = swRang(q.l, i, g); return w == null ? null : { w, st: null, at: null, aS: 0 }; }
   let st = min >= REF_MINUTEN && basis !== 'attribute' ? m(q.s.map(k => swRang(k, i, g))) : null; if (st != null) st = 50 + (st - 50) * min / (min + SW_AB); const at = experte() ? null : m(q.a.map(k => swRang(k, i, g))); if (st == null && at == null) return null;
   const aS = st == null ? 0 : at == null ? 1 : SW_ANTEIL[basis] * (q.sa || 1); return { w: (aS ? aS * st : 0) + (aS < 1 ? (1 - aS) * at : 0), st, at, aS };
 }
+/* So stark sind die anderen Vereine der Liga darin. Ändert sich nur mit neuen Daten */
+function swVereine(q, basis) {
+  const P = App.paket, K = App.K, L = ligaElf(), M = swVereine; if (M.P !== P || M.K !== K || M.L !== L) { M.P = P; M.K = K; M.L = L; M.m = new Map(); } const k = q.n + basis + experte(); let v = M.m.get(k); if (v) return v; v = [];
+  if (L && !q.ol) for (const [verein, elf] of L.e) if (verein !== L.ich) { const w = elf.filter(i => q.gr.includes(GRUPPEN[P.haupt[i]])).map(i => swSpieler(i, GRUPPEN[P.haupt[i]], q, basis)).filter(Boolean); if (w.length) v.push(schnitt(w.map(z => z.w))); }
+  M.m.set(k, v = Float64Array.from(v).sort()); return v;
+}
 /* p: 0 bis 100. Mit Liga der Platz unter den Vereinen, sonst der Schnitt der Spieler. Der ist gespreizt, weil Schnitte aus mehreren Spielern eng beieinander liegen */
 function swStaerken(e) {
-  const L = ligaElf(), S = {};
+  const S = {};
   for (const [k, q] of Object.entries(SW_STAERKEN)) {
     const l = e.elf.filter(x => x.q && q.pl.includes(x.s.k)).map(x => ({ x, i: x.q.i, g: x.s.g, r: swSpieler(x.q.i, x.s.g, q, e.basis) })), da = l.filter(z => z.r), wert = da.length ? schnitt(da.map(z => z.r.w)) : null, A = S[k] = { k, q, n: q.n, l, wert, p: null, platz: null, von: null }; if (wert == null || 2 * da.length < l.length) continue;
-    const v = []; if (L && !q.ol) for (const [verein, elf] of L.e) if (verein !== L.ich) { const w = elf.filter(i => q.gr.includes(GRUPPEN[App.paket.haupt[i]])).map(i => swSpieler(i, GRUPPEN[App.paket.haupt[i]], q, e.basis)).filter(Boolean); if (w.length) v.push(schnitt(w.map(z => z.w))); }
-    if (v.length >= 5) { A.p = 100 * rangAnteil(Float64Array.from(v).sort(), wert); A.platz = 1 + v.filter(w => w > wert + 1e-9).length; A.von = v.length + 1; } else A.p = klemme(50 + (wert - 50) * Math.min(2, Math.sqrt(da.length)), 0, 100);
+    const v = swVereine(q, e.basis);
+    if (v.length >= 5) { A.p = 100 * rangAnteil(v, wert); A.platz = 1 + v.filter(w => w > wert + 1e-9).length; A.von = v.length + 1; } else A.p = klemme(50 + (wert - 50) * Math.min(2, Math.sqrt(da.length)), 0, 100);
   }
   return S;
 }
@@ -176,8 +187,8 @@ function swPasst(S, V) {
 }
 /* Ausgang ist, was im Spiel steht, sonst die neutrale Stellung. Dann gilt: eigene Wahl, sonst der Stil, sonst der Vorschlag.
    Was schon steht und ordentlich passt, bleibt. Mehr als sechs Änderungen auf einmal schlägt ScoutIQ nicht vor, die übrigen stehen als Möglichkeit dabei */
-function swRechne(probe) {   /* probe: Stärken für die Prüfung */
-  const T = taktik(), e = tkElf(), S = probe || swStaerken(e), V = swVorschlag(e, S), nein = swPasst(S, V), stil = T.stil === 'huerzeler' ? SW_HUERZELER : {}, da = Object.keys(T.ist).length > 0;
+function swRechne(probe, wunsch) {   /* probe: Stärken für die Prüfung, wunsch: anderer Stil als der gewählte */
+  const T = taktik(), e = tkElf(), S = probe || swStaerken(e), V = swVorschlag(e, S), nein = swPasst(S, V), stil = (wunsch || T.stil) === 'huerzeler' ? SW_HUERZELER : {}, da = Object.keys(T.ist).length > 0;
   const l = SW_ANWEISUNGEN.map(a => {
     const k = a.k, v = V[k], ist = T.ist[k] || null, eigen = T.spiel[k] || null, ziel = stil[k] || null, basis = ist || a.norm, z = { a, v, ist, eigen, ziel, basis, w: basis, auch: null, spaeter: null, streit: '', muss: false, t: v.t, nein: ist ? nein(k, ist) : '' };
     if (eigen) z.w = eigen; else if (ziel) z.w = swArt(basis) === ziel ? basis : ziel; else if (!ist) z.w = v.w; else if (v.w !== ist) {
@@ -252,7 +263,7 @@ function spielweiseAnsicht() {
     zeigen.length ? h('div', { class: 'tkzwei' }, SW_PHASE.map(([ph, n]) => { const l = zeigen.filter(z => z.a.ph === ph); return l.length ? h('div', null, h('h4', null, n), h('div', { class: 'swliste' }, l.map(z => swZeile(R, z)))) : null; })) : null,
     spaeter.length ? swKlappe(R, 'Danach lohnt sich noch', spaeter, 'swspaeter') : null,
     rest.length ? swKlappe(R, da ? 'Das kann so bleiben' : 'Alles andere auf Standard lassen', rest, 'swrest') : null),
-  H ? swLueckenTeil(R) : null, swStaerkenTeil(R, L), swErklaerung(L)];
+  H ? swLueckenTeil(R) : h('section', { class: 'blatt', id: 'swneue' }, h('div', { class: 'kopfzeile' }, h('div', null, h('h3', null, 'Wer passt dazu?'), h('p', { class: 'leise' }, 'Spieler, die dich verstärken, zur Spielweise passen und ins Budget passen.')), knopf('Passende Spieler', () => psZeige(null, 'rat'), 'klein'))), swStaerkenTeil(R, L), swErklaerung(L)];
 }
 function swKlappe(R, titel, zeilen, id) {
   const d = klappe(titel, zeilen.length + (zeilen.length === 1 ? ' Anweisung' : ' Anweisungen'), () => h('div', { class: 'tkzwei' }, SW_PHASE.map(([ph, n]) => { const l = zeilen.filter(z => z.a.ph === ph); return l.length ? h('div', null, swGruppen(l.map(z => z.a)).map(([g, as]) => [h('h4', null, swGruppe(n, as[0])), h('div', { class: 'swliste' }, as.map(a => swZeile(R, l.find(z => z.a === a))))])) : null; }))); d.id = id; return d;
@@ -281,7 +292,7 @@ function swZeile(R, z) {
 function swLueckenTeil(R) {
   const P = App.paket, l = swLuecken(R), was = { vorne: 'presst zu wenig', mitte: 'presst zu wenig', abwehr: 'zu langsam für die hohe Linie', aufbau: 'unsicher im Aufbau' };
   return h('section', { class: 'blatt', id: 'swluecken' }, h('h3', null, l.length ? 'Wer dafür noch nicht passt' : 'Deine Elf passt zu diesem Stil'), h('p', { class: 'leise' }, l.length ? 'Diese Spieler liegen dabei klar unter der Mitte deiner Liga. Rang 50 ist die Mitte.' : 'Keiner aus der Elf fällt beim Pressing, beim Tempo in der Abwehr oder im Aufbau deutlich ab.'),
-    l.length ? h('ul', { class: 'tkliste' }, l.map(z => h('li', null, h('div', null, h('strong', null, P.name[z.i] + ' (' + z.x.s.kurz + '): ' + was[z.k]), h('p', { class: 'leise' }, SW_STAERKEN[z.k].n + ': Rang ' + zahl(z.r.w) + '.' + (z.besser ? ' In deinem Kader besser: ' + P.name[z.besser.i] + ' mit Rang ' + zahl(z.besser.r.w) + '. ' : ' Im Kader hast du dafür keinen Besseren.'), z.besser ? h('button', { type: 'button', class: 'textknopf', onclick: () => tkSetze(z.x.s.k, P.id(z.besser.i)) }, 'Einsetzen') : null)), knopf('Spieler suchen', () => swSuche(z), 'klein')))) : null);
+    l.length ? h('ul', { class: 'tkliste' }, l.map(z => h('li', null, h('div', null, h('strong', null, P.name[z.i] + ' (' + z.x.s.kurz + '): ' + was[z.k]), h('p', { class: 'leise' }, SW_STAERKEN[z.k].n + ': Rang ' + zahl(z.r.w) + '.' + (z.besser ? ' In deinem Kader besser: ' + P.name[z.besser.i] + ' mit Rang ' + zahl(z.besser.r.w) + '. ' : ' Im Kader hast du dafür keinen Besseren.'), z.besser ? h('button', { type: 'button', class: 'textknopf', onclick: () => tkSetze(z.x.s.k, P.id(z.besser.i)) }, 'Einsetzen') : null)), knopf('Passende Spieler', () => psZeige(z.x.s.k, 'huerzeler'), 'klein')))) : null);
 }
 function swStaerkenTeil(R, L) {
   const l = Object.values(R.S).filter(A => A.p != null).sort((a, b) => b.p - a.p); return h('section', { class: 'blatt', id: 'swstaerken' }, h('h3', null, 'Stärken deiner Elf'), h('p', { class: 'leise' }, L ? 'Verglichen mit ' + (L.e.size - 1) + ' Vereinen: ' + App.paket.meineLiga() + '. Der Strich ist die Mitte der Liga.' : 'Für einen Vergleich mit deiner Liga sind zu wenige Vereine geladen. Verglichen wird mit einzelnen Spielern.'),

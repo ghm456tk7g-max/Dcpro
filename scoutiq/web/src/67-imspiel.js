@@ -25,10 +25,10 @@ function isZeile(i, kader, ex) {
   else if (x.k && x.u) l.push(isZahl(x.k.preis), x.k.frei ? '' : isZahl(x.k.maxGebot), isZahl(x.k.erwartet), x.ds.stufe, x.u.urteil, x.u.nurPreis ? 'Mit einem niedrigeren Gebot lohnt er sich.' : '', isGrund(gruende(App.K, q, x.k, x.u).map(g => [g.gut ? 'ja' : 'nein', g.text])));
   return l.join('\t');
 }
-/* In Häppchen, damit die Seite dabei flüssig bleibt. Kommt ein neuer Stand dazwischen, hört es auf */
+/* In Häppchen, damit die Seite dabei flüssig bleibt. Kommt ein neuer Stand oder eine neue Rechnung dazwischen, hört es auf */
 async function isSpieler(ich) {
   const P = App.paket, K = App.K, kader = isKader(), ex = experte(), t = ['ScoutIQ-Spieler 1\t' + P.datum, IS_SPALTEN.join('\t')]; let ab = performance.now();
-  for (let i = 0; i < P.n; i++) { if (P.name[i]) t.push(isZeile(i, kader, ex)); if ((i & 127) === 0 && performance.now() - ab > 24) { await warteMs(0); if (IS.laeuft !== ich || App.paket !== P || App.K !== K) return null; ab = performance.now(); } }
+  for (let i = 0; i < P.n; i++) { if (P.name[i]) t.push(isZeile(i, kader, ex)); if ((i & 127) === 0 && performance.now() - ab > 24) { await warteMs(0); if (IS.laeuft !== ich || App.laeuft || App.paket !== P || App.K !== K) return null; ab = performance.now(); } }
   return t.join('\n') + '\n';
 }
 const isPreis = k => k.preis === 0 ? 'frei' : geld(k.preis);
@@ -52,7 +52,8 @@ function isNeu(alles) { if (!App.P || !App.P.imspiel) return; IS.alles = IS.alle
 async function isSchreib() {
   if (!App.paket || App.laeuft || App.laden.an || !App.K) { if (App.paket) IS.uhr = setTimeout(isSchreib, 1000); return; } if (IS.laeuft) { IS.offen = true; if (IS.alles) IS.laeuft = null; IS.uhr = setTimeout(isSchreib, 300); return; }
   const ich = IS.laeuft = {}, alles = IS.alles; IS.alles = false; let ok = false;
-  try { if (alles) { const s = await isSpieler(ich); if (s) { await dienst('PUT', 'imspiel/spieler', s); ok = true; } } else ok = true; if (ok && App.paket && App.K) await dienst('PUT', 'imspiel/listen', isListen()); IS.fertig = App.paket ? App.paket.datum : null; }
+  try { if (alles) { const s = await isSpieler(ich); if (s) { await dienst('PUT', 'imspiel/spieler', s); ok = true; } } else ok = true; if (App.laeuft) ok = false;   /* rechnet gerade neu: die Werte sind halb fertig, danach noch einmal */
+    if (ok && App.paket && App.K) await dienst('PUT', 'imspiel/listen', isListen()); IS.fertig = App.paket ? App.paket.datum : null; }
   catch (e) { console.warn('Auszug für das Spiel:', e.message); ok = true; }
   if (IS.laeuft === ich) IS.laeuft = null; if (!ok) isNeu(true); else if (App.ansicht === 'daten') isBlattNeu();
 }
