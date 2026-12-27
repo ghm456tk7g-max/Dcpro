@@ -2,7 +2,7 @@
 const { lauf, daten } = require('./hilf.js'), fs = require('fs'), path = require('path');
 /* Dieselben Sonderfälle wie in attrappe.go: jeder 37. ist von einem anderen Verein geliehen, manche spielen in der U19 */
 const roh = n => { const d = daten(n), l = d.spieler, M = new Map(); l.forEach((s, i) => { let b = s.leihe || ''; if (i % 37 === 20 && s.verein) { b = l[i * 7 % l.length].verein; if (b === s.verein) b = ''; } M.set(s.uid, { uid: s.uid, name: s.name, hier: s.verein, gehoert: b || s.verein, wert: s.wert, vertrag: s.vertrag || '', team: i % 29 === 13 ? 'U19' : '', liga: s.liga }); }); return M; };
-lauf('welt', 8762, { frist: 8000 }, async H => {
+lauf('welt', 8779, { frist: 8000 }, async H => {
   const { pr, gleich } = H, s = await H.seite(), ab = () => s.waitForTimeout(150), haupt = () => H.text(s, '#haupt'); await H.lade(s);
   await H.klick(s, 'nachrichten'); pr('Beim ersten Stand ein klarer Hinweis', /ab dem zweiten Laden/.test(await haupt())); await H.klick(s, 'buch', 'Chronik'); pr('Chronik beginnt', /Deine Chronik beginnt am 1\.7\.2026/.test(await haupt()) && !/Was wurde aus/.test(await haupt())); await H.klick(s, 'start'); H.spiel('neu'); await H.lade(s);
   /* ---------- Neuigkeiten gegen die Rohdaten ---------- */

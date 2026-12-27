@@ -79,7 +79,7 @@ const bild = (d, gr) => sv('svg', { width: gr || 20, height: gr || 20, viewBox: 
 function zeichneSeite() {
   const s = leere($id('seite')), k = karriere(), neu = { kaufen: App.K && !App.K.leer ? merkNeu() : 0, scout: App.suchen.reduce((a, q) => a + (q.neu || 0), 0), talente: App.K && !App.laeuft && App.zeitDa ? neueTalente() : 0, nachrichten: neueNachrichten() };
   const eintrag = ([v, t, d]) => h('button', { type: 'button', 'data-b': v, 'aria-current': App.ansicht === v ? 'page' : null, onclick: () => gehe(v) }, bild(d), h('span', null, t), neu[v] ? h('em', { title: v === 'scout' ? 'Neue Treffer in deinen Suchen' : v === 'talente' ? 'Neue Wunderkinder und große Talente' : v === 'nachrichten' ? 'Wechsel und neue Verträge deiner Spieler' : 'Meldungen auf deiner Merkliste' }, neu[v]) : null);
-  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.12')),
+  fuege(s, [h('div', { class: 'marke' }, h('strong', null, 'Scout', h('span', null, 'IQ')), h('small', null, '2.13')),
     k ? h('button', { type: 'button', class: 'karriere', id: 'karriereknopf', title: 'Spielstand wechseln', onclick: karrierenDialog }, h('b', null, k.verein || k.name), h('small', null, k.datum ? datumText(k.datum) : 'noch nichts geladen'), sv('svg', { width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true' }, sv('path', { d: 'M3 4.500L6 7.500l3-3', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8 }))) : null,
     h('nav', { 'aria-label': 'Bereiche' }, BEREICHE.slice(0, 10).filter(b => b[0] !== 'talente' || !experte()).map(eintrag)), h('nav', { class: 'unten', 'aria-label': 'Programm' }, BEREICHE.slice(10).map(eintrag))]);
 }
@@ -122,8 +122,8 @@ async function uhr() { try { if ((!document.hidden || App.P.selbst > 0) && !App.
 function reiter(liste, wert, tun, name) { return h('div', { class: 'reiter', role: 'tablist', 'aria-label': name }, liste.map(([v, t, n]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(v === wert), onclick: () => tun(v) }, t, n ? h('em', null, n) : null))); }
 function bereichKaufen() {
   const U = App.kauf; if (App.K.leer || !App.K.markt.length) return ohneDaten();
-  return [reiter([['liste', 'Rangliste'], ['schnaeppchen', 'Schnäppchen'], ['plan', 'Einkaufsplaner'], ['position', 'Bester für die Position'], ['frei', 'Ablösefrei'], ['ligen', 'Ligen-Vergleich'], ['preise', 'Marktpreise'], ['merk', 'Merkliste', merkNeu()]], U.sub, v => { U.sub = v; zeichne(); }, 'Kaufen'),
-    { liste: rangliste, schnaeppchen: schnaeppchenAnsicht, plan: planerAnsicht, merk: merkListe, position: besterPosition, frei: freiRadar, ligen: ligenAnsicht, preise: marktpreisAnsicht }[U.sub]()];
+  return [reiter([['liste', 'Rangliste'], ['moneyball', 'Moneyball'], ['schnaeppchen', 'Schnäppchen'], ['plan', 'Einkaufsplaner'], ['position', 'Bester für die Position'], ['frei', 'Ablösefrei'], ['ligen', 'Ligen-Vergleich'], ['preise', 'Marktpreise'], ['merk', 'Merkliste', merkNeu()]], U.sub, v => { U.sub = v; zeichne(); }, 'Kaufen'),
+    { liste: rangliste, moneyball: moneyballAnsicht, schnaeppchen: schnaeppchenAnsicht, plan: planerAnsicht, merk: merkListe, position: besterPosition, frei: freiRadar, ligen: ligenAnsicht, preise: marktpreisAnsicht }[U.sub]()];
 }
 function bereichVerkaufen() {
   const V = App.verkauf; if (!App.K.eigene.length) return ohneKader(); if (V.sub === 'plan') V.sub = 'status';

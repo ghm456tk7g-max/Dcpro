@@ -1,6 +1,6 @@
 /* Talente, Traumelf, Schnäppchen, Suche in Worten und Spielerkarte in vier Breiten, hell und dunkel */
 const { lauf } = require('./hilf.js');
-lauf('talentbreiten', 8761, { frist: 9000 }, async H => {
+lauf('talentbreiten', 8778, { frist: 9000 }, async H => {
   const { pr } = H, a = await H.seite(); await H.lade(a); H.spiel('neu'); await H.lade(a); await a.close();
   await Promise.all([[1440, 900, ''], [1100, 800, 'dunkel'], [820, 1100, ''], [390, 844, 'dunkel'], [360, 740, '']].map(async ([w, h, farbe]) => {
     const s = await H.seite({ viewport: { width: w, height: h }, colorScheme: farbe ? 'dark' : 'light' }); await H.ruhe(s); await s.evaluate(f => { App.P.hell = f || 'hell'; setzeHell(); }, farbe); const seg = t => s.click('main .segment >> text="' + t + '"');

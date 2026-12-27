@@ -24,13 +24,13 @@ function waehleView(k) {
   SU.satz = k; SU.sicht = 'tabelle'; SU.auf = false; SU.sort = { k: v.sort[0], r: v.sort[1] }; Scout.alles = true; if (App.ansicht === 'scout') zeichne(); else gehe('scout');
 }
 function viewLeiste() {
-  const e = h('div', { class: 'views', role: 'group', 'aria-label': 'Views' }, h('span', null, 'Views'), Object.entries(VIEWS).map(([k, v]) => h('button', { type: 'button', 'data-view': k, 'aria-pressed': String(SU.satz === k && SU.sicht === 'tabelle'), title: v.was, onclick: () => waehleView(k) }, v.n.replace('MB ', ''))));
+  const e = h('div', { class: 'views', role: 'group', 'aria-label': 'Moneyball-Views' }, h('span', null, 'Moneyball'), Object.entries(VIEWS).map(([k, v]) => h('button', { type: 'button', 'data-view': k, 'aria-pressed': String(SU.satz === k && SU.sicht === 'tabelle'), title: v.was, onclick: () => waehleView(k) }, v.n.replace('MB ', ''))));
   requestAnimationFrame(() => { const a = e.querySelector('[aria-pressed=true]'); if (a && e.scrollWidth > e.clientWidth) e.scrollLeft = a.offsetLeft - e.offsetLeft - 60; }); return e;
 }
 /* Auswahl der Spalten: Views zuerst, dann die übrigen Sätze */
 function satzWahl(tun) {
   const o = ([k, v]) => h('option', { value: k, selected: k === SU.satz }, v[0]), l = Object.entries(SPALTEN).filter(([k]) => !experte() || !ATTR_SAETZE.has(k));
-  return h('select', { id: 'ssatz', onchange: e => tun(e.target.value) }, h('optgroup', { label: 'Spalten' }, l.filter(e => !VIEWS[e[0]]).map(o)), h('optgroup', { label: 'Views' }, l.filter(e => VIEWS[e[0]]).map(o)), h('option', { value: 'eigen', selected: SU.satz === 'eigen' }, 'Eigene Auswahl'));
+  return h('select', { id: 'ssatz', onchange: e => tun(e.target.value) }, h('optgroup', { label: 'Spalten' }, l.filter(e => !VIEWS[e[0]]).map(o)), h('optgroup', { label: 'Moneyball-Views' }, l.filter(e => VIEWS[e[0]]).map(o)), h('option', { value: 'eigen', selected: SU.satz === 'eigen' }, 'Eigene Auswahl'));
 }
 
 /* ---------- MB Kader: die eigene Mannschaft als Tabelle ---------- */
