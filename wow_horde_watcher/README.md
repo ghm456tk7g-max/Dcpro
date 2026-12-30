@@ -1,14 +1,39 @@
-# WoW Classic: Horde-Wächter
+# WoW: Horde-Wächter
 
-Wartet im Charakterbildschirm, bis die Fraktionssperre der Horde aufgehoben ist, erstellt dann
-einen Charakter und spielt einen Warnton ab. Läuft lokal unter Windows, als fertige
-`HordeWaechter.exe` ohne weitere Installation oder als Python-Skript (ab Python 3.11).
+Gibt Bescheid, sobald neue Horde-Charaktere auf einem PvP-Server wieder möglich sind. Läuft lokal
+unter Windows, als fertige `HordeWaechter.exe` ohne weitere Installation oder als Python-Skript (ab
+Python 3.11).
 
-> **Bann-Risiko:** Blizzards Endbenutzervertrag verbietet Software, die das Spiel automatisch
-> steuert. Das gilt auch für den Charakterbildschirm, und zufällige Pausen ändern daran nichts.
-> Mit „Überwachen, nur Alarm“ (`--notify-only`) sendet das Programm keine Klicks oder Tasten an das
-> Spiel. Es liest nur den Bildschirm und ruft dich, sobald die Horde frei ist. Den Charakter
-> erstellst du dann selbst.
+| | Wache für WoW Forever | Bildschirm-Überwachung |
+|---|---|---|
+| Für | „World of Warcraft: Forever“ | Realms, die den Horde-Button ausgrauen |
+| WoW muss laufen | nein | ja, mit offener Charaktererstellung |
+| Einrichtung | keine | Bild und Klickpunkte aufnehmen |
+| Erstellt den Charakter | nein | auf Wunsch |
+
+Für Forever eignet sich die Bildschirm-Überwachung nicht: Dort kommt die Sperre erst als Meldung
+(„This faction is currently unavailable on this ruleset due to population imbalance“), der Button
+würde als frei gelten.
+
+## Wache für WoW Forever
+
+Auf „Bescheid geben, wenn die Horde frei ist“ klicken oder `python horde_watcher.py --online`
+starten. Das Programm fragt alle 10 Sekunden den Stand bei
+[wowforeverhorde.com](https://wowforeverhorde.com) ab und spielt einen Warnton, solange die Horde frei
+ist. Es sendet nichts an das Spiel. Der PC muss an sein und bleibt solange wach, der Bildschirm darf
+ausgehen. Ohne Verbindung kommt nach fünf Minuten ein tiefer Fehlerton.
+
+- Die Seite ist ein Fan-Projekt und lebt von Meldungen der Spieler. Sie kann falsch oder zu spät
+  liegen. „Vielleicht frei“ heißt, dass erst ein Spieler Erfolg gemeldet hat.
+- Laut der Seite schließt sich die Hälfte der Zeitfenster auf EU PvP nach etwa drei Minuten. Halte
+  WoW aktuell und Rasse, Klasse und zwei Namen bereit.
+- Voreingestellt ist EU PvP. Andere Server, Abstand und Alarmstufe stehen in `config.toml` unter
+  `[online]`.
+
+> **Bann-Risiko beim automatischen Erstellen:** Blizzards Endbenutzervertrag verbietet Software, die
+> das Spiel automatisch steuert. Das gilt auch für den Charakterbildschirm, und zufällige Pausen
+> ändern daran nichts. Die Wache für Forever und „Nur Alarm“ (`--notify-only`) senden keine Klicks
+> oder Tasten an das Spiel.
 
 ## HordeWaechter.exe
 
@@ -16,23 +41,22 @@ Die `.exe` wird bei jeder Änderung automatisch von GitHub Actions auf Windows g
 nachgebautes Spielfenster getestet: **Actions → „Build HordeWaechter EXE“ → neuester Lauf →
 Artifact „HordeWaechter“** (ZIP mit der `.exe`).
 
-1. `HordeWaechter.exe` in einen eigenen Ordner legen und starten. Windows SmartScreen: „Weitere
-   Informationen“ → „Trotzdem ausführen“ (die EXE ist nicht signiert).
-2. Im Fenster links von oben nach unten einrichten, dann rechts starten. Die Hinweise unter
-   „Einrichten“ gelten genauso, statt der Befehle klickst du auf die Knöpfe.
-
-Einstellungen und Bilder liegen im Ordner `HordeWaechter_Daten` neben der `.exe`.
-
-Verdeckt das Fenster beim Überwachen den Suchbereich oder einen Klickpunkt, minimiert es sich von
-selbst. PC und WoW müssen die ganze Zeit laufen, und der Bildschirm darf nicht gesperrt sein.
+`HordeWaechter.exe` in einen eigenen Ordner legen und starten. Windows SmartScreen: „Weitere
+Informationen“ → „Trotzdem ausführen“ (die EXE ist nicht signiert). Einstellungen und Bilder liegen im
+Ordner `HordeWaechter_Daten` neben der `.exe`.
 
 | Knopf | Befehl im Skript |
 |---|---|
+| Bescheid geben, wenn die Horde frei ist | `--online` |
 | Aufnehmen (neben einem Bild) | `--capture …` |
 | Klickpunkte aufnehmen | `--calibrate` |
 | Erkennung testen | `--check` |
-| Überwachen, nur Alarm | `--notify-only` |
-| Überwachen und erstellen | ohne Zusatz |
+| Nur Alarm | `--notify-only` |
+| Alarm und erstellen | ohne Zusatz |
+
+Alles Weitere betrifft nur die Bildschirm-Überwachung. Dabei müssen PC und WoW die ganze Zeit
+laufen, und der Bildschirm darf nicht gesperrt sein. Verdeckt das Fenster den Suchbereich oder einen
+Klickpunkt, minimiert es sich von selbst.
 
 ## Einrichten
 

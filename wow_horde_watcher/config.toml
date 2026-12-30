@@ -3,6 +3,16 @@
 # [0, 0] bedeutet "nicht gesetzt". Am einfachsten füllst du sie im Programm mit
 # "Klickpunkte aufnehmen" oder mit: python horde_watcher.py --calibrate
 
+[online]
+# Fragt eine Fan-Seite nach der Horde-Sperre in WoW Forever. WoW muss dafür nicht laufen.
+# Daten von https://wowforeverhorde.com, kostenlos nutzbar bei Nennung der Seite.
+url = "https://wowforeverhorde.com/api/status/summary"
+ruleset = "eu-pvp"             # eu-pvp, eu-rppvp, us-pvp oder us-rppvp
+# maybe = ein Spieler meldet Erfolg, open = mehrere haben es bestätigt.
+# Nur ["open"] gibt weniger Fehlalarme, kommt aber etwa eine halbe Minute später.
+alert_on = ["maybe", "open"]
+interval = 10                  # Sekunden zwischen zwei Abfragen, die Seite erlaubt mindestens 5
+
 [character]
 # Wunschnamen in dieser Reihenfolge, 2 bis 12 Buchstaben, nur a-z (keine Umlaute).
 # Beispiel: names = ["Erstwunsch", "Zweitwunsch"]

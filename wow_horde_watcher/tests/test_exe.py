@@ -2,8 +2,8 @@
 
     python test_exe.py HordeWaechter.exe bilder/
 
-Prüft Erststart, Kalibrierung, reinen Alarm und automatisches Erstellen und legt
-Bildschirmfotos des Programms ab.
+Prüft Erststart, Kalibrierung, die Wache für Forever, reinen Alarm und automatisches
+Erstellen und legt Bildschirmfotos des Programms ab.
 """
 
 import ctypes
@@ -12,10 +12,12 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import tkinter as tk
 import tomllib
 from ctypes import wintypes
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from PIL import ImageGrab
@@ -141,6 +143,31 @@ class FakeGame:
             time.sleep(0.03)
 
 
+class FakeStatusPage:
+    """Nachbau der Statusseite, Zustand umschaltbar."""
+
+    def __init__(self):
+        page = self
+        self.state = "locked"
+        self.answered = []  # Zustände, die das Programm schon bekommen hat
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200 if page.state != "kaputt" else 503)
+                self.end_headers()
+                rulesets = [{"key": key, "state": state, "lastOpen": "2026-12-30T01:47:37.398Z"}
+                            for key, state in (("us-pvp", "locked"), ("eu-pvp", page.state))]
+                self.wfile.write(json.dumps({"stale": False, "rulesets": rulesets}).encode())
+                page.answered.append(page.state)
+
+            def log_message(self, *_args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{server.server_port}/"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
 # --- Testablauf ---
 
 
@@ -230,15 +257,37 @@ class Test:
         path = self.data / "config.toml"
         text = path.read_text(encoding="utf-8")
         for key, value in values.items():
-            text, count = re.subn(rf"(?m)^{key}\s*=\s*(\[[^\]]*\]|\d+)", f"{key} = {json.dumps(value)}", text)
+            text, count = re.subn(rf"(?m)^{key}\s*=\s*(\[[^\]]*\]|\d+|\"[^\"]*\")", f"{key} = {json.dumps(value)}", text)
             assert count == 1, key
         path.write_text(text, encoding="utf-8")
+
+    def watch_status_page(self):
+        """Die Wache läuft ohne Spiel und folgt der Statusseite."""
+        page = FakeStatusPage()
+        original = self.config()["online"]
+        self.set_config(url=page.url, interval=5)
+        app = self.launch_app("--online")
+        for state, shot in (("locked", "2_forever_gesperrt"), ("maybe", "3_forever_vielleicht"),
+                            ("open", "4_forever_offen"), ("kaputt", "8_keine_verbindung")):
+            page.state = state
+            self.wait(lambda: state in page.answered, f"Statusseite abgefragt: {state}")
+            time.sleep(1.5)
+            self.shoot(shot)
+        self.close_app(app)
+
+        # Einmal die echte Seite, nur als Bild: Ihr Ausfall soll den Build nicht aufhalten
+        self.set_config(url=original["url"], interval=original["interval"])
+        app = self.launch_app("--online")
+        time.sleep(5)
+        self.shoot("9_echte_statusseite")
+        self.close_app(app)
 
     def run(self):
         app = self.launch_app()
         self.wait(lambda: (self.data / "config.toml").exists(), "config.toml beim Erststart angelegt")
         self.shoot("1_erster_start")
         self.close_app(app)
+        self.watch_status_page()
 
         self.launch_game("refs").wait(30)
         (self.data / "images").mkdir(exist_ok=True)
@@ -252,7 +301,7 @@ class Test:
         time.sleep(0.5)
         self.press(0x77)  # F8
         self.wait(lambda: self.config()["points"]["horde_button"] == [x, y], "Klickpunkt mit F8 gespeichert")
-        self.shoot("2_klickpunkte_aufnehmen")
+        self.shoot("5_klickpunkte_aufnehmen")
         self.press(0x78)  # F9
         self.close_app(app)
 
@@ -264,10 +313,10 @@ class Test:
         self.wait(lambda: "bereit" in self.events(), "Spiel gestartet")
         app = self.launch_app("--notify-only")
         time.sleep(2)
-        self.shoot("3_horde_gesperrt")
+        self.shoot("6_bildschirm_gesperrt")
         (self.work / "frei").touch()
         time.sleep(4)
-        self.shoot("4_horde_frei")
+        self.shoot("7_bildschirm_frei")
         assert self.events() == ["bereit"], f"Nur Alarm darf nichts klicken: {self.events()}"
         print("ok: reiner Alarm ohne Eingaben", flush=True)
         self.close_app(app)
@@ -279,8 +328,8 @@ class Test:
         app = self.launch_app("--create")
         self.wait(lambda: "Name: Yazzy" in self.events(), "Charakter mit Ersatznamen erstellt", 60)
         time.sleep(4)
-        self.shoot("5_charakter_erstellt")
-        self.shoot("6_ganzer_bildschirm", whole_screen=True)
+        self.shoot("10_charakter_erstellt")
+        self.shoot("11_ganzer_bildschirm", whole_screen=True)
         assert self.events()[1:3] == ["back_button", "create_new_button"], self.events()
         assert f"Name: {TAKEN}" in self.events()
         self.close_app(app)

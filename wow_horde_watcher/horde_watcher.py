@@ -1,4 +1,8 @@
-"""Wartet in WoW Classic auf die Freigabe der Horde und erstellt dann einen Charakter.
+"""Meldet, wenn die Horde freigegeben ist, und erstellt auf Wunsch einen Charakter.
+
+    python horde_watcher.py --online                 WoW Forever: Alarm auch ohne laufendes Spiel
+
+Bildschirm-Überwachung für Realms, die den Horde-Button ausgrauen (nicht Forever):
 
     python horde_watcher.py --calibrate              Klickpunkte aufnehmen
     python horde_watcher.py --capture horde_active   Referenzbild aufnehmen
@@ -11,16 +15,19 @@ Abbruch jederzeit: Maus in die obere linke Ecke, F9 oder Strg+C.
 
 import argparse
 import ctypes
+import http.client
 import importlib
 import json
 import os
 import random
 import re
 import shutil
+import ssl
 import sys
 import threading
 import time
 import tomllib
+import urllib.request
 from ctypes import wintypes
 from datetime import datetime
 from pathlib import Path
@@ -43,6 +50,7 @@ user32.GetAncestor.restype = wintypes.HWND
 user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
 user32.keybd_event.argtypes = [wintypes.BYTE, wintypes.BYTE, wintypes.DWORD, ctypes.c_size_t]
 
+import certifi
 import cv2
 import numpy as np
 import pyautogui
@@ -102,6 +110,10 @@ class SetupError(Exception):
     """Konfiguration oder Referenzbilder sind unvollständig."""
 
 
+class OnlineError(Exception):
+    """Die Statusseite ist nicht erreichbar oder liefert nichts Brauchbares."""
+
+
 class StepError(Exception):
     """Ein Schritt im Spiel hat nicht geklappt."""
 
@@ -110,13 +122,18 @@ class StepError(Exception):
 
 
 def load_config():
+    """Liest die Einstellungen. Was in einer älteren config.toml fehlt, kommt aus der Vorlage."""
+    cfg = {}
     try:
-        # utf-8-sig, weil der Windows-Editor manchmal eine BOM voranstellt
-        return tomllib.loads(CONFIG_PATH.read_text(encoding="utf-8-sig"))
+        for path in (APP_DIR / "config.toml", CONFIG_PATH):
+            # utf-8-sig, weil der Windows-Editor manchmal eine BOM voranstellt
+            for section, values in tomllib.loads(path.read_text(encoding="utf-8-sig")).items():
+                cfg.setdefault(section, {}).update(values)
     except FileNotFoundError:
         raise SetupError(f"{CONFIG_PATH} fehlt.")
     except tomllib.TOMLDecodeError as err:
         raise SetupError(f"Schreibfehler in config.toml: {err}")
+    return cfg
 
 
 def save_value(key, values):
@@ -178,6 +195,9 @@ class ConsoleOutput:
     def state(self, state, score, color):
         self.status(f"Horde {state} (Form {score:.2f}, Farbe {color:.2f})")
 
+    def online(self, state, message):
+        self.status(message)
+
 
 out = ConsoleOutput()
 
@@ -186,15 +206,17 @@ def log(message):
     out.log(message)
 
 
+def play_tones(success=True):
+    for frequency, milliseconds in [(880, 150), (1175, 150), (1568, 300)] if success else [(400, 400), (300, 400)]:
+        try:
+            winsound.Beep(frequency, milliseconds)
+        except RuntimeError:  # kein Audiogerät
+            print("\a", end="", flush=True)
+
+
 def alarm(cfg, success=True):
-    tones = [(880, 150), (1175, 150), (1568, 300)] if success else [(400, 400), (300, 400)]
     for _ in range(cfg["control"]["alarm_repeats"]):
-        for frequency, milliseconds in tones:
-            check_abort(cfg)
-            try:
-                winsound.Beep(frequency, milliseconds)
-            except RuntimeError:  # kein Audiogerät
-                print("\a", end="", flush=True)
+        play_tones(success)
         pause(cfg, [0.3, 0.3])
 
 
@@ -494,6 +516,97 @@ def create_character(cfg, game):
     raise StepError("Alle Namen sind vergeben. Bitte selbst einen Namen eingeben.")
 
 
+# --- Statusseite für WoW Forever ---------------------------------------------------------
+
+RULESETS = {"eu-pvp": "EU PvP", "eu-rppvp": "EU RP-PvP", "us-pvp": "US PvP", "us-rppvp": "US RP-PvP"}
+OFFLINE = "offline"
+OFFLINE_ALARM = 300  # Sekunden ohne Verbindung, bis ein Fehlerton kommt
+
+
+def fetch_lock(settings):
+    """Holt den Stand für das eingestellte Regelwerk. Liefert (Zustand, zuletzt offen oder None)."""
+    context = ssl.create_default_context()
+    # Python kennt nur Zertifikate, die Windows schon einmal gebraucht hat
+    context.load_verify_locations(certifi.where())
+    request = urllib.request.Request(settings["url"], headers={"User-Agent": "HordeWaechter/1.0"})
+    try:
+        with urllib.request.urlopen(request, timeout=10, context=context) as response:
+            data = json.load(response)
+        states = {}
+        for ruleset in data["rulesets"]:
+            last_open = ruleset.get("lastOpen")
+            states[ruleset["key"]] = (ruleset["state"],
+                                      datetime.fromisoformat(last_open).astimezone() if last_open else None)
+        stale = data.get("stale")
+    except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError) as err:
+        raise OnlineError(f"Statusseite nicht erreichbar ({err})")
+    if stale:
+        raise OnlineError("Die Statusseite liefert gerade nur veraltete Daten")
+    if settings["ruleset"] not in states:
+        raise SetupError(f"ruleset '{settings['ruleset']}' gibt es nicht. Möglich: {', '.join(states)}")
+    return states[settings["ruleset"]]
+
+
+def describe_lock(state, last_open):
+    if state == "open":
+        return "Mehrere Spieler kommen rein. Erstelle jetzt in WoW deinen Charakter."
+    if state == "maybe":
+        return "Ein Spieler meldet Erfolg. Erstelle jetzt in WoW deinen Charakter."
+    if last_open:
+        day = "" if last_open.date() == datetime.now().date() else f"am {last_open:%d.%m.} "
+        return f"Zuletzt offen {day}um {last_open:%H:%M}."
+    return "Bisher nicht offen."
+
+
+def wait_for_stop(seconds):
+    """Wartet, bis die Zeit um ist oder Stopp gedrückt wird.
+
+    F9 und die Mausecke gelten hier nicht: Es wird nichts gesteuert, und beides kann beim
+    normalen Spielen vorkommen und würde die Wache unbemerkt beenden.
+    """
+    if stop_requested.wait(seconds):
+        raise Aborted("Stopp gedrückt")
+
+
+def watch_online(cfg):
+    """Fragt die Statusseite ab und schlägt Alarm, solange die Horde offen ist."""
+    settings = cfg["online"]
+    interval = max(5, settings["interval"])
+    name = RULESETS.get(settings["ruleset"], settings["ruleset"])
+    # PC wach halten, der Bildschirm darf ausgehen
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
+    log(f"Ich warte auf die Horde-Freigabe für {name}. WoW muss dafür nicht laufen.")
+    last_state = None
+    offline_since = None
+    warned = False
+    while True:
+        try:
+            state, last_open = fetch_lock(settings)
+        except OnlineError as err:
+            if last_state != OFFLINE:
+                log(str(err))
+                offline_since = time.monotonic()
+                warned = False
+            last_state = OFFLINE
+            out.online(OFFLINE, "Ich versuche es weiter.")
+            if not warned and time.monotonic() - offline_since >= OFFLINE_ALARM:
+                log("Seit fünf Minuten keine Daten. Internet prüfen.")
+                play_tones(success=False)
+                warned = True
+            wait_for_stop(interval)
+            continue
+        if state != last_state:
+            log({"open": f"Die Horde ist frei auf {name}!", "maybe": f"Die Horde ist vielleicht frei auf {name}!",
+                 "locked": f"Die Horde ist gesperrt auf {name}."}.get(state, f"{name}: {state}"))
+        last_state = state
+        out.online(state, describe_lock(state, last_open))
+        next_check = time.monotonic() + interval
+        while state in settings["alert_on"] and time.monotonic() < next_check:
+            play_tones()
+            wait_for_stop(0.3)
+        wait_for_stop(max(0, next_check - time.monotonic()))
+
+
 # --- Einrichtung ----------------------------------------------------------------------------
 
 
@@ -587,7 +700,9 @@ def run(mode, image=None):
     try:
         cfg = load_config()
         user32.GetAsyncKeyState(key_code(cfg["control"]["abort_key"]))  # alten Druck verwerfen
-        if mode == "calibrate":
+        if mode == "online":
+            watch_online(cfg)
+        elif mode == "calibrate":
             calibrate(cfg)
         elif mode == "capture":
             capture(cfg, image)
@@ -609,14 +724,17 @@ def run(mode, image=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Wartet in WoW Classic auf die Horde-Freigabe.")
+    parser = argparse.ArgumentParser(description="Meldet, wenn die Horde freigegeben ist.")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--online", action="store_true", help="WoW Forever: Alarm auch ohne laufendes Spiel")
     group.add_argument("--calibrate", action="store_true", help="Klickpunkte aufnehmen")
     group.add_argument("--capture", metavar="BILD", help="Referenzbild aufnehmen",
                        choices=["horde_active", "horde_locked", "name_taken", "created"])
     group.add_argument("--check", action="store_true", help="Erkennung testen, ohne zu klicken")
     group.add_argument("--notify-only", action="store_true", help="nur Alarm, keine Eingaben")
     args = parser.parse_args()
+    if args.online:
+        return run("online")
     if args.calibrate:
         return run("calibrate")
     if args.capture:

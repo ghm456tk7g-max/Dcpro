@@ -1,7 +1,7 @@
 """Fenster für den Horde-Wächter. Die Abläufe selbst stehen in horde_watcher.py.
 
-Startet mit --calibrate, --check, --notify-only oder --create sofort im jeweiligen
-Modus, z. B. für eine Desktop-Verknüpfung.
+Startet mit --online, --calibrate, --check, --notify-only oder --create sofort im
+jeweiligen Modus, z. B. für eine Desktop-Verknüpfung.
 """
 
 import queue
@@ -9,6 +9,7 @@ import subprocess
 import sys
 import threading
 import traceback
+import webbrowser
 from datetime import datetime
 from tkinter import font as tkfont
 
@@ -38,19 +39,29 @@ HIDDEN = "#33302f"
 BLOCKED = "#5a1812"
 OPEN = "#1f5233"
 ASK = "#1f4257"
+MAYBE = "#6e4a0f"
 
 STATES = {
     engine.ACTIVE: ("Die Horde ist frei!", OPEN),
     engine.LOCKED: ("Die Horde ist gesperrt", BLOCKED),
     engine.NOT_VISIBLE: ("Horde-Button nicht zu sehen", HIDDEN),
 }
+# Meldungen der Statusseite: Überschrift, Hintergrund, wie weit das Tor offen ist
+ONLINE_STATES = {
+    "locked": ("Die Horde ist gesperrt", BLOCKED, 0.0),
+    "maybe": ("Vielleicht frei!", MAYBE, 0.5),
+    "open": ("Die Horde ist frei!", OPEN, 1.0),
+    engine.OFFLINE: ("Keine Verbindung", HIDDEN, 0.0),
+}
+SOURCE_PAGE = "https://wowforeverhorde.com"
 IMAGES = [
     ("horde_active", "Horde frei", "farbiger Horde-Button"),
     ("horde_locked", "Horde gesperrt", "ausgegrauter Button, optional"),
     ("name_taken", "Name vergeben", "Fehlermeldung, optional"),
     ("created", "Erfolg", "z. B. „Welt betreten“, optional"),
 ]
-START_MODES = {"--calibrate": "calibrate", "--check": "check", "--notify-only": "notify", "--create": "create"}
+START_MODES = {"--online": "online", "--calibrate": "calibrate", "--check": "check", "--notify-only": "notify",
+               "--create": "create"}
 DONE_TITLES = {
     "calibrate": "Klickpunkte gespeichert",
     "capture": "Bild gespeichert",
@@ -77,6 +88,9 @@ class QueueOutput:
 
     def state(self, state, score, color):
         self.messages.put(("state", state, score, color))
+
+    def online(self, state, message):
+        self.messages.put(("online", state, message))
 
 
 class Meter(ctk.CTkFrame):
@@ -120,8 +134,8 @@ class App(ctk.CTk):
         ctk.set_appearance_mode("dark")
         self.title("Horde-Wächter")
         self.iconbitmap(str(engine.APP_DIR / "icon.ico"))
-        self.geometry("1080x660")
-        self.minsize(1000, 640)
+        self.geometry("1080x700")
+        self.minsize(1000, 660)
         self.protocol("WM_DELETE_WINDOW", self.close)
 
         serif = next((f for f in ("Palatino Linotype", "Constantia", "Georgia") if f in tkfont.families()), "serif")
@@ -151,11 +165,7 @@ class App(ctk.CTk):
         self.refresh_setup()
         if self.cfg and self.cfg["character"]["names"]:
             self.names.insert(0, ", ".join(self.cfg["character"]["names"]))
-        if self.images_badge.done:
-            hint = "Öffne in WoW die Charaktererstellung und starte die Überwachung."
-        else:
-            hint = "Nimm zuerst links das Bild „Horde frei“ auf. Alles andere kannst du später ergänzen."
-        self.show("Bereit", hint, IDLE)
+        self.show("Bereit", "Für WoW Forever musst du nichts einrichten. Starte einfach die Wache.", IDLE)
         self.show_controls(None)
         self.after(50, self.poll)
         if len(sys.argv) > 1 and sys.argv[1] in START_MODES:
@@ -193,6 +203,8 @@ class App(ctk.CTk):
         side.grid(row=0, column=0, padx=(16, 8), pady=16, sticky="ns")
         side.pack_propagate(False)
 
+        ctk.CTkLabel(side, text="Nur für die Bildschirm-Überwachung nötig, nicht für Forever", text_color=MUTED,
+                     font=self.fonts["small"]).pack(anchor="w", padx=18, pady=(12, 0))
         body, self.images_badge = self.step(side, 1, "Referenzbilder", "")
         self.image_rows = {}
         for row, (key, title, hint) in enumerate(IMAGES):
@@ -268,23 +280,35 @@ class App(ctk.CTk):
 
     def build_start_controls(self, parent):
         self.start_controls = ctk.CTkFrame(parent, fg_color="transparent")
-        self.start_controls.grid_columnconfigure((0, 1), weight=1, uniform="start")
-        ctk.CTkButton(self.start_controls, text="Überwachen, nur Alarm", command=lambda: self.start("notify"),
-                      height=50, corner_radius=8, fg_color=GOLD, hover_color=GOLD_HOVER, text_color="#24170a",
-                      font=self.fonts["strong"]).grid(row=0, column=0, padx=(0, 7), sticky="ew")
-        ctk.CTkButton(self.start_controls, text="Überwachen und erstellen", command=lambda: self.start("create"),
-                      height=50, corner_radius=8, fg_color="transparent", hover_color=BUTTON, border_width=1,
-                      border_color="#7d6342", text_color=TEXT, font=self.fonts["strong"]).grid(
-            row=0, column=1, padx=(7, 0), sticky="ew")
-        for column, text in enumerate((
-                "Sendet keine Eingaben an das Spiel.",
-                "Steuert das Spiel. Blizzards Endbenutzervertrag verbietet das, dein Konto kann gesperrt werden.")):
-            ctk.CTkLabel(self.start_controls, text=text, justify="left", anchor="nw", wraplength=265,
-                         text_color=MUTED, font=self.fonts["small"]).grid(
-                row=1, column=column, padx=(6 if column == 0 else 13, 0), pady=(6, 0), sticky="nw")
-        ctk.CTkButton(self.start_controls, text="Erkennung testen", command=lambda: self.start("check"),
-                      width=10, height=24, fg_color="transparent", hover_color=BUTTON, text_color=GOLD,
-                      font=self.fonts["small"]).grid(row=1, column=0, pady=(26, 0), sticky="sw")
+        self.start_controls.grid_columnconfigure((0, 1, 2), weight=1, uniform="start")
+        self.online_button = ctk.CTkButton(self.start_controls, text="", command=lambda: self.start("online"),
+                                           height=50, corner_radius=8, fg_color=GOLD, hover_color=GOLD_HOVER,
+                                           text_color="#24170a", font=self.fonts["strong"])
+        self.online_button.grid(row=0, column=0, columnspan=2, sticky="ew")
+        source = ctk.CTkFrame(self.start_controls, fg_color="transparent")
+        source.grid(row=1, column=0, columnspan=3, padx=6, pady=(4, 0), sticky="w")
+        ctk.CTkLabel(source, text="WoW muss nicht laufen, es gehen keine Eingaben an das Spiel. Daten von",
+                     text_color=MUTED, font=self.fonts["small"]).pack(side="left")
+        ctk.CTkButton(source, text="wowforeverhorde.com", width=10, height=20, fg_color="transparent",
+                      hover_color=BUTTON, text_color=GOLD, font=self.fonts["small"],
+                      command=lambda: webbrowser.open(SOURCE_PAGE)).pack(side="left")
+        ctk.CTkButton(self.start_controls, text="Warnton probehören", height=32, corner_radius=6, fg_color=BUTTON,
+                      hover_color=BUTTON_HOVER, text_color=TEXT, font=self.fonts["body"],
+                      command=self.test_sound).grid(row=0, column=2, padx=(10, 0), sticky="nsew")
+
+        ctk.CTkLabel(self.start_controls, text="Bildschirm überwachen", text_color=TEXT,
+                     font=self.fonts["label"]).grid(row=2, column=0, columnspan=3, padx=6, pady=(12, 4), sticky="w")
+        for column, (text, mode) in enumerate((("Erkennung testen", "check"), ("Nur Alarm", "notify"),
+                                               ("Alarm und erstellen", "create"))):
+            ctk.CTkButton(self.start_controls, text=text, command=lambda m=mode: self.start(m), height=32,
+                          corner_radius=6, fg_color="transparent", hover_color=BUTTON, border_width=1,
+                          border_color="#7d6342", text_color=TEXT, font=self.fonts["body"]).grid(
+                row=3, column=column, padx=(0 if column == 0 else 5, 0 if column == 2 else 5), sticky="ew")
+        ctk.CTkLabel(self.start_controls, justify="left", wraplength=600, text_color=MUTED, font=self.fonts["small"],
+                     text="Nur für Realms, die den Horde-Button ausgrauen. Forever zeigt die Sperre erst als "
+                          "Meldung und würde hier als frei gelten. „Alarm und erstellen“ steuert das Spiel. Blizzards Endbenutzervertrag "
+                          "verbietet das, dein Konto kann gesperrt werden.").grid(
+            row=4, column=0, columnspan=3, padx=6, pady=(6, 0), sticky="w")
 
     def build_running_controls(self, parent):
         self.running_controls = ctk.CTkFrame(parent, fg_color="transparent")
@@ -310,7 +334,11 @@ class App(ctk.CTk):
             hints.append((control.get("record_key"), "Position speichern"))
         if mode == "calibrate":
             hints.append((control.get("skip_key"), "überspringen"))
-        hints.append((control.get("abort_key"), "abbrechen"))
+        if mode == "online":
+            ctk.CTkLabel(self.key_hints, text="Du kannst WoW schließen oder normal spielen.", text_color=MUTED,
+                         font=self.fonts["body"]).pack(side="left")
+        else:
+            hints.append((control.get("abort_key"), "abbrechen"))
         for key, meaning in hints:
             if key:
                 ctk.CTkLabel(self.key_hints, text=key, width=36, height=28, corner_radius=5, fg_color=TEXT,
@@ -338,7 +366,7 @@ class App(ctk.CTk):
             picture.configure(image=ctk.CTkImage(art.thumbnail(image, THUMBNAIL, FIELD, "#5a4838"),
                                                  size=(THUMBNAIL, THUMBNAIL)))
             button.configure(text="Ersetzen" if image else "Aufnehmen")
-            if key == "horde_active":
+            if key == "horde_active":  # nur dieses Bild ist Pflicht
                 self.images_badge.set_done(image is not None)
 
         for child in self.dots.winfo_children():
@@ -351,6 +379,7 @@ class App(ctk.CTk):
         self.points.configure(text="Fehlt noch: " + ", ".join(missing) if missing else "Alles Nötige ist gesetzt.")
         self.points_badge.set_done(not missing)
         self.names_badge.set_done(bool(cfg["character"]["names"]))
+        self.online_button.configure(text=f"Bescheid geben, wenn die Horde frei ist ({self.ruleset_name()})")
 
     def save_names(self):
         names = [name.strip() for name in self.names.get().split(",") if name.strip()]
@@ -363,6 +392,9 @@ class App(ctk.CTk):
         self.add_log("Namen gespeichert: " + (", ".join(names) or "keine"))
         self.refresh_setup()
         return True
+
+    def test_sound(self):
+        threading.Thread(target=engine.play_tones, daemon=True).start()
 
     def open_config(self):
         subprocess.Popen(["notepad.exe", str(engine.CONFIG_PATH)])
@@ -418,6 +450,8 @@ class App(ctk.CTk):
                 self.detail.configure(text=values[0])
             elif kind == "state":
                 self.show_state(*values)
+            elif kind == "online":
+                self.show_online(*values)
             else:
                 self.finish(*values)
         self.after(50, self.poll)
@@ -432,6 +466,18 @@ class App(ctk.CTk):
         self.color_meter.set(color, detection["color_threshold"])
         self.meters.pack(fill="x", pady=(12, 0))
 
+    def show_online(self, state, message):
+        title, background, opening = ONLINE_STATES.get(state, (state, HIDDEN, 0.0))
+        self.flame = 1 - self.flame
+        self.show(title, f"{message}\n{self.ruleset_name()}, geprüft um {datetime.now():%H:%M:%S}", background,
+                  opening=opening)
+        if state in self.cfg["online"]["alert_on"]:
+            engine.user32.FlashWindow(int(self.wm_frame(), 16), True)  # Symbol in der Taskleiste blinkt
+
+    def ruleset_name(self):
+        ruleset = self.cfg["online"]["ruleset"] if self.cfg else "eu-pvp"
+        return engine.RULESETS.get(ruleset, ruleset)
+
     def finish(self, mode, code):
         self.worker = None
         self.attributes("-topmost", False)
@@ -444,7 +490,7 @@ class App(ctk.CTk):
             detail = "Jetzt in WoW den Charakter erstellen." if mode == "notify" else self.last_log
             self.show(DONE_TITLES[mode], detail, OPEN, opening=1.0 if mode in ("notify", "create") else 0.0)
         elif code == 2:
-            self.show("Überwachung beendet" if mode in ("notify", "create") else "Beendet", self.last_log, IDLE)
+            self.show("Überwachung beendet" if mode in ("online", "notify", "create") else "Beendet", self.last_log, IDLE)
         else:
             self.show("Das hat nicht geklappt", self.last_log, BLOCKED)
         self.refresh_setup()

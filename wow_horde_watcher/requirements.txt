@@ -3,3 +3,4 @@ pydirectinput>=1.0.4
 opencv-python>=4.8
 pillow>=10.0
 numpy>=1.26
+certifi
