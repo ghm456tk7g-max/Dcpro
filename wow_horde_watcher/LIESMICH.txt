@@ -1,0 +1,64 @@
+﻿HORDE-WÄCHTER
+=============
+
+Gibt dir mit einem Warnton Bescheid, sobald man in "World of Warcraft: Forever"
+wieder Horde-Charaktere auf EU PvP erstellen kann. WoW muss dafür nicht laufen.
+
+Du brauchst Windows 10 oder 11 und Internet. Installieren musst du nichts.
+
+
+SO GEHT'S
+---------
+1. Entpacke die ZIP in einen eigenen Ordner. Starte das Programm nicht direkt
+   aus der ZIP, sonst gehen deine Einstellungen verloren.
+2. Starte HordeWaechter.exe. Meldet sich Windows mit "Der Computer wurde durch
+   Windows geschützt", klicke auf "Weitere Informationen" und dann auf
+   "Trotzdem ausführen". Die Meldung kommt, weil das Programm nicht signiert ist.
+3. Klicke auf "Warnton probehören" und stelle die Lautstärke ein.
+4. Klicke auf "Bescheid geben, wenn die Horde frei ist".
+
+Fertig. Der Warnton läuft, solange die Horde frei ist oder bis du auf "Stopp"
+klickst. Den Charakter erstellst du dann selbst in WoW.
+
+Der PC muss an bleiben. Er geht nicht von selbst in den Standby, der Bildschirm
+darf ausgehen. Einen Laptop nicht zuklappen.
+
+
+WAS DIE FARBEN BEDEUTEN
+-----------------------
+Rot     Die Horde ist gesperrt.
+Gelb    Vielleicht frei: Ein Spieler meldet Erfolg. Sofort versuchen!
+Grün    Frei: Mehrere Spieler haben es bestätigt. Sofort versuchen!
+Grau    Keine Verbindung. Das Programm versucht es weiter.
+
+
+DAMIT ES KLAPPT
+---------------
+- Sei schnell: Die Hälfte der Zeitfenster ist nach etwa drei Minuten vorbei.
+  Die meisten beginnen nachts zwischen 0 und 5 Uhr.
+- Halte WoW aktuell und überlege dir vorher Rasse, Klasse und zwei Namen.
+- Du darfst keinen Allianz-Charakter auf demselben PvP-Server haben.
+- Klappt es nicht sofort, warte 30 bis 45 Sekunden bis zum nächsten Versuch.
+  Sonst bremst dich das Spiel aus.
+
+
+ANDERER SERVER
+--------------
+Klicke unten links auf "Weitere Einstellungen öffnen", ändere unter [online] den
+Eintrag bei ruleset und speichere die Datei. Möglich sind:
+eu-pvp, eu-rppvp, us-pvp, us-rppvp
+
+
+BITTE NICHT BENUTZEN
+--------------------
+Die linke Seite und den Bereich "Bildschirm überwachen" brauchst du für Forever
+nicht. "Alarm und erstellen" steuert das Spiel selbst. Das verbietet Blizzard,
+und dein Konto kann dafür gesperrt werden.
+"Bescheid geben" sendet nichts an das Spiel.
+
+
+WOHER DIE DATEN KOMMEN
+----------------------
+Von https://wowforeverhorde.com, einem kostenlosen Fan-Projekt. Dort melden
+Spieler, ob es gerade klappt. Fehlalarme und Verspätungen sind möglich. Auf der
+Seite kannst du auch Benachrichtigungen fürs Handy einschalten.
