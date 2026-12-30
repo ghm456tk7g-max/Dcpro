@@ -1,4 +1,4 @@
-# Feste Versionen für den EXE-Build. PyInstaller vor 6.14 vergisst Module von NumPy ab 2.3.
+# Feste Versionen für den EXE-Build. PyInstaller 6.11.1 packte NumPy 2.6 unvollständig ein.
 pyautogui==0.9.54
 pydirectinput==1.0.4
 opencv-python==5.1.0.95
