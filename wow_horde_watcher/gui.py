@@ -373,14 +373,30 @@ class App(ctk.CTk):
         if self.worker or (mode == "create" and not self.save_names()):
             return
         self.refresh_setup()  # config.toml kann im Editor geändert worden sein
+        if not self.cfg:
+            return
         for button in self.setup_buttons:
             button.configure(state="disabled")
         self.show_controls(mode)
         # Die Anweisungen müssen auch dann sichtbar sein, wenn WoW den Fokus hat
         self.attributes("-topmost", mode in ("calibrate", "capture"))
         self.show("Einen Moment …", "", IDLE)
+        if mode in ("notify", "create") and self.covers_game(mode):
+            self.add_log("Das Fenster verdeckt WoW und wird solange minimiert.")
+            self.iconify()
         self.worker = threading.Thread(target=self.work, args=(mode, image), daemon=True)
         self.worker.start()
+
+    def covers_game(self, mode):
+        """Liegt dieses Fenster über dem Suchbereich oder über einem Klickpunkt?"""
+        left, top = self.winfo_x(), self.winfo_y()
+        right = self.winfo_rootx() + self.winfo_width() + 10
+        bottom = self.winfo_rooty() + self.winfo_height() + 10
+        x, y, width, height = self.cfg["detection"]["search_region"]
+        areas = [(x, y, x + width, y + height)] if width and height else []
+        if mode == "create":
+            areas += [(x, y, x, y) for x, y in self.cfg["points"].values() if (x, y) != (0, 0)]
+        return any(a[0] <= right and a[2] >= left and a[1] <= bottom and a[3] >= top for a in areas)
 
     def work(self, mode, image):
         try:
@@ -419,6 +435,8 @@ class App(ctk.CTk):
     def finish(self, mode, code):
         self.worker = None
         self.attributes("-topmost", False)
+        if self.state() == "iconic" and not (mode == "notify" and code == 0):
+            self.deiconify()  # bei freier Horde bleibt WoW im Vordergrund
         for button in self.setup_buttons:
             button.configure(state="normal")
         self.show_controls(None)

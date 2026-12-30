@@ -31,7 +31,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 GAME_TITLE = "World of Warcraft"
 APP_TITLE = "Horde-Wächter"
-GAME_X = 1010
+GAME_X = 1010  # so nah, dass das Programm „Zurück“ verdeckt und sich minimieren muss
 TAKEN = "Vergeben"
 # Mittelpunkt, Beschriftung, Bildschirm
 BUTTONS = {

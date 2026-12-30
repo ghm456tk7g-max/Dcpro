@@ -23,6 +23,9 @@ Artifact „HordeWaechter“** (ZIP mit der `.exe`).
 
 Einstellungen und Bilder liegen im Ordner `HordeWaechter_Daten` neben der `.exe`.
 
+Verdeckt das Fenster beim Überwachen den Suchbereich oder einen Klickpunkt, minimiert es sich von
+selbst. PC und WoW müssen die ganze Zeit laufen, und der Bildschirm darf nicht gesperrt sein.
+
 | Knopf | Befehl im Skript |
 |---|---|
 | Aufnehmen (neben einem Bild) | `--capture …` |
