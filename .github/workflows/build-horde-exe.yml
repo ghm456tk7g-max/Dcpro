@@ -27,7 +27,7 @@ jobs:
 
       # pydirectinput wird erst zur Laufzeit geladen, PyInstaller findet es nicht allein
       - name: EXE bauen (PyInstaller --onefile --windowed)
-        run: pyinstaller --noconfirm --onefile --windowed --name HordeWaechter --collect-data customtkinter --hidden-import pydirectinput --add-data "config.toml;." gui.py
+        run: pyinstaller --noconfirm --onefile --windowed --name HordeWaechter --collect-data customtkinter --hidden-import pydirectinput --add-data "config.toml;." --add-data "icon.ico;." --icon icon.ico gui.py
 
       - name: Bildschirm vergroessern
         shell: powershell
