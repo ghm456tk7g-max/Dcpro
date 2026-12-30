@@ -23,7 +23,11 @@ from PIL import ImageGrab
 user32 = ctypes.WinDLL("user32")
 user32.SetProcessDPIAware()
 user32.FindWindowW.restype = wintypes.HWND
+user32.SendMessageTimeoutW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPWSTR,
+                                       wintypes.UINT, wintypes.UINT, ctypes.c_void_p]
 user32.keybd_event.argtypes = [wintypes.BYTE, wintypes.BYTE, wintypes.DWORD, ctypes.c_size_t]
+
+sys.stdout.reconfigure(encoding="utf-8")
 
 GAME_TITLE = "World of Warcraft"
 APP_TITLE = "Horde-Wächter"
@@ -140,6 +144,25 @@ class FakeGame:
 # --- Testablauf ---
 
 
+def window_texts():
+    """Titel und Inhalt aller sichtbaren Fenster, damit Absturzmeldungen im Protokoll stehen."""
+    texts = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def collect(handle, is_child):
+        buffer = ctypes.create_unicode_buffer(4000)
+        if is_child or user32.IsWindowVisible(handle):
+            user32.SendMessageTimeoutW(handle, 0x0D, 4000, buffer, 2, 500, None)  # WM_GETTEXT
+            if buffer.value.strip():
+                texts.append(("    " if is_child else "Fenster: ") + buffer.value)
+            if not is_child:
+                user32.EnumChildWindows(handle, collect, 1)
+        return True
+
+    user32.EnumWindows(collect, 0)
+    return "\n".join(texts)
+
+
 class Test:
     def __init__(self, exe, shots):
         self.exe, self.shots = Path(exe).resolve(), Path(shots).resolve()
@@ -178,6 +201,7 @@ class Test:
         while not condition():
             if time.time() > end:
                 self.shoot("fehler", whole_screen=True)
+                print(window_texts())
                 sys.exit(f"FEHLER: {what} nicht eingetreten. Ereignisse: {self.events()}")
             time.sleep(0.1)
         print(f"ok: {what}", flush=True)
