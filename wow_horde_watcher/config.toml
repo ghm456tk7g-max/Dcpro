@@ -1,0 +1,63 @@
+# Einstellungen für horde_watcher.py
+# Koordinaten sind Pixel [x, y] ab der oberen linken Ecke des Hauptmonitors.
+# [0, 0] bedeutet "nicht gesetzt". Am einfachsten füllst du sie mit:
+#   python horde_watcher.py --calibrate
+
+[character]
+# Wunschnamen in dieser Reihenfolge, 2 bis 12 Buchstaben, nur a-z (keine Umlaute).
+# Beispiel: names = ["Erstwunsch", "Zweitwunsch"]
+names = []
+# Wie oft danach der "Zufällig"-Button probiert wird (0 = nie).
+random_name_attempts = 3
+
+[points]
+horde_button = [0, 0]          # Horde-Icon / Horde-Banner
+race_button = [0, 0]           # gewünschte Rasse
+class_button = [0, 0]          # gewünschte Klasse
+back_button = [0, 0]           # "Zurück" zur Charakterauswahl
+next_button = [0, 0]           # "Weiter" / "Anpassen"
+name_field = [0, 0]            # Eingabefeld für den Namen
+random_name_button = [0, 0]    # optional: "Zufällig" beim Namen
+create_button = [0, 0]         # "Fertigstellen" / "Erstellen"
+popup_ok_button = [0, 0]       # optional: "OK" in der Meldung "Name vergeben"
+create_new_button = [0, 0]     # "Neuen Charakter erstellen" in der Charakterauswahl
+
+[steps]
+# Klicks der Reihe nach, Namen aus [points]. Was es in deinem Client nicht gibt,
+# streichst du hier einfach. Eigene Punkte kannst du oben ergänzen.
+select = ["horde_button", "race_button", "class_button", "next_button"]
+# Klicks, die den Status neu laden. [] = nie neu laden.
+refresh = ["back_button", "create_new_button"]
+
+[images]
+# Pfade relativ zu dieser Datei. Nur horde_active ist Pflicht, die anderen
+# werden benutzt, sobald die Datei existiert.
+horde_active = "images/horde_active.png"    # Horde-Button farbig und anklickbar
+horde_locked = "images/horde_locked.png"    # Horde-Button ausgegraut
+name_taken = "images/name_taken.png"        # Meldung "Name nicht verfügbar"
+created = "images/created.png"              # etwas, das nur nach Erfolg sichtbar ist
+
+[detection]
+# Suchbereich [x, y, breite, höhe]. [0, 0, 0, 0] = ganzer Hauptmonitor.
+# "--capture horde_active" trägt ihn automatisch ein.
+search_region = [0, 0, 0, 0]
+match_threshold = 0.80         # Ähnlichkeit der Form (0 bis 1)
+color_threshold = 0.60         # Farbigkeit im Vergleich zu horde_active.png
+
+[timing]
+# Alle Angaben in Sekunden als [min, max], daraus wird zufällig gewählt.
+check_interval = [3.0, 5.0]    # Pause zwischen zwei Prüfungen
+refresh_interval = [90, 150]   # Abstand zwischen zwei Aktualisierungen
+click_delay = [0.6, 1.4]       # Pause nach jedem Klick
+refresh_delay = [2.0, 4.0]     # Pause nach jedem Klick beim Aktualisieren
+key_delay = [0.05, 0.15]       # Pause zwischen zwei Buchstaben
+result_timeout = 10            # so lange auf die Antwort nach "Erstellen" warten
+not_visible_alarm = 60         # Alarm, wenn der Horde-Button so lange fehlt
+
+[control]
+abort_key = "F9"               # bricht sofort ab (F1 bis F12)
+record_key = "F8"              # Kalibrieren: Mausposition speichern
+skip_key = "F7"                # Kalibrieren: Punkt überspringen
+alarm_repeats = 8              # so oft wird der Warnton wiederholt
+window_title = "World of Warcraft"  # exakter Fenstertitel, Klicks gehen nur dorthin
+mouse_backend = "pydirectinput"  # oder "pyautogui", falls Klicks nicht ankommen
