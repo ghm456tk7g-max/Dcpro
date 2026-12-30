@@ -12,9 +12,13 @@ Abbruch jederzeit: Maus in die obere linke Ecke, F9 oder Strg+C.
 import argparse
 import ctypes
 import importlib
+import json
+import os
 import random
 import re
+import shutil
 import sys
+import threading
 import time
 import tomllib
 from ctypes import wintypes
@@ -44,13 +48,47 @@ import numpy as np
 import pyautogui
 from PIL import Image, ImageGrab
 
-CONFIG_PATH = Path(__file__).resolve().parent / "config.toml"
+APP_DIR = Path(__file__).resolve().parent
+
+
+def data_dir():
+    """Ordner für config.toml und Bilder: als .exe neben der Datei, sonst beim Skript."""
+    if not getattr(sys, "frozen", False):
+        return APP_DIR
+    folder = Path(sys.executable).resolve().parent / "HordeWaechter_Daten"
+    try:
+        folder.mkdir(exist_ok=True)
+        probe = folder / ".write_test"
+        probe.write_text("ok")
+        probe.unlink()
+    except OSError:  # z. B. unter "Programme", dort darf nicht geschrieben werden
+        folder = Path(os.environ["APPDATA"]) / "HordeWaechter"
+        folder.mkdir(exist_ok=True)
+    if not (folder / "config.toml").exists():
+        shutil.copy(APP_DIR / "config.toml", folder)
+    return folder
+
+
+CONFIG_PATH = data_dir() / "config.toml"
 
 ACTIVE = "FREI"
 LOCKED = "gesperrt"
 NOT_VISIBLE = "nicht sichtbar"
 
 REQUIRED_POINTS = ["name_field", "create_button"]
+OPTIONAL_POINTS = ["random_name_button", "popup_ok_button"]
+POINT_LABELS = {
+    "horde_button": "Horde-Icon",
+    "race_button": "gewünschte Rasse",
+    "class_button": "gewünschte Klasse",
+    "back_button": "„Zurück“",
+    "next_button": "„Weiter“ / „Anpassen“",
+    "name_field": "Eingabefeld für den Namen",
+    "random_name_button": "„Zufällig“ beim Namen",
+    "create_button": "„Fertigstellen“ / „Erstellen“",
+    "popup_ok_button": "„OK“ in der Meldung „Name vergeben“",
+    "create_new_button": "„Neuen Charakter erstellen“ in der Charakterauswahl",
+}
 VK_BACKSPACE, VK_SHIFT, VK_END = 0x08, 0x10, 0x23
 CORNER_SIZE = 5  # Pixel, die als "obere linke Ecke" zählen
 MIN_REFERENCE_CHROMA = 15  # darunter ist ein Referenzbild praktisch grau
@@ -81,11 +119,11 @@ def load_config():
         raise SetupError(f"Schreibfehler in config.toml: {err}")
 
 
-def save_value(key, numbers):
+def save_value(key, values):
     """Ersetzt `key = [...]` in config.toml und lässt Kommentare stehen."""
     text = CONFIG_PATH.read_text(encoding="utf-8-sig")
-    value = "[" + ", ".join(str(int(n)) for n in numbers) + "]"
-    text, count = re.subn(rf"(?m)^({re.escape(key)}\s*=\s*)\[[^\]]*\]", rf"\g<1>{value}", text)
+    pattern = rf"(?m)^({re.escape(key)}\s*=\s*)\[[^\]]*\]"
+    text, count = re.subn(pattern, lambda match: match[1] + json.dumps(values), text)
     if count != 1:
         raise SetupError(f"'{key}' steht nicht genau einmal in config.toml.")
     CONFIG_PATH.write_text(text, encoding="utf-8")
@@ -95,19 +133,27 @@ def is_set(cfg, point):
     return cfg["points"].get(point, [0, 0]) != [0, 0]
 
 
-def check_setup(cfg):
-    """Prüft vor dem Start alles, was sonst erst im entscheidenden Moment auffällt."""
-    needed = cfg["steps"]["select"] + cfg["steps"]["refresh"] + REQUIRED_POINTS
-    missing = [p for p in dict.fromkeys(needed) if not is_set(cfg, p)]
-    if missing:
-        raise SetupError(
-            "Diese Punkte sind nicht gesetzt: " + ", ".join(missing)
-            + "\nNimm sie mit --calibrate auf oder streiche sie unter [steps]."
-        )
-    names = cfg["character"]["names"]
+def check_names(names):
     bad = [n for n in names if not re.fullmatch(r"[A-Za-z]{2,12}", n)]
     if bad:
         raise SetupError("Ungültige Namen (2-12 Buchstaben, nur a-z): " + ", ".join(bad))
+
+
+def missing_points(cfg):
+    needed = cfg["steps"]["select"] + cfg["steps"]["refresh"] + REQUIRED_POINTS
+    return [p for p in dict.fromkeys(needed) if not is_set(cfg, p)]
+
+
+def check_setup(cfg):
+    """Prüft vor dem Start alles, was sonst erst im entscheidenden Moment auffällt."""
+    missing = missing_points(cfg)
+    if missing:
+        raise SetupError(
+            "Diese Punkte sind nicht gesetzt: " + ", ".join(missing)
+            + ". Nimm sie auf oder streiche sie in config.toml unter [steps]."
+        )
+    names = cfg["character"]["names"]
+    check_names(names)
     if not names and not is_set(cfg, "random_name_button"):
         raise SetupError("Trage mindestens einen Namen ein oder setze random_name_button.")
 
@@ -115,13 +161,29 @@ def check_setup(cfg):
 # --- Ausgabe und Ton -----------------------------------------------------------
 
 
+class ConsoleOutput:
+    """Ausgabe im Terminal. Das Fenster in gui.py ersetzt sie durch eine eigene."""
+
+    def log(self, message):
+        print(f"\r{datetime.now():%H:%M:%S}  {message}".ljust(79), flush=True)
+
+    def prompt(self, message):
+        """Anweisung an den Nutzer beim Kalibrieren und Aufnehmen."""
+        self.log(message)
+
+    def status(self, message):
+        """Überschreibt immer dieselbe Zeile, damit das Fenster nicht vollläuft."""
+        print(f"\r{datetime.now():%H:%M:%S}  {message}".ljust(79), end="", flush=True)
+
+    def state(self, state, score, color):
+        self.status(f"Horde {state} (Form {score:.2f}, Farbe {color:.2f})")
+
+
+out = ConsoleOutput()
+
+
 def log(message):
-    print(f"\r{datetime.now():%H:%M:%S}  {message}".ljust(79), flush=True)
-
-
-def show_status(message):
-    """Überschreibt immer dieselbe Zeile, damit das Fenster nicht vollläuft."""
-    print(f"\r{datetime.now():%H:%M:%S}  {message}".ljust(79), end="", flush=True)
+    out.log(message)
 
 
 def alarm(cfg, success=True):
@@ -154,7 +216,12 @@ def key_code(name):
     return 0x6F + int(match.group(1))
 
 
+stop_requested = threading.Event()  # setzt der Stopp-Knopf im Fenster
+
+
 def check_abort(cfg):
+    if stop_requested.is_set():
+        raise Aborted("Stopp gedrückt")
     x, y = pyautogui.position()
     # Linker Zweitmonitor: Dort liegt die Ecke bei negativen Koordinaten.
     virtual_corner = (user32.GetSystemMetrics(76), user32.GetSystemMetrics(77))
@@ -199,14 +266,14 @@ def grab(region=None):
 
 
 def find(image, reference):
-    """Sucht reference in image. Liefert (Ähnlichkeit, gefundener Ausschnitt)."""
+    """Sucht reference in image. Liefert (Ähnlichkeit, Ausschnitt, Mittelpunkt)."""
     height, width = reference.shape[:2]
     if image.shape[0] < height or image.shape[1] < width:
         raise SetupError("Der Suchbereich ist kleiner als das Referenzbild.")
     gray = [cv2.cvtColor(i, cv2.COLOR_RGB2GRAY) for i in (image, reference)]
     scores = np.nan_to_num(cv2.matchTemplate(*gray, cv2.TM_CCOEFF_NORMED), posinf=0, neginf=0)
     _, score, _, (x, y) = cv2.minMaxLoc(scores)
-    return score, image[y:y + height, x:x + width]
+    return score, image[y:y + height, x:x + width], (x + width // 2, y + height // 2)
 
 
 def chroma(image):
@@ -223,10 +290,12 @@ class HordeDetector:
 
     def __init__(self, cfg):
         self.settings = cfg["detection"]
+        self.title = cfg["control"]["window_title"]
+        self.wrong_window = None
         self.active = load_reference(cfg, "horde_active")
         self.locked = load_reference(cfg, "horde_locked")
         if self.active is None:
-            raise SetupError("images/horde_active.png fehlt, siehe --capture horde_active.")
+            raise SetupError("Das Referenzbild horde_active.png fehlt. Nimm es zuerst auf.")
         if chroma(self.active) < MIN_REFERENCE_CHROMA:
             raise SetupError("horde_active.png ist fast grau. Ist darauf der gesperrte Button?")
 
@@ -237,11 +306,15 @@ class HordeDetector:
         except OSError:  # z. B. Sperrbildschirm oder UAC-Abfrage
             return NOT_VISIBLE, 0.0, 0.0
         threshold = self.settings["match_threshold"]
-        score, patch = find(screen, self.active)
+        score, patch, center = find(screen, self.active)
         color = chroma(patch) / chroma(self.active)
 
-        locked_score, locked_patch = (0.0, None) if self.locked is None else find(screen, self.locked)
-        if max(score, locked_score) < threshold:
+        locked_score = 0.0
+        if self.locked is not None:
+            locked_score, locked_patch, locked_center = find(screen, self.locked)
+            if locked_score > score:
+                center = locked_center
+        if max(score, locked_score) < threshold or not self.is_wow_at(center):
             return NOT_VISIBLE, score, color
         if score < threshold or color < self.settings["color_threshold"]:
             return LOCKED, score, color
@@ -251,6 +324,15 @@ class HordeDetector:
             if to_locked < to_active:
                 return LOCKED, score, color
         return ACTIVE, score, color
+
+    def is_wow_at(self, center):
+        """Verhindert Fehlalarme, z. B. durch das Vorschaubild im eigenen Fenster."""
+        left, top = self.settings["search_region"][:2]
+        title = title_at(center[0] + left, center[1] + top)
+        if title != self.title and title != self.wrong_window:
+            log(f"Button gefunden, aber im Fenster '{title}' statt in WoW")
+            self.wrong_window = title
+        return title == self.title
 
 
 # --- Eingaben im Spiel ---------------------------------------------------------------
@@ -295,7 +377,7 @@ class GameInput:
         title = title_at(x, y)
         if title != self.title:
             raise StepError(f"Bei {point} liegt nicht WoW, sondern '{title}'.")
-        log(f"Klick: {point}")
+        log(f"Klick: {POINT_LABELS.get(point, point)}")
         self.mouse.moveTo(x, y)
         pause(self.cfg, [0.1, 0.25])
         self.mouse.mouseDown()
@@ -338,7 +420,7 @@ def wait_until_active(cfg, detector, game=None):
     alarmed = False
     while True:
         state, score, color = detector.check()
-        show_status(f"Horde {state} (Form {score:.2f}, Farbe {color:.2f})")
+        out.state(state, score, color)
 
         if state == ACTIVE:
             pause(cfg, [0.3, 0.6])
@@ -419,6 +501,7 @@ def wait_for_key(cfg, *names):
     """Wartet auf einen neuen Tastendruck und liefert den Namen der Taste."""
     codes = {name: key_code(name) for name in names}
     was_down = dict.fromkeys(names, True)
+    shown = None
     while True:
         check_abort(cfg)
         for name, code in codes.items():
@@ -426,20 +509,21 @@ def wait_for_key(cfg, *names):
             if down and not was_down[name]:
                 return name
             was_down[name] = down
-        x, y = pyautogui.position()
-        show_status(f"Maus bei [{x}, {y}]")
+        position = tuple(pyautogui.position())
+        if position != shown:
+            out.status(f"Maus bei [{position[0]}, {position[1]}]")
+            shown = position
         time.sleep(0.02)
 
 
 def calibrate(cfg):
     control = cfg["control"]
-    print(
-        f"Maus auf den genannten Punkt stellen und {control['record_key']} drücken.\n"
-        f"{control['skip_key']} überspringt einen Punkt, {control['abort_key']} beendet.\n"
-        "Zwischendurch kannst du in WoW normal weiterklicken.\n"
-    )
+    log(f"Maus auf den genannten Punkt stellen und {control['record_key']} drücken.")
+    log(f"{control['skip_key']} überspringt (alter Wert bleibt), {control['abort_key']} beendet.")
+    log("Zwischendurch kannst du in WoW normal weiterklicken.")
     for point in cfg["points"]:
-        log(f"Nächster Punkt: {point}")
+        optional = " (optional)" if point in OPTIONAL_POINTS else ""
+        out.prompt(f"Nächster Punkt: {POINT_LABELS.get(point, point)}{optional}")
         if wait_for_key(cfg, control["record_key"], control["skip_key"]) == control["skip_key"]:
             log("  übersprungen")
             continue
@@ -452,15 +536,15 @@ def calibrate(cfg):
 
 def capture(cfg, key):
     record_key = cfg["control"]["record_key"]
-    log(f"Maus auf die linke obere Ecke des Ausschnitts, dann {record_key}")
+    out.prompt(f"Maus auf die linke obere Ecke des Ausschnitts, dann {record_key}")
     wait_for_key(cfg, record_key)
     x1, y1 = pyautogui.position()
-    log(f"Maus auf die rechte untere Ecke, dann {record_key}")
+    out.prompt(f"Maus auf die rechte untere Ecke, dann {record_key}")
     wait_for_key(cfg, record_key)
     x2, y2 = pyautogui.position()
     if x2 - x1 < 10 or y2 - y1 < 10:
         raise SetupError("Der Ausschnitt ist zu klein oder die Ecken sind vertauscht.")
-    log("Maus wegbewegen, Aufnahme in 3 Sekunden")
+    out.prompt("Maus wegbewegen, Aufnahme in 3 Sekunden")
     pause(cfg, [3, 3])
     path = CONFIG_PATH.parent / cfg["images"][key]
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -479,7 +563,7 @@ def check_loop(cfg):
     log("Test der Erkennung, es wird nichts geklickt")
     while True:
         state, score, color = detector.check()
-        show_status(f"Horde {state} (Form {score:.2f}, Farbe {color:.2f})")
+        out.state(state, score, color)
         pause(cfg, [1, 1])
 
 
@@ -497,27 +581,20 @@ def watch(cfg, notify_only):
     final_alarm(cfg)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Wartet in WoW Classic auf die Horde-Freigabe.")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--calibrate", action="store_true", help="Klickpunkte aufnehmen")
-    mode.add_argument("--capture", metavar="BILD", help="Referenzbild aufnehmen",
-                      choices=["horde_active", "horde_locked", "name_taken", "created"])
-    mode.add_argument("--check", action="store_true", help="Erkennung testen, ohne zu klicken")
-    mode.add_argument("--notify-only", action="store_true", help="nur Alarm, keine Eingaben")
-    args = parser.parse_args()
-
+def run(mode, image=None):
+    """Führt einen Modus aus. Liefert 0 bei Erfolg, 1 bei Fehlern und 2 bei Abbruch."""
+    stop_requested.clear()
     try:
         cfg = load_config()
         user32.GetAsyncKeyState(key_code(cfg["control"]["abort_key"]))  # alten Druck verwerfen
-        if args.calibrate:
+        if mode == "calibrate":
             calibrate(cfg)
-        elif args.capture:
-            capture(cfg, args.capture)
-        elif args.check:
+        elif mode == "capture":
+            capture(cfg, image)
+        elif mode == "check":
             check_loop(cfg)
         else:
-            watch(cfg, args.notify_only)
+            watch(cfg, notify_only=mode == "notify")
     except (Aborted, KeyboardInterrupt) as err:
         log(f"Abgebrochen: {err or 'Strg+C'}")
         return 2
@@ -529,6 +606,24 @@ def main():
         final_alarm(cfg, success=False)
         return 1
     return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Wartet in WoW Classic auf die Horde-Freigabe.")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--calibrate", action="store_true", help="Klickpunkte aufnehmen")
+    group.add_argument("--capture", metavar="BILD", help="Referenzbild aufnehmen",
+                       choices=["horde_active", "horde_locked", "name_taken", "created"])
+    group.add_argument("--check", action="store_true", help="Erkennung testen, ohne zu klicken")
+    group.add_argument("--notify-only", action="store_true", help="nur Alarm, keine Eingaben")
+    args = parser.parse_args()
+    if args.calibrate:
+        return run("calibrate")
+    if args.capture:
+        return run("capture", args.capture)
+    if args.check:
+        return run("check")
+    return run("notify" if args.notify_only else "create")
 
 
 if __name__ == "__main__":

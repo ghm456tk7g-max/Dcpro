@@ -1,7 +1,7 @@
-# Einstellungen für horde_watcher.py
+# Einstellungen für den Horde-Wächter
 # Koordinaten sind Pixel [x, y] ab der oberen linken Ecke des Hauptmonitors.
-# [0, 0] bedeutet "nicht gesetzt". Am einfachsten füllst du sie mit:
-#   python horde_watcher.py --calibrate
+# [0, 0] bedeutet "nicht gesetzt". Am einfachsten füllst du sie im Programm mit
+# "Klickpunkte aufnehmen" oder mit: python horde_watcher.py --calibrate
 
 [character]
 # Wunschnamen in dieser Reihenfolge, 2 bis 12 Buchstaben, nur a-z (keine Umlaute).
@@ -39,7 +39,7 @@ created = "images/created.png"              # etwas, das nur nach Erfolg sichtba
 
 [detection]
 # Suchbereich [x, y, breite, höhe]. [0, 0, 0, 0] = ganzer Hauptmonitor.
-# "--capture horde_active" trägt ihn automatisch ein.
+# Wird beim Aufnehmen von horde_active automatisch eingetragen.
 search_region = [0, 0, 0, 0]
 match_threshold = 0.80         # Ähnlichkeit der Form (0 bis 1)
 color_threshold = 0.60         # Farbigkeit im Vergleich zu horde_active.png

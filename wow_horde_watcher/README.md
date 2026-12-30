@@ -1,14 +1,39 @@
 # WoW Classic: Horde-Wächter
 
 Wartet im Charakterbildschirm, bis die Fraktionssperre der Horde aufgehoben ist, erstellt dann
-einen Charakter und spielt einen Warnton ab. Läuft lokal unter Windows mit Python 3.11 oder neuer.
+einen Charakter und spielt einen Warnton ab. Läuft lokal unter Windows, als fertige
+`HordeWaechter.exe` ohne weitere Installation oder als Python-Skript (ab Python 3.11).
 
 > **Bann-Risiko:** Blizzards Endbenutzervertrag verbietet Software, die das Spiel automatisch
 > steuert. Das gilt auch für den Charakterbildschirm, und zufällige Pausen ändern daran nichts.
-> Mit `--notify-only` sendet das Skript keine Klicks oder Tasten an das Spiel. Es liest nur den
-> Bildschirm und ruft dich, sobald die Horde frei ist. Den Charakter erstellst du dann selbst.
+> Mit „Überwachen, nur Alarm“ (`--notify-only`) sendet das Programm keine Klicks oder Tasten an das
+> Spiel. Es liest nur den Bildschirm und ruft dich, sobald die Horde frei ist. Den Charakter
+> erstellst du dann selbst.
+
+## HordeWaechter.exe
+
+Die `.exe` wird bei jeder Änderung automatisch von GitHub Actions auf Windows gebaut und gegen ein
+nachgebautes Spielfenster getestet: **Actions → „Build HordeWaechter EXE“ → neuester Lauf →
+Artifact „HordeWaechter“** (ZIP mit der `.exe`).
+
+1. `HordeWaechter.exe` in einen eigenen Ordner legen und starten. Windows SmartScreen: „Weitere
+   Informationen“ → „Trotzdem ausführen“ (die EXE ist nicht signiert).
+2. Im Fenster links von oben nach unten einrichten, dann rechts starten. Die Hinweise unter
+   „Einrichten“ gelten genauso, statt der Befehle klickst du auf die Knöpfe.
+
+Einstellungen und Bilder liegen im Ordner `HordeWaechter_Daten` neben der `.exe`.
+
+| Knopf | Befehl im Skript |
+|---|---|
+| Aufnehmen (neben einem Bild) | `--capture …` |
+| Klickpunkte aufnehmen | `--calibrate` |
+| Erkennung testen | `--check` |
+| Überwachen, nur Alarm | `--notify-only` |
+| Überwachen und erstellen | ohne Zusatz |
 
 ## Einrichten
+
+Nur für das Python-Skript:
 
 ```
 cd wow_horde_watcher
@@ -68,4 +93,4 @@ an der Stelle wirklich das WoW-Fenster liegt.
 | Immer „nicht sichtbar“ | `horde_active` neu aufnehmen. `match_threshold` senken, wenn „Form“ bei `--check` knapp darunter liegt. |
 | Freie Horde gilt als gesperrt oder umgekehrt | `color_threshold` zwischen die beiden „Farbe“-Werte aus `--check` legen. |
 | Klicks kommen nicht an | `mouse_backend = "pyautogui"` versuchen, Administratorrechte prüfen. |
-| „liegt nicht WoW, sondern …“ | Anderes Fenster verdeckt den Punkt, oder `window_title` passt nicht. |
+| „liegt nicht WoW“ oder „statt in WoW“ | Anderes Fenster verdeckt den Punkt, oder `window_title` passt nicht. |

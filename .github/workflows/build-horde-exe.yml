@@ -1,0 +1,50 @@
+name: Build HordeWaechter EXE
+
+on:
+  push:
+    paths:
+      - "wow_horde_watcher/**"
+      - ".github/workflows/build-horde-exe.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: wow_horde_watcher
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Abhaengigkeiten installieren
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt customtkinter==5.2.2 pyinstaller==6.11.1
+
+      # pydirectinput wird erst zur Laufzeit geladen, PyInstaller findet es nicht allein
+      - name: EXE bauen (PyInstaller --onefile --windowed)
+        run: pyinstaller --noconfirm --onefile --windowed --name HordeWaechter --collect-data customtkinter --hidden-import pydirectinput --add-data "config.toml;." gui.py
+
+      - name: Bildschirm vergroessern
+        shell: powershell
+        continue-on-error: true
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
+      - name: EXE gegen nachgebautes Spielfenster testen
+        timeout-minutes: 5
+        run: python tests/test_exe.py dist/HordeWaechter.exe bilder
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Bilder
+          path: wow_horde_watcher/bilder
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HordeWaechter
+          path: wow_horde_watcher/dist/HordeWaechter.exe
