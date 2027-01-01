@@ -1,4 +1,4 @@
-"""Startseite „Heute“: Countdown zur Q School, Trainingsplan zum Abhaken, Kalender, Schwerpunkt und Tagesnotiz."""
+"""Startseite „Heute“: Level, Trainingsplan mit Werten zum Schlagen, Kalender, Schwerpunkt und Tagesnotiz."""
 from __future__ import annotations
 
 from datetime import date
@@ -8,10 +8,10 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QPlainT
                                QWidget)
 
 from ..analysis import coach
-from ..core import progress, qschool
+from ..core import levels, progress, training
 from ..core.progress import METRICS
 from ..core.throws import ThrowStore
-from .charts import CalendarHeat, Meter
+from .charts import CalendarHeat, LevelLadder, Meter
 from .coach_widgets import TipList
 from .tiles import ScrollPage, Tile, heading, hint
 
@@ -21,7 +21,7 @@ WEEKDAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"
 class BlockRow(QFrame):
     """Ein Trainingsblock: Status, Fortschritt und Start-Knopf."""
 
-    def __init__(self, block: qschool.Block, done: int, on_start) -> None:
+    def __init__(self, block: training.Block, done: int, beat: str, on_start) -> None:
         super().__init__()
         self.setObjectName("block")
         finished = done >= block.goal
@@ -43,6 +43,11 @@ class BlockRow(QFrame):
         meter.set_value(done / max(1, block.goal))
         text.addWidget(title)
         text.addWidget(why)
+        if beat:
+            goal = QLabel(beat)
+            goal.setWordWrap(True)
+            goal.setStyleSheet("color:#e6e6e6; font-weight:600;")
+            text.addWidget(goal)
         text.addWidget(meter)
         right = QVBoxLayout()
         right.setSpacing(4)
@@ -62,7 +67,7 @@ class BlockRow(QFrame):
 
 class TodayPage(ScrollPage):
     startBlock = Signal(object)
-    openPage = Signal(str)                 # "calibration" | "qschool" | "progress"
+    openPage = Signal(str)                 # "calibration" | "level" | "progress"
 
     def __init__(self, hub, cameras) -> None:
         super().__init__()
@@ -85,8 +90,9 @@ class TodayPage(ScrollPage):
         self.hero = QLabel()
         self.hero.setTextFormat(Qt.TextFormat.RichText)
         self.hero_sub = hint()
-        qs = QPushButton("Zielwerte und Jahresplan →")
-        qs.clicked.connect(lambda: self.openPage.emit("qschool"))
+        self.ladder = LevelLadder()
+        qs = QPushButton("Level && Erfolge →")
+        qs.clicked.connect(lambda: self.openPage.emit("level"))
         top = QHBoxLayout()
         ht = QVBoxLayout()
         ht.setSpacing(0)
@@ -96,10 +102,10 @@ class TodayPage(ScrollPage):
         top.addWidget(qs, 0, Qt.AlignmentFlag.AlignBottom)
 
         self.t_today, self.t_week = Tile("Heute"), Tile("Diese Woche")
-        self.t_avg, self.t_dbl = Tile("X01-Average, letzte 14 Tage"), Tile("Checkout-Quote, letzte 14 Tage")
+        self.t_badge, self.t_last = Tile("Nächstes Abzeichen"), Tile("Zuletzt geschafft")
         tiles = QGridLayout()
         tiles.setSpacing(10)
-        for i, t in enumerate((self.t_today, self.t_week, self.t_avg, self.t_dbl)):
+        for i, t in enumerate((self.t_today, self.t_week, self.t_badge, self.t_last)):
             tiles.addWidget(t, 0, i)
             tiles.setColumnStretch(i, 1)
 
@@ -150,6 +156,7 @@ class TodayPage(ScrollPage):
         self.backup = hint()
         self.root.addWidget(self.camera_hint)
         self.root.addLayout(top)
+        self.root.addWidget(self.ladder)
         self.root.addLayout(tiles)
         self.root.addLayout(body, 1)
         self.root.addWidget(self.backup)
@@ -175,7 +182,7 @@ class TodayPage(ScrollPage):
 
     # --- Anzeige -------------------------------------------------------------------
     def _renew(self) -> None:
-        qschool.plan_for(self.hub.db, self.hub.cfg, self.hub.days, self.hub.today, renew=True)
+        training.plan_for(self.hub.db, self.hub.cfg, self.hub.days, self.hub.today, renew=True)
         self.show_data()
 
     def show_data(self) -> None:
@@ -189,35 +196,36 @@ class TodayPage(ScrollPage):
         who = f"Kamera {missing[0]} ist" if len(missing) == 1 else f"Kameras {', '.join(missing)} sind"
         self.camera_text.setText(f"{who} noch nicht eingerichtet. Ohne Kalibrierung kannst du "
                                  "Darts nur per Klick eintragen.")
-        left = (cfg.target - today).days
-        phase = qschool.phase_at(cfg, today)
-        if left > 0:
-            self.hero.setText(f"<span style='font-size:42px; font-weight:600'>{left}</span>"
-                              f"<span style='font-size:20px'> {'Tage' if left != 1 else 'Tag'} bis zur Q School</span>")
-            self.hero_sub.setText(f"{WEEKDAYS[today.weekday()]}, {today:%d.%m.%Y} · Phase {phase.name} bis "
-                                  f"{phase.end:%d.%m.%Y} · Turnierstart {cfg.target:%d.%m.%Y}")
-        else:
-            self.hero.setText("<span style='font-size:30px; font-weight:600'>Q School</span>")
-            self.hero_sub.setText("Der eingetragene Termin ist erreicht. Den nächsten trägst du auf der Seite „Q School“ ein.")
+        self._show_level()
 
         # Kacheln
+        snap = hub.snap
         n_days, n_weeks = progress.streaks(days, today, cfg.days_per_week)
-        self.t_today.show_value(f"{now.darts} Darts", f"{now.data.get('minutes', 0):.0f} min Wurfzeit"
+        n_stars = len(snap.stars.get(today, []))
+        self.t_today.show_value(f"{now.darts} Darts" + (f" · {n_stars} ⭐" if n_stars else ""),
+                                f"{now.data.get('minutes', 0):.0f} min Wurfzeit"
                                 + (f" · {n_days} Tage in Folge" if n_days > 1 else ""))
         week = progress.trained_days_in_week(days, today)
+        ws = progress.week_start(today)
+        week_stars = sum(len(v) for d, v in snap.stars.items() if d >= ws)
         self.t_week.show_value(f"{week} von {cfg.days_per_week} Tagen",
-                               f"Wochenziel {n_weeks}× in Folge erreicht" if n_weeks else
-                               f"Ein Trainingstag zählt ab {progress.TRAINED_MIN} Darts")
-        for tile, key in ((self.t_avg, "avg"), (self.t_dbl, "checkout")):
-            m = METRICS[key]
-            v, soll = progress.form(days, m, today), qschool.expected(cfg, key, today)
-            sub = ("Noch keine X01-Legs" if v is None else
-                   f"Ziel {m.fmt(qschool.goal(cfg, key))}" if soll is None else
-                   f"Soll heute {m.fmt(soll)} · Ziel {m.fmt(qschool.goal(cfg, key))}")
-            tile.show_value(m.fmt(v), sub)
+                               f"{week_stars} ⭐ diese Woche" + (f" · {n_weeks} Wochen in Folge geschafft" if n_weeks > 1 else
+                                                               " · Wochenziel geschafft" if week >= cfg.days_per_week else ""))
+        near = levels.nearest_badge(snap.badges)
+        if near is None:
+            self.t_badge.show_value("🎯 Dauerwerfer", "Wirf 100 Darts für die erste Stufe")
+        else:
+            self.t_badge.show_value(f"{near.badge.icon} {near.badge.name}", near.missing_text)
+        got = [(s.dates[-1], s) for s in snap.badges if s.dates]
+        if got:
+            when, s = max(got, key=lambda x: x[0])
+            self.t_last.show_value(f"{s.badge.icon} {s.badge.fmt(s.badge.tiers[s.tier - 1])}",
+                                   f"{s.badge.name}, Stufe {s.tier} · {when:%d.%m.%Y}")
+        else:
+            self.t_last.show_value("–", "Hier steht bald dein erstes Abzeichen")
 
         # Plan
-        plan = qschool.plan_for(hub.db, cfg, days, today)
+        plan = training.plan_for(hub.db, cfg, days, today)
         while self.plan_box.count():
             w = self.plan_box.takeAt(0).widget()
             if w is not None:
@@ -225,11 +233,13 @@ class TodayPage(ScrollPage):
                 w.deleteLater()
         done = [b.done(now.data) for b in plan.blocks]
         open_ = sum(1 for b, d in zip(plan.blocks, done) if d < b.goal)
-        state = "" if plan.rest else " – geschafft ✓" if not open_ else f" – noch {open_} von {len(plan.blocks)}"
-        self.plan_title.setText(f"Plan für heute: {plan.title}{state}")
+        state = " – alles freiwillig" if plan.rest else " – geschafft ✓" if not open_ else f" – noch {open_} von {len(plan.blocks)}"
+        self.plan_title.setText(f"{plan.title}{state}")
         self.plan_intro.setText(plan.intro)
         for b, d in zip(plan.blocks, done):
-            self.plan_box.addWidget(BlockRow(b, d, self.startBlock.emit))
+            beat = ("" if b.kind == "cup" or b.kind == "x01" and hub.snap.standing.now is None else
+                    training.beat_text(b, levels.challenge(b.discipline, days, today)))
+            self.plan_box.addWidget(BlockRow(b, d, beat, self.startBlock.emit))
 
         # Kalender
         cal = {}
@@ -241,10 +251,24 @@ class TodayPage(ScrollPage):
         self._show_tips(days, today)
         self.backup.setText(hub.backup_text())
 
+    def _show_level(self) -> None:
+        st, today = self.hub.snap.standing, self.hub.today
+        big = "<span style='font-size:34px; font-weight:600'>{}</span><span style='font-size:18px'> {}</span>"
+        fmt = METRICS["avg"].fmt
+        if st.now is None:
+            self.hero.setText(big.format("Los geht's", f"· Ausgangspunkt Ø {self.hub.cfg.start_avg:.0f}"))
+        else:
+            self.hero.setText(big.format(st.name, f"· dein Stand Ø {fmt(st.now)}"))
+        text = st.goal_text
+        if st.now is not None and st.next and not st.held:
+            text += (" So gut warst du noch nie!" if st.now >= st.best - 0.05 and st.measured > levels.FORM_DARTS else
+                     f" Höchststand: Ø {fmt(st.best)}.")
+        self.hero_sub.setText(f"{WEEKDAYS[today.weekday()]}, {today:%d.%m.%Y} · {text}")
+        self.ladder.set_data(levels.LEVELS, st.index, st.fraction, {i: f"{d:%d.%m.%Y}" for i, d in st.reached.items()})
+
     def _show_tips(self, days, today: date) -> None:
-        cfg = self.hub.cfg
         tips = coach.lever_tips(progress.form(days, METRICS["first9"], today),
-                                progress.form(days, METRICS["checkout"], today), cfg.goal_avg)
+                                progress.form(days, METRICS["checkout"], today), self.hub.average + 6)
         report = coach.analyze(self.store.query(days=30, with_position=False))
         fixes = [t for t in report.tips if t.priority in (5, 15, 20, 25, 30, 35, 40)]
         self.tips.set_tips(tips + fixes[:3], "Nach den ersten Trainingseinheiten steht hier, woran du am meisten "

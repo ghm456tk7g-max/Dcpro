@@ -9,7 +9,11 @@ from .core import board, drills, x01
 
 
 def fill(db, today: date, n_days: int, avg_from: float = 58, avg_to: float = 71, seed: int = 3) -> None:
-    """n_days Tage mit gleichmäßig steigender Form; rund jeder dritte Tag bleibt frei, heute nur Einwerfen."""
+    """n_days Tage mit gleichmäßig steigender Form; rund jeder dritte Tag bleibt frei, heute nur Einwerfen.
+
+    Unter Ø 45 wie ein Einsteiger-Plan (20er-Feld, Finish-Leiter, Best of 3), sonst wie ein Plan für Fortgeschrittene.
+    """
+    beginner = avg_to < 45
     rng, con = random.Random(seed), db.conn
 
     def store(mode: str, options: dict, t: datetime, darts: list, result: dict) -> datetime:
@@ -52,8 +56,9 @@ def fill(db, today: date, n_days: int, avg_from: float = 58, avg_to: float = 71,
             return store(key, {"variant": g.variant}, t, darts, g.result())
 
         def match(t: datetime) -> datetime:
-            g = x01.X01Game(x01.X01Settings(501, legs_to_win=5),
-                            [x01.Player("Du", bot), x01.Player("Bot", x01.Bot(avg + 3, rng.randrange(1 << 30)))])
+            to_win, level = (2, avg + rng.choice((-6, -3, 1))) if beginner else (5, avg + 3)
+            g = x01.X01Game(x01.X01Settings(501, legs_to_win=to_win),
+                            [x01.Player("Du", bot), x01.Player("Bot", x01.Bot(level, rng.randrange(1 << 30)))])
             while not g.over:
                 g.bot_visit()
                 g.commit()
@@ -62,13 +67,19 @@ def fill(db, today: date, n_days: int, avg_from: float = 58, avg_to: float = 71,
                 if v.player == 0:
                     count[v.leg] = count.get(v.leg, 0) + 1
                     darts += [(v.leg, count[v.leg], k + 1, d.code, d.x, d.y, d.target) for k, d in enumerate(v.darts)]
-            return store("x01", {"start": 501, "out": "double", "double_in": False, "legs": 5, "bot": round(avg + 3)}, t,
+            return store("x01", {"start": 501, "out": "double", "double_in": False, "legs": to_win,
+                                 "bot": round(level)}, t,
                          darts, {"won": g.winner == 0, "legs": [g.players[0].legs, g.players[1].legs]})
 
         t = drill("atc", t)
         if not back:
             break
         kind = rng.randrange(4)
+        if beginner:
+            t = (sector("20", 66, t) if kind == 0 else sector(rng.choice(["D16", "D20", "D8"]), 33, drill("ladder", t))
+                 if kind == 1 else drill("jdc", t) if kind == 2 else drill("ladder", t))
+            match(match(t))
+            continue
         if kind == 0:
             t = sector("T20", 99, t)
         elif kind == 1:

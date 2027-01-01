@@ -15,7 +15,9 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGridLayout, Q
 
 from ..core import board, drills, targets, x01
 from ..core.throws import ThrowStore
+from ..core.training import Block
 from .board_widget import BoardWidget
+from .tiles import SideColumn
 
 COMMIT_DELAY_MS = 900
 
@@ -30,6 +32,8 @@ class DrillsPage(QWidget):
         self.engine = engine
         self.drill: drills.Drill | None = None
         self.session_id: int | None = None
+        self.beat_hint = lambda block: ""      # setzt das Hauptfenster: „Zu schlagen: …“
+        self.goal_text = ""
         self.selected = -1
         self.status_text = ""
         self.ids: list[list[int | None]] = [[]]          # DB-IDs je Aufnahme/Dart
@@ -112,13 +116,10 @@ class DrillsPage(QWidget):
         side.addLayout(btns)
         side.addWidget(self.log, 1)
         side.addWidget(self.best)
-        side_w = QWidget()
-        side_w.setLayout(side)
-        side_w.setFixedWidth(460)
 
         root = QHBoxLayout(self)
         root.addWidget(self.board, 1)
-        root.addWidget(side_w)
+        root.addWidget(SideColumn(side, 460))
         self._game_changed()
 
     # --- Auswahl ---------------------------------------------------------------
@@ -146,11 +147,11 @@ class DrillsPage(QWidget):
             return
         scores = [r["score"] for r in res]
         best = max(scores) if cls.higher_is_better else min(scores)
-        unit = "Punkte" if cls.higher_is_better else "Darts"
+        unit = "" if cls is drills.FinishLadder else " Punkte" if cls.higher_is_better else " Darts"
         last = ", ".join(str(s) for s in scores[-5:])
-        avg = sum(scores) / len(scores)
+        avg = sum(scores[-10:]) / len(scores[-10:])
         grade = f" (Stufe {cls.grade(best)})" if cls is drills.JDCChallenge else ""
-        self.best.setText(f"<b>{cls.name}</b> – Bestwert: <b>{best} {unit}</b>{grade} · Schnitt {avg:.0f} · "
+        self.best.setText(f"<b>{cls.name}</b> – Bestwert: <b>{best}{unit}</b>{grade} · Schnitt zuletzt {avg:.0f} · "
                           f"{len(scores)} Spiele · zuletzt: {last}")
 
     # --- Ablauf -------------------------------------------------------------------
@@ -173,6 +174,7 @@ class DrillsPage(QWidget):
         self.drill = cls(self.variant_box.currentData() or "")
         self.finished_id = None
         self.started.emit()
+        self.goal_text = self.beat_hint(Block("drill", "", "", 1, 0, cls.key))
         self.session_id = self.store.start_session(cls.key, {"variant": self.drill.variant})
         self.ids, self.coords = [[]], [[]]
         self.unsure = set()
@@ -181,6 +183,9 @@ class DrillsPage(QWidget):
         if self._auto():
             self.engine.reset_board()
         self._refresh()
+
+    def _score_text(self, st: drills.DrillState) -> str:
+        return f"Höchstes Finish {st.score or '–'}" if self.drill.key == "ladder" else f"{st.score} {st.score_label}"
 
     def _running(self) -> bool:
         return self.drill is not None and self.session_id is not None and not self.drill.state().over
@@ -261,8 +266,8 @@ class DrillsPage(QWidget):
         self.store.end_session(self.session_id)
         self.finished_id, self.session_id = self.session_id, None
         st = self.drill.state()
-        self.status_text = (f"<span style='color:#2ecc71; font-size:18px'><b>Fertig: {st.score} "
-                            f"{st.score_label}</b></span>" + (f" – {st.info}" if st.info else ""))
+        self.status_text = (f"<span style='color:#2ecc71; font-size:18px'><b>Fertig: "
+                            f"{self._score_text(st)}</b></span>" + (f" – {st.info}" if st.info else ""))
         self._show_best()
         self.saved.emit()
 
@@ -371,8 +376,10 @@ class DrillsPage(QWidget):
         tgt = (f"<span style='font-size:13px; color:#9aa'>{self.drill.name} · {progress}</span><br>"
                f"<span style='font-size:44px; color:#2ecc71'><b>{st.target_text}</b></span>"
                if not st.over else f"<span style='font-size:22px'><b>{self.drill.name} beendet</b></span>")
-        self.headline.setText(f"{tgt}<br><span style='font-size:30px'>{st.score} {st.score_label}</span>"
-                              f"<span style='color:#9aa'> · Treffer {st.hits}</span>")
+        score = self._score_text(st)
+        self.headline.setText(f"{tgt}<br><span style='font-size:30px'>{score}</span>"
+                              f"<span style='color:#9aa'> · Treffer {st.hits}</span>"
+                              + (f"<br>{self.goal_text}" if running and self.goal_text else ""))
         cur = self.drill.current
         for i, b in enumerate(self.chips):
             if i < len(cur):

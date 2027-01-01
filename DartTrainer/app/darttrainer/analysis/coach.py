@@ -47,6 +47,7 @@ class TargetStats:
     fatigue: bool = False
     outside_board: int = 0   # bei Doppeln: Darts außerhalb des Boards
     session_rates: list[float] = field(default_factory=list)
+    trend: tuple[float, float, float] | None = None      # Quote früher, Quote zuletzt, z-Wert
     neighbours: dict[str, int] = field(default_factory=dict)
 
     @property
@@ -81,6 +82,11 @@ def level(target: str, rate: float) -> str | None:
         if rate < limit:
             return name
     return None
+
+
+def shown_level(name: str | None) -> str | None:
+    """Einordnung nur zeigen, wenn sie ein Ansporn ist."""
+    return name if name in ("Liga-Niveau", "stark", "Profi-Bereich") else None
 
 
 def _var2d(pts: np.ndarray) -> float:
@@ -119,7 +125,13 @@ def target_stats(target: str, throws) -> TargetStats:
     per_session: dict[int, list[bool]] = defaultdict(list)
     for t, h in zip(throws, hits):
         per_session[t.session_id].append(h)
-    st.session_rates = [float(np.mean(v)) for _, v in sorted(per_session.items()) if len(v) >= 10]
+    runs = [v for _, v in sorted(per_session.items()) if len(v) >= 10]
+    st.session_rates = [float(np.mean(v)) for v in runs]
+    if len(runs) >= 4:                     # frühere gegen neuere Sessions, nur wenn es kein Zufall ist (~95 %)
+        a, b = sum(runs[:len(runs) // 2], []), sum(runs[len(runs) // 2:], [])
+        mean = (sum(a) + sum(b)) / (len(a) + len(b))
+        se = math.sqrt(mean * (1 - mean) * (1 / len(a) + 1 / len(b)))
+        st.trend = (float(np.mean(a)), float(np.mean(b)), (float(np.mean(b)) - float(np.mean(a))) / se if se else 0.0)
     if not len(pts_all):
         return st
     rel = pts_all - (ax, ay)
@@ -178,7 +190,7 @@ def tips_for(st: TargetStats) -> list[Tip]:
                     f"Erst {st.n} Darts auf {name}. Ab {MIN_DARTS} Darts erkennt der Coach Tendenzen, "
                     "ab ca. 100 Darts sind sie richtig belastbar.", "hinweis", 90)]
 
-    lvl = level(st.target, st.rate)
+    lvl = shown_level(level(st.target, st.rate))
     tips.append(Tip(f"{name}: {st.rate:.0%} Treffer pro Dart" + (f" ({lvl})" if lvl else ""),
                     f"{st.hits} von {st.n} Darts im Ziel, {st.sector_rate:.0%} zumindest in der richtigen Zahl. "
                     f"Deine Streuung: im Schnitt {st.spread:.0f} mm um den Mittelpunkt deines Trefferbilds.",
@@ -263,13 +275,12 @@ def tips_for(st: TargetStats) -> list[Tip]:
                                 "Achte auf eine ruhige, gerade Wurflinie."), "hinweis", 45))
 
     # 7) Trend über Sessions
-    if len(st.session_rates) >= 4:
-        half = len(st.session_rates) // 2
-        early, late = np.mean(st.session_rates[:half]), np.mean(st.session_rates[half:])
-        if late > early * 1.15 and late - early > 0.02:
+    if st.trend is not None:
+        early, late, z = st.trend
+        if z > 1.65:
             tips.append(Tip(f"{name}: du wirst besser!", f"{name}: von {early:.0%} auf {late:.0%} Treffer pro Dart "
                                                 "(frühere vs. neuere Sessions).", "stark", 5))
-        elif late < early * 0.85 and early - late > 0.02:
+        elif z < -2.0:
             tips.append(Tip(f"{name}: leichter Rückgang", f"{name}: von {early:.0%} auf {late:.0%} Treffer pro Dart. "
                                                  "Müdigkeit, neues Material oder geänderter Stand?", "hinweis", 25))
     return tips
@@ -284,11 +295,11 @@ def drill_suggestions(stats: list[TargetStats]) -> list[Tip]:
     if not by_ring.get("D"):
         out.append(Tip("Übung: Doppel trainieren",
                        "Bisher keine Doppel-Daten. Doppel entscheiden Legs – trainiere z. B. D16, D20, D8 "
-                       "(je 30 Darts) oder später Bob's 27.", "übung", 60))
+                       "(je 33 Darts) oder spiel die Finish-Leiter.", "übung", 60))
     elif dbl and np.mean([s.rate for s in dbl]) < 0.15:
-        out.append(Tip("Übung: Bob's 27 / Doppel-Runde",
-                       "Deine Doppelquote liegt unter 15 %. Kurz und täglich wirkt am besten: 10 Minuten Doppel "
-                       "reihum oder Bob's 27.", "übung", 55))
+        out.append(Tip("Übung: Finish-Leiter und Doppel",
+                       "Deine Doppelquote liegt unter 15 %. Kurz und täglich wirkt am besten: 33 Darts auf ein "
+                       "Doppel und eine Finish-Leiter.", "übung", 55))
     tri = [s for s in by_ring.get("T", []) if s.n >= MIN_DARTS]
     if tri:
         worst = max(tri, key=lambda s: s.spread)
@@ -301,7 +312,7 @@ def drill_suggestions(stats: list[TargetStats]) -> list[Tip]:
 def analyze(throws, drills: bool = True) -> Report:
     by_target: dict[str, list] = defaultdict(list)
     for t in throws:
-        if t.target and t.target[0] in "TDB":      # Stell-Darts auf große Singles sagen nichts über die Präzision
+        if t.target and (t.target[0] in "TDB" or t.target.isdigit()):      # Stell-Darts auf große Singles sagen nichts über die Präzision
             by_target[t.target].append(t)
     stats = [target_stats(tg, lst) for tg, lst in sorted(by_target.items(), key=lambda kv: -len(kv[1]))]
     tips: list[Tip] = []
@@ -314,25 +325,30 @@ def analyze(throws, drills: bool = True) -> Report:
     return Report(len(throws), stats, tips, points)
 
 
-# --- Hebel Richtung Q School ------------------------------------------------------------------------
+# --- Hebel: Was bringt am meisten? --------------------------------------------------------------------
 def lever_tips(first9: float | None, checkout: float | None, goal_avg: float) -> list[Tip]:
     """Was bringt im X01 am meisten: Scoring oder Doppel? (Modellrechnung aus First 9 und Checkout-Quote)"""
-    from ..core import qschool
+    from ..core import levels
 
     if first9 is None or checkout is None:
         return []
-    b = qschool.benchmark(goal_avg)
-    gain = qschool.levers(first9, checkout, goal_avg)
+    b = levels.benchmark(goal_avg)
+    gain = levels.levers(first9, checkout, goal_avg)
     f9, co = f"{first9:.1f}".replace(".", ","), f"{checkout:.0f} %"
+    low = goal_avg < 52
+    score = ("Ziel aufs ganze 20er-Feld: Erst die Zahl sicher treffen, das Triple kommt dann von selbst." if low else
+             "Mehr Darts auf T20 und T19.")
+    finish = ("Am besten: jedes Training eine Finish-Leiter und 33 Darts auf ein Doppel." if low else
+              "Täglich Bob's 27 oder die Finish-Leiter.")
     if max(gain.values()) < 1:
-        return [Tip("Scoring und Doppel sind auf Zielniveau", f"First 9 bei {f9}, Checkout-Quote {co}. Jetzt zählt "
-                    "Konstanz über lange Turniertage: viele Matches am Stück spielen.", "stark", 1)]
+        return [Tip("Scoring und Doppel passen zusammen", f"First 9 bei {f9}, Checkout-Quote {co}. Jetzt bringt "
+                    "Spielpraxis am meisten: viele Legs am Stück.", "stark", 1)]
     if gain["first9"] >= gain["checkout"]:
         return [Tip(f"Größter Hebel: Scoring (rund +{gain['first9']:.0f} Punkte Average)",
-                    f"Deine First 9 liegen bei {f9}, das Ziel sind etwa {b['first9']:.0f}. Die Checkout-Quote ({co}, Ziel "
-                    f"{b['checkout']:.0f} %) brächte rund +{gain['checkout']:.0f}. Mehr Darts auf T20 und T19.",
+                    f"Deine First 9 liegen bei {f9}, für Ø {goal_avg:.0f} typisch sind {b['first9']:.0f}. Die Checkout-Quote "
+                    f"({co}, typisch {b['checkout']:.0f} %) brächte rund +{gain['checkout']:.0f}. {score}",
                     "übung", 1)]
     return [Tip(f"Größter Hebel: Doppel (rund +{gain['checkout']:.0f} Punkte Average)",
-                f"Deine Checkout-Quote liegt bei {co}, das Ziel sind etwa {b['checkout']:.0f} %. Das Scoring (First 9 {f9}, "
-                f"Ziel {b['first9']:.0f}) brächte rund +{gain['first9']:.0f}. Täglich Bob's 27 und Catch 40.",
+                f"Deine Checkout-Quote liegt bei {co}, für Ø {goal_avg:.0f} typisch sind {b['checkout']:.0f} %. Das Scoring "
+                f"(First 9 {f9}, typisch {b['first9']:.0f}) brächte rund +{gain['first9']:.0f}. {finish}",
                 "übung", 1)]

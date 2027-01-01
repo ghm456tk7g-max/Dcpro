@@ -52,6 +52,20 @@ class Tile(QFrame):
         super().mousePressEvent(e)
 
 
+class SideColumn(QScrollArea):
+    """Rechte Spalte neben dem Board: scrollt, statt das Fenster über den Bildschirm hinaus wachsen zu lassen."""
+
+    def __init__(self, layout, width: int) -> None:
+        super().__init__()
+        inner = QWidget()
+        inner.setLayout(layout)
+        self.setWidget(inner)
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setFixedWidth(width)
+
+
 class ScrollPage(QScrollArea):
     """Seite mit senkrechtem Scrollbalken (kleine Bildschirme)."""
 

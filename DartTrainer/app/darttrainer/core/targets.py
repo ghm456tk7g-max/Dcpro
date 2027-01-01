@@ -24,7 +24,7 @@ def parse(code: str) -> tuple[str, int]:
 
 def label(code: str) -> str:
     ring, number = parse(code)
-    return {"BULL": "Bull", "": f"Segment {number}", "S": f"Single {number}", "D": f"Doppel {number}",
+    return {"BULL": "Bull", "": f"{number}er-Feld", "S": f"Single {number}", "D": f"Doppel {number}",
             "T": f"Triple {number}"}[ring] if ring != "BULL" else "Bull"
 
 
@@ -55,5 +55,5 @@ def is_sector_hit(code: str, x: float, y: float) -> bool:
     return board.score_point(x, y).number == number
 
 
-TRAINING_TARGETS = (["T20", "T19", "T18", "T17", "T16", "T15", "BULL"]
+TRAINING_TARGETS = (["20", "19", "18", "T20", "T19", "T18", "T17", "T16", "T15", "BULL"]
                     + [f"D{n}" for n in (20, 16, 8, 18, 12, 10, 4, 1, 6, 3, 2, 5, 7, 9, 11, 13, 14, 15, 17, 19)])

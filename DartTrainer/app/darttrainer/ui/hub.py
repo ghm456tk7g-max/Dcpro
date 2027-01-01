@@ -1,4 +1,4 @@
-"""Zentrale für den Trainingsstand: Tageswerte, Q-School-Einstellungen und automatische Sicherung."""
+"""Zentrale für den Trainingsstand: Tageswerte, Level und Abzeichen, Einstellungen und automatische Sicherung."""
 from __future__ import annotations
 
 import logging
@@ -9,7 +9,7 @@ from datetime import date, datetime
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from ..core import backup, paths, progress, qschool
+from ..core import backup, levels, paths, progress, training
 
 log = logging.getLogger(__name__)
 AUTOSAVE_MS = 10 * 60 * 1000
@@ -18,42 +18,56 @@ AUTOSAVE_MS = 10 * 60 * 1000
 class Hub(QObject):
     changed = Signal()                 # Tageswerte oder Einstellungen neu
     backupFinished = Signal()
+    celebrate = Signal(list)           # neue Level, Abzeichen, Rekorde und Sterne (levels.News)
 
     def __init__(self, db) -> None:
         super().__init__()
         self.db = db
         self.today = date.today()
-        self.cfg = qschool.load_config(db, self.today)
+        self.cfg = training.load_config(db, self.today)
         self.days: list[progress.Day] = []
         self.backup_error = ""
         self.backup_time: datetime | None = None
         self._running = threading.Lock()
+        self._again = False
         self._last_throw = -1
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._autosave)
         self._timer.start(AUTOSAVE_MS)
         self.reload()
+        self._known = self.snap
 
     # --- Tageswerte ---------------------------------------------------------------
     def reload(self) -> None:
         self.today = date.today()
         self.days = progress.load(self.db)
-        qschool.update_baseline(self.db, self.cfg, self.days)
+        self.snap = levels.snapshot(self.days, self.cfg.days_per_week, training.cups(self.db),
+                                    self.cfg.start_avg)
 
     def refresh(self) -> None:
         """Nach jeder Session: Tageswerte neu berechnen, anzeigen und sichern."""
         self.reload()
         self.changed.emit()
         self.save_async()
+        fresh, self._known = levels.news(self._known, self.snap, self.today), self.snap
+        if fresh:
+            self.celebrate.emit(fresh)
 
     def day(self, d: date | None = None) -> progress.Day:
         d = d or self.today
         return next((x for x in reversed(self.days) if x.day == d), progress.Day(d, {}))
 
-    def set_config(self, cfg: qschool.Config) -> None:
+    @property
+    def average(self) -> float:
+        """Dein Stand: gemessen, sonst die eigene Angabe."""
+        now = self.snap.standing.now
+        return now if now is not None else self.cfg.start_avg
+
+    def set_config(self, cfg: training.Config) -> None:
         self.cfg = cfg
-        qschool.save_config(self.db, cfg)
-        qschool.update_baseline(self.db, cfg, self.days)
+        training.save_config(self.db, cfg)
+        self.reload()
+        self._known = self.snap            # ein anderes Wochenziel ist kein neuer Erfolg
         self.changed.emit()
 
     # --- Sicherung ------------------------------------------------------------------
@@ -76,12 +90,15 @@ class Hub(QObject):
         return os.path.join(paths.user_dir(), "Fortschritt.csv")
 
     def save_async(self) -> None:
+        self._again = True
         if not self._running.acquire(blocking=False):
-            return
+            return                         # die laufende Sicherung hängt gleich noch eine an
 
         def work() -> None:
             try:
-                self._save()
+                while self._again:
+                    self._again = False
+                    self._save()
             finally:
                 self._running.release()
             try:

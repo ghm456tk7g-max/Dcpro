@@ -1,4 +1,4 @@
-"""Fortschritt: Kennzahlen mit Verlauf und Soll-Kurve, Bestleistungen und Tagestabelle."""
+"""Fortschritt: Kennzahlen mit Verlauf und nächstem Ziel, Bestleistungen und Tagestabelle."""
 from __future__ import annotations
 
 from datetime import date, timedelta
@@ -8,13 +8,15 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QComboBox, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget,
                                QTableWidgetItem, QTabWidget)
 
-from ..core import paths, progress, qschool
+from ..core import levels, paths, progress
 from ..core.progress import METRICS
 from .charts import LineChart
 from .tiles import ScrollPage, Tile, heading, hint
 
 RANGES = [("Letzte 30 Tage", 30), ("Letzte 90 Tage", 90), ("Letzte 12 Monate", 365), ("Gesamter Zeitraum", None)]
 WINDOW = 14
+COLUMNS = 6
+ALWAYS = ("avg", "first9", "n20", "dbl", "checkout", "darts")      # übrige Kacheln erst, wenn es Werte gibt
 
 
 class ProgressPage(ScrollPage):
@@ -41,13 +43,15 @@ class ProgressPage(ScrollPage):
         grid = QGridLayout()
         grid.setSpacing(8)
         self.tiles: dict[str, Tile] = {}
-        for i, m in enumerate(METRICS.values()):
+        for m in METRICS.values():
             t = Tile(m.name, m.key, spark=True)
             t.setToolTip(m.info)
             t.clicked.connect(self.select)
-            grid.addWidget(t, i // 5, i % 5)
-            grid.setColumnStretch(i % 5, 1)
+            t.setParent(self.widget())         # sonst blitzt die Kachel beim Einblenden als eigenes Fenster auf
             self.tiles[m.key] = t
+        self.grid, self._shown = grid, []
+        for c in range(COLUMNS):
+            grid.setColumnStretch(c, 1)
 
         self.title = heading("")
         self.info = hint()
@@ -89,9 +93,17 @@ class ProgressPage(ScrollPage):
         return min((d.day for d in self.hub.days), default=self.hub.today - timedelta(days=29))
 
     def show_data(self) -> None:
-        days, today, cfg = self.hub.days, self.hub.today, self.hub.cfg
+        days, today = self.hub.days, self.hub.today
         start = self._start()
         span = (today - start).days + 1
+        keys = [k for k, m in METRICS.items() if k in ALWAYS or any(m.parts(d.data)[1] for d in days)]
+        if keys != self._shown:
+            for t in self.tiles.values():
+                self.grid.removeWidget(t)
+                t.setVisible(t.key in keys)
+            for i, k in enumerate(keys):
+                self.grid.addWidget(self.tiles[k], i // COLUMNS, i % COLUMNS)
+            self._shown = keys
         for key, tile in self.tiles.items():
             m = METRICS[key]
             now = progress.aggregate(days, m, start, today)
@@ -105,12 +117,8 @@ class ProgressPage(ScrollPage):
         self.title.setText(m.name)
         points = [(d.day, v) for d in days if d.day >= start and (v := m.value(d.data)) is not None]
         avg = [(d, v) for d, v in progress.rolling(days, m, WINDOW) if d >= start]
-        target = []
-        t0 = max(start, cfg.start)
-        if qschool.expected(cfg, m.key, today) is not None and t0 <= today:
-            n = max(1, (today - t0).days)
-            steps = sorted({t0 + timedelta(days=round(n * i / 12)) for i in range(13)})
-            target = [(d, qschool.expected(cfg, m.key, d)) for d in steps]
+        goal = self._goal(m.key)
+        target = [(start, goal), (max(today, start + timedelta(days=1)), goal)] if goal is not None and points else []
         self.chart.set_data(points, avg, target, start, today, m.fmt,
                             f"Noch keine Werte für „{m.name}“ in diesem Zeitraum.")
         self.info.setText(m.info + "." + self._outlook(m, days, today))
@@ -121,46 +129,53 @@ class ProgressPage(ScrollPage):
         if now is None:
             return "keine Daten"
         if before is None or not has_previous:
-            return "&nbsp;"
+            return "erste Werte"
         diff = now - before
         if abs(diff) < 0.5 * 10 ** -m.decimals:
-            return "= unverändert zum Zeitraum davor"
+            return "= wie davor"
         arrow = "▲ +" if diff > 0 else "▼ −"
-        color = "#a3adb8" if m.key in ("darts", "minutes") else "#4cc76a" if diff > 0 else "#f18a59"
-        return f"<span style='color:{color}'>{arrow}{m.fmt_diff(abs(diff))}</span> zum Zeitraum davor"
+        color = "#a3adb8" if m.key in ("darts", "minutes") else "#4cc76a" if (diff > 0) != m.lower else "#f18a59"
+        return f"<span style='color:{color}'>{arrow}{m.fmt(abs(diff))}</span> zu davor"
+
+    def _goal(self, key: str) -> float | None:
+        """Nächstes Ziel: der typische Wert fürs nächste Level, sobald er über deiner Form liegt."""
+        nxt = self.hub.snap.standing.next
+        bench = levels.benchmark(nxt[0]) if nxt else {}
+        if key not in bench or self.hub.snap.standing.now is None:
+            return None
+        return bench[key] or None
 
     def _outlook(self, m: progress.Metric, days, today: date) -> str:
-        """Ehrlicher Ausblick: Trend der letzten 8 Wochen gegen das Ziel."""
-        goal = qschool.goal(self.hub.cfg, m.key)
+        """Was fehlt bis zum nächsten Level, und wohin zeigt der Trend der letzten 8 Wochen?"""
+        goal, nxt = self._goal(m.key), self.hub.snap.standing.next
         trend, form = progress.trend_per_week(days, m, today), progress.form(days, m, today)
         if goal is None or form is None:
             return ""
-        text = f" Form der letzten 14 Tage: {m.fmt(form)}, Ziel {m.fmt(goal)}."
-        weeks = (self.hub.cfg.target - today).days / 7
-        if trend is None or weeks <= 2:
+        sign = -1 if m.lower else 1
+        text = f" Form der letzten 14 Tage: {m.fmt(form)}."
+        gap = sign * (goal - form)
+        if gap <= 0:
+            return text + f" Damit bist du hier schon auf dem Niveau von {nxt[1]}."
+        text += f" Typisch für {nxt[1]}: {m.fmt(goal)}."
+        if trend is None or sign * trend <= 0.004 * abs(goal):
             return text
-        if form >= goal:
-            return text + " Ziel erreicht – jetzt halten."
-        if trend <= 0.02 * max(1.0, goal) / 10:
-            return text + " Der Trend der letzten 8 Wochen ist flach – Schwerpunkt wechseln oder Umfang erhöhen."
-        need = (goal - form) / trend
-        if need <= weeks:
-            return text + f" Bei gleichem Tempo erreichst du das Ziel in rund {max(1, round(need))} Wochen."
-        return text + (f" Trend: +{m.fmt_diff(trend * 4.3)} pro Monat. Für das Ziel bis zur Q School bräuchtest du "
-                       f"+{m.fmt_diff((goal - form) / weeks * 4.3)} pro Monat.")
+        weeks = gap / (sign * trend)
+        if weeks > 26:
+            return text + f" Es geht aufwärts: {'−' if m.lower else '+'}{m.fmt_diff(abs(trend) * 4.3)} pro Monat."
+        return text + f" Bei deinem Tempo bist du in rund {max(1, round(weeks))} Wochen dort."
 
     def _fill_tables(self, shown, days) -> None:
-        cols = [METRICS[k] for k in ("darts", "minutes", "avg", "first9", "checkout", "dbl", "t20", "bobs27", "catch40",
-                                     "jdc")]
-        notes = progress.notes(self.hub.db)
-        self.table.setColumnCount(len(cols) + 3)
-        self.table.setHorizontalHeaderLabels(["Datum", "Darts", "Zeit", "Average", "First 9", "Checkout", "Doppel", "T20",
-                                              "Bob's 27", "Catch 40", "JDC", "180er", "Notiz"])
+        cols = [METRICS[k] for k in ("darts", "minutes", "avg", "first9", "n20", "dbl", "checkout", "atc", "ladder", "jdc")]
+        notes, stars = progress.notes(self.hub.db), self.hub.snap.stars
+        heads = ["Datum", "Darts", "Zeit", "Average", "First 9", "20er-Feld", "Doppel", "Checkout", "Around", "Leiter", "JDC",
+                 "Sterne", "Notiz"]
+        self.table.setColumnCount(len(heads))
+        self.table.setHorizontalHeaderLabels(heads)
         self.table.setRowCount(len(shown))
         right = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
         for r, d in enumerate(reversed(shown)):
             texts = [d.day.strftime("%d.%m.%Y")] + [m.fmt(m.value(d.data)) for m in cols]
-            texts += [str(d.data.get("x01_all", {}).get("max180", 0) or "–"), notes.get(d.day.isoformat(), "")]
+            texts += [str(len(stars.get(d.day, [])) or "–"), notes.get(d.day.isoformat(), "")]
             for c, text in enumerate(texts):
                 item = QTableWidgetItem(text)
                 if 0 < c < len(texts) - 1:

@@ -1,4 +1,4 @@
-"""Trainingsspiele: Bob's 27, Around the Clock, Catch 40, JDC Challenge.
+"""Trainingsspiele: Bob's 27, Around the Clock, Finish-Leiter, Catch 40, JDC Challenge.
 
 Gespeichert werden nur die Aufnahmen (Listen von Feld-Codes: S20, D16, T19, SB, DB, M). Der Spielstand wird
 daraus jedes Mal komplett neu berechnet – Rückgängig und Korrektur sind dadurch immer konsistent.
@@ -177,21 +177,31 @@ class AroundTheClock(Drill):
                           if count else "", log=log, hits=hits, attempts=count)
 
 
-# --- Catch 40 ---------------------------------------------------------------------
-class Catch40(Drill):
-    key = "catch40"
-    name = "Catch 40"
-    description = ("Die Finishes 61 bis 100 auschecken (Double Out), je 6 Darts (2 Aufnahmen). Check mit 2 Darts = "
-                   "3 Punkte, mit 3 Darts = 2 Punkte (die 99 zählt auch mit 3 Darts 3 Punkte), mit 4–6 Darts = 1 Punkt. "
-                   "Maximal 120 Punkte.")
+# --- Finish-Spiele: Catch 40 und Finish-Leiter ---------------------------------------
+class _FinishDrill(Drill):
+    """Mehrere Finishes nacheinander, je 6 Darts (2 Aufnahmen), Double Out."""
+
     pad_visits = False
-    FINISHES = list(range(61, 101))
+    ROUNDS = 1
+
+    def _finish(self, results: list[tuple[int, int]]) -> int:
+        """Nächstes Finish. results: bisherige (Finish, gebrauchte Darts; 0 = nicht geschafft)."""
+        raise NotImplementedError
+
+    def _score(self, results: list[tuple[int, int]]) -> int:
+        raise NotImplementedError
+
+    def _gain(self, finish: int, darts: int) -> str:
+        """Kurztext zum geschafften Finish."""
+        return ""
 
     def state(self) -> DrillState:
-        score, log, hits = 0, [], 0
-        rounds = len(self.FINISHES)
+        results: list[tuple[int, int]] = []
+        log: list[str] = []
         vi = 0
-        for f_i, fin in enumerate(self.FINISHES):
+        while len(results) < self.ROUNDS:
+            no, fin = len(results) + 1, self._finish(results)
+            hits = sum(1 for _, n in results if n)
             rem, thrown = fin, 0
             for _attempt in range(2):
                 visit = self.visits[vi]
@@ -202,38 +212,73 @@ class Catch40(Drill):
                         route = x01.checkout(r.remaining, left)
                         tgt = route[0] if route else x01.suggest_target(r.remaining, left)
                         way = f" – Weg: {' · '.join(x01.code_label(c) for c in route)}" if route else ""
-                        return DrillState(tgt, x01.code_label(tgt), score, "Punkte", f_i + 1, rounds,
+                        return DrillState(tgt, x01.code_label(tgt), self._score(results), "Punkte", no, self.ROUNDS,
                                           info=f"Finish {fin}: Rest {r.remaining}, Dart {thrown + len(visit) + 1} "
-                                          f"von 6{way}", log=log, hits=hits, attempts=f_i + 1)
+                                          f"von 6{way}", log=log, hits=hits, attempts=no)
                     if r.finished:
-                        pts = self._points(thrown + r.used, fin)
-                        score += pts
-                        hits += 1
-                        msg = f"Check mit {thrown + r.used} Darts: +{pts}! "
+                        n = thrown + r.used
+                        score, hits = self._score(results + [(fin, n)]), hits + 1
+                        msg = f"Check mit {n} Darts{self._gain(fin, n)}! "
                     else:
-                        msg = "Bust. " if r.bust else ""
-                    return DrillState("T20", f"Finish {fin}", score, "Punkte", f_i + 1, rounds, False, True,
-                                      info=msg + "Darts ziehen", log=log, hits=hits, attempts=f_i + 1)
+                        score, msg = self._score(results), "Bust. " if r.bust else ""
+                    return DrillState("T20", f"Finish {fin}", score, "Punkte", no, self.ROUNDS, False, True,
+                                      info=msg + "Darts ziehen", log=log, hits=hits, attempts=no)
                 vi += 1
                 if r.finished:
-                    total = thrown + r.used
-                    pts = self._points(total, fin)
-                    score += pts
-                    hits += 1
-                    log.append(f"{fin}: Check mit {total} Darts → +{pts}")
+                    n = thrown + r.used
+                    log.append(f"{fin}: Check mit {n} Darts{self._gain(fin, n)}")
+                    results.append((fin, n))
                     break
                 rem = r.remaining
                 thrown += 3
             else:
                 log.append(f"{fin}: nicht geschafft")
-        return DrillState("T20", "Fertig", score, "Punkte", rounds, rounds, True, log=log, hits=hits,
-                          attempts=rounds)
+                results.append((fin, 0))
+        return DrillState("T20", "Fertig", self._score(results), "Punkte", self.ROUNDS, self.ROUNDS, True, log=log,
+                          hits=sum(1 for _, n in results if n), attempts=self.ROUNDS)
+
+
+class Catch40(_FinishDrill):
+    key = "catch40"
+    name = "Catch 40"
+    description = ("Die Finishes 61 bis 100 auschecken (Double Out), je 6 Darts (2 Aufnahmen). Check mit 2 Darts = "
+                   "3 Punkte, mit 3 Darts = 2 Punkte (die 99 zählt auch mit 3 Darts 3 Punkte), mit 4–6 Darts = 1 Punkt. "
+                   "Maximal 120 Punkte.")
+    ROUNDS = 40
+
+    def _finish(self, results) -> int:
+        return 61 + len(results)
+
+    def _score(self, results) -> int:
+        return sum(self._points(n, f) for f, n in results if n)
+
+    def _gain(self, finish: int, darts: int) -> str:
+        return f": +{self._points(darts, finish)}"
 
     @staticmethod
     def _points(darts: int, finish: int = 0) -> int:
         if darts <= 2 or (darts == 3 and finish == 99):     # 99 ist mit 2 Darts nicht checkbar
             return 3
         return 2 if darts == 3 else 1
+
+
+class FinishLadder(_FinishDrill):
+    key = "ladder"
+    name = "Finish-Leiter"
+    description = ("Zehn Finishes, je 6 Darts (2 Aufnahmen). Los geht es bei 32. Geschafft: Das nächste Finish ist 10 "
+                   "höher. Nicht geschafft: 5 tiefer. Dein Ergebnis ist das höchste Finish, das du gecheckt hast. Die "
+                   "Leiter pendelt sich auf deinem Niveau ein – so ist es nie zu leicht und nie zu schwer.")
+    ROUNDS = 10
+    START, UP, DOWN, LOWEST = 32, 10, 5, 12
+
+    def _finish(self, results) -> int:
+        fin = self.START
+        for _, n in results:
+            fin = fin + self.UP if n else max(self.LOWEST, fin - self.DOWN)
+        return fin
+
+    def _score(self, results) -> int:
+        return max((f for f, n in results if n), default=0)
 
 
 # --- JDC Challenge ------------------------------------------------------------------
@@ -311,4 +356,4 @@ class JDCChallenge(Drill):
                           info="Darts ziehen" if closed else f"Teil {part} von 3", log=log, hits=hits, attempts=att)
 
 
-DRILLS: dict[str, type[Drill]] = {d.key: d for d in (Bobs27, AroundTheClock, Catch40, JDCChallenge)}
+DRILLS: dict[str, type[Drill]] = {d.key: d for d in (Bobs27, AroundTheClock, FinishLadder, Catch40, JDCChallenge)}

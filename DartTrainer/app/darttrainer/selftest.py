@@ -236,6 +236,7 @@ def _run() -> None:
         _check("Auto-Kalibrierung über Oberfläche", all(done), f"{done}")
         # Training per Klick + Coach-Auswertung
         win.show_page(win.training)
+        win.training.target_box.setCurrentIndex(win.training.target_box.findData("T20"))
         win.training.count_box.setCurrentIndex(0)  # 33 Darts
         win.training.start()
         ax, ay = targets.aim_point("T20")

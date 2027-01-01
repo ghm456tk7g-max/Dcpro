@@ -1,13 +1,34 @@
 # 🎯 DartTrainer – lokales 3-Kamera Dart-Tracking & Training
 
-Reine Trainings-, Analyse- und Statistik-Software für zu Hause, ausgerichtet auf **ein Ziel: die PDC Q School**.
+Reine Trainings-, Analyse- und Statistik-Software für zu Hause. Der Gegner bist immer du selbst: kleine Ziele, Level, Sterne und
+Abzeichen statt Terminen und Vorgaben.
 Kein Online-Portal, keine Cloud: Alle Daten bleiben auf deinem PC.
 
 ## Dein Tag mit DartTrainer
 
-1. **Heute** öffnen: Countdown, Plan für heute, Trainingskalender, Schwerpunkt des Coaches.
+1. **Heute** öffnen: dein Level, der Plan für heute mit je einem **Wert zum Schlagen**, Kalender, Schwerpunkt des Coaches.
 2. Beim ersten Block auf **Starten** klicken und werfen. Erledigtes hakt das Programm selbst ab.
-3. Fertig. Speichern musst du nichts.
+3. Neue Sterne, Abzeichen, Rekorde und Level werden groß eingeblendet. Speichern musst du nichts.
+
+## Was dich besser werden lässt
+
+- **Level** nach deinem X01-Average, alle 3 Punkte eins: Starter I–III (ab 26), Bronze (ab 35), Silber (ab 44), Gold
+  (ab 53), Platin (ab 62), Diamant (ab 71), Meister (ab 80) und ganz oben Q-School-Niveau (ab 90).
+  - Dein Stand ist der Average deiner letzten rund 800 Darts im 501 Double Out (etwa 20 Legs). Ein einzelnes Leg schwankt
+    viel zu stark, um etwas auszusagen.
+  - Das Startlevel steht nach 120 Darts (etwa 3 Legs). Bis 800 Darts zählt deine eigene Angabe (Voreinstellung Ø 35) mit.
+  - Ein neues Level ist geschafft, wenn du es drei Trainingstage hältst. Danach bleibt es dir.
+- **Sterne** ⭐ gibt es, wenn du in einer Übung deinen eigenen Schnitt der letzten 10 Ergebnisse schlägst – höchstens einen
+  pro Übung und Tag. Der Wert zum Schlagen steht im Plan und beim Werfen auf dem Bildschirm.
+- **16 Abzeichen** in zusammen 150 Stufen: Hunderter, höchstes Finish, schnellstes Leg, stärkster besiegter Bot,
+  Trainingswochen und mehr. Die ersten Stufen schaffst du am ersten Tag.
+- **Gegner auf deinem Niveau:** Im „Kräftemessen“ wartet ein Bot, der etwas stärker ist als der stärkste, den du besiegt
+  hast. Im **Turnier** (Viertelfinale bis Finale, Best of 3) geht es um einen Pokal.
+- **Tagesplan** nach deinem Average, den schwächsten wichtigen Doppeln und deiner Zeit (Voreinstellung 4 Tage pro Woche,
+  45 Minuten; änderbar unter „Level & Erfolge“):
+  - unter Ø 45: das ganze 20er- und 19er-Feld, Finish-Leiter, einzelne Doppel, viel X01
+  - ab Ø 45: dazu T20, ab etwa Ø 52 Bob's 27, ab Ø 62 T19 und (ab 75 Minuten) Catch 40
+  - Mindestens ein Drittel der Zeit wird gespielt. Nach dem Wochenziel ist jeder weitere Tag ein Bonustag.
 
 ### So wird dein Fortschritt gesichert
 
@@ -66,7 +87,7 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
    Miss). Ohne Kameras funktioniert die Eingabe komplett per Klick. Nach je 33 Darts und am Ende gibt der
    Coach eine Bilanz.
 4. **X01:** 301/501/701, Double/Single/Master Out, optional Double In, 1 Leg bis „First to 7“, solo oder
-   gegen einen **Bot** mit wählbarem Average (≈ 25 … 100). Rechts stehen Rest, Legs und Schnitt, darunter der
+   gegen einen **Bot** mit wählbarem Average (≈ 20 … 100, vorausgewählt ist einer auf deinem Niveau). Rechts stehen Rest, Legs und Schnitt, darunter der
    **Checkout-Weg** (z. B. 100 → T20 · D20) bzw. das beste Ziel ohne Finish (kein Bust, Bogey-Reste vermeiden).
    Mit Kameras: werfen, ziehen – fertig; bei Bust/Checkout reicht es, die Darts zu ziehen. Wirfst du, während der
    Bot noch dran ist, merkt sich das Programm deine Darts. **Rückgängig** geht über Aufnahmen und Legs hinweg, auch
@@ -75,6 +96,8 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
    Statistik je Spiel: Average, First 9, Checkout-Quote, höchstes Finish, bestes Leg, 100+/140+/180.
    Deine Darts landen mit Position und angepeiltem Feld in der Datenbank (fließen in Heatmap und Coach ein).
 5. **Trainingsspiele:**
+   - **Finish-Leiter** – 10 Runden mit je 6 Darts, Start bei 32. Geschafft: das nächste Finish ist 10 höher. Nicht
+     geschafft: 5 niedriger. Es zählt das höchste gecheckte Finish. So bleibt es auf jedem Niveau schaffbar.
    - **Bob's 27** – 3 Darts je Doppel D1 … D20 und Bull, Start 27, Treffer +Doppelwert, keiner −Doppelwert
      (Variante „bis zum Ende“ spielt auch im Minus weiter).
    - **Around the Clock** – 1 bis 20 und Bull, gezählt werden die Darts (jedes Feld, nur Doppel, nur Triple,
@@ -83,7 +106,7 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
      (Ausnahme 99: geht nicht mit 2 Darts, deshalb 3 Punkte mit 3 Darts). Höchstwert 120.
    - **JDC Challenge** – Shanghai 10–15, je 1 Dart auf alle Doppel (50 je Treffer) und Bull (100), Shanghai 15–20.
      Höchstwert 3380. Das Ergebnis nennt auch die Stufe (Weiß bis Schwarz).
-   Das nächste Ziel wird groß angezeigt und auf dem Board markiert, bei Catch 40 inkl. Checkout-Weg. Bestwert,
+   Das nächste Ziel wird groß angezeigt und auf dem Board markiert, bei Finish-Leiter und Catch 40 inkl. Checkout-Weg. Bestwert,
    Schnitt und letzte Ergebnisse je Spiel stehen unten. Eingabe/Korrektur wie im Training.
 6. **Analyse & Coach:** Heatmap aller Darts (filterbar nach Zeitraum und Ziel), Zielpunkt, Mittelpunkt
    deines Trefferbilds und Streu-Ellipse, Kennzahlen pro Ziel und konkrete Tipps.
@@ -94,37 +117,19 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
    in den anderen Kameras markiert. Liegen die türkisen Markierungen überall an derselben Stelle,
    ist die Kalibrierung gut.
 
-8. **Fortschritt:** Zehn Kennzahlen mit Verlauf. Kachel anklicken → großer Verlauf mit Tageswerten, 14-Tage-Schnitt und
-   **Soll-Linie** bis zur Q School, dazu ein Ausblick aus dem Trend der letzten 8 Wochen. Darunter Tagestabelle und
-   Bestleistungen.
-9. **Q School:** Termin, Ziel-Average, Trainingstage und Minuten einstellen; Jahresphasen, Soll-Ist-Vergleich und die
-   Turnier-Simulation.
+8. **Level & Erfolge:** alle Level, was dir zum nächsten noch fehlt, Abzeichen, Turnier, Trainingsumfang.
+9. **Fortschritt:** Bis zu 13 Kennzahlen mit Verlauf. Kachel anklicken → großer Verlauf mit Tageswerten, 14-Tage-Schnitt und
+   dem typischen Wert fürs **nächste Level** als Linie. Darunter Tagestabelle (mit Sternen) und Bestleistungen.
 
-## Der Weg zur Q School
-
-- **Phasen**, vom Termin rückwärts gerechnet: Grundlagen → Aufbau → Wettkampf (10 Wochen) → Zuspitzen (2 Wochen, halber
-  Umfang).
-- **Tagesplan:** aus Phase, Wochentag im Plan, verfügbarer Zeit und deinen schwächsten wichtigen Doppeln. Mindestens ein
-  Drittel der Zeit wird gespielt. Ist das Wochenziel erreicht, steht „Erholungstag“ da.
-- **Startwert:** Der Average deiner ersten Trainingstage (ab 300 Darts im X01). Von dort läuft die Soll-Linie gerade zum
-  Ziel, das zwei Wochen vor dem Turnier erreicht sein soll.
-- **Simulation:** ganzer Turniertag im K.-o.-Modus. First Stage Best of 9 über 5 Runden, Final Stage Best of 11 über
-  6 Runden. Zwischen den Matches kannst du das Programm beenden.
-
-### Was gesichert ist und was Annahme
+### Was gemessen ist und was Annahme
 
 | Angabe | Grundlage |
 |---|---|
-| Format 2027: First Stage 3 Tage, Best of 9, letzte 16 jedes Tages kommen weiter; Final Stage 4 Tage, 128 Spieler, Best of 11, beide Finalisten eines Tages bekommen die Tour Card, weitere über die Order of Merit | [PDC Europe](https://www.pdc-europe.tv/news/startschuss-fur-die-q-school-2027-anmeldung-ab-sofort-moglich), [Dartsnews](https://dartsnews.com/pdc/pdc-uk-and-european-q-school-2027-format-tv-guide-and-participants) |
-| Q School 2027: 4.–10. Januar in Kalkar, Startgeld 475 £, Anmeldeschluss 28.12.2026, Mindestalter 16 | wie oben |
-| Ø 78,1 aller Spieler der European Q-School 2022 | [Dartsnews](https://dartsnews.com/pdc/2022-q-school-in-numbers-top-statistics-from-the-race-to-a-tour-card) |
-| **Termin 03.01.2028** | **Annahme** nach dem Muster der letzten Jahre. Bitte eintragen, sobald die PDC ihn nennt |
-| **Ziel-Average 90** | **Annahme:** Es gibt keine offizielle Grenze. Berichtet wurden Tour Cards mit Schnitt 85 bis über 90 |
-| Zielwerte für First 9, Checkout, Doppel, T20 und Trainingsspiele | **simuliert** für einen gleichmäßig streuenden Spieler mit deinem Ziel-Average |
-| Stärke der Gegner in der Simulation (Ø 73–84 bzw. 81–91, von Runde zu Runde steigend) | **Annahme** |
-
-Die Quellen wurden über die Zusammenfassungen einer Websuche ausgewertet (Stand 1. Januar 2027). Regeln und Fristen vor
-der Anmeldung bitte auf der PDC-Seite prüfen.
+| Average, Quoten, Sterne, Abzeichen | deine gespeicherten Darts, jederzeit neu berechenbar |
+| Level-Grenzen und -Namen | frei gewählt, 3 Punkte Abstand |
+| „Typisch für Ø …“ (20er-Feld, First 9, Doppel, Checkout, Trainingsspiele) | **simuliert** für einen gleichmäßig streuenden Spieler mit diesem Average. Echte Spieler weichen ab |
+| Gegner im Turnier: 6 und 3 Punkte unter deinem Stand, im Finale gleich stark, jeweils mit etwas Zufall | **Annahme** |
+| Optionale Q-School-Turniere: First Stage Best of 9 über 5 Runden, Final Stage Best of 11 über 6 Runden | Format 2027 laut [PDC Europe](https://www.pdc-europe.tv/news/startschuss-fur-die-q-school-2027-anmeldung-ab-sofort-moglich) und [Dartsnews](https://dartsnews.com/pdc/pdc-uk-and-european-q-school-2027-format-tv-guide-and-participants), gelesen über die Zusammenfassung einer Websuche; Gegnerstärke (Ø 73–84 bzw. 81–91) ist **Annahme** |
 
 ## So funktioniert die automatische Erkennung
 
@@ -144,13 +149,13 @@ der Anmeldung bitte auf der PDC-Seite prüfen.
 
 Alles lokal, auf Basis der exakten X/Y-Position jedes Darts:
 
-- **Trefferquote** pro Ziel mit grober Einordnung (Einsteiger … Profi-Bereich) und „richtige Zahl“-Quote
+- **Trefferquote** pro Ziel (ab Liga-Niveau mit Einordnung) und „richtige Zahl“-Quote
 - **Systematische Verschiebung** (z. B. „8 mm links, 3 mm zu tief“) – nur wenn statistisch gesichert –
   mit typischen Ursachen und Korrektur (Stand statt Arm korrigieren, Loslass-Zeitpunkt …)
 - **Form der Streuung:** vor allem in der Höhe (Timing/Tempo) oder seitlich (Richtung/Ellbogen)
 - **Dart 1 vs. Dart 3** und **Ermüdung** im Verlauf einer Session (F-Test, keine Zufallsmeldungen)
 - **Doppel:** Anteil der Darts außerhalb des Boards → Zielpunkt nach innen legen
-- **Größter Hebel:** bringt dir gerade mehr Scoring oder mehr Checkout-Quote den größeren Sprung zum Ziel-Average?
+- **Größter Hebel:** bringt dir gerade mehr Scoring oder mehr Checkout-Quote den größeren Sprung?
 - **Häufigstes Nachbarfeld**, **Trend über Sessions**, passende **Übungsvorschläge**
 
 ## Projektstruktur (für Entwicklung)
@@ -166,13 +171,14 @@ DartTrainer/
 │     ├─ core/     board.py (Geometrie & Segment-Zuordnung), targets.py (Zielfelder), throws.py (Würfe),
 │     │            x01.py (Regeln, Checkout-Wege, Bot, Statistik), drills.py (Trainingsspiele),
 │     │            database.py (SQLite), paths.py,
-│     │            progress.py (Tageswerte, Trends), qschool.py (Plan, Zielwerte, Turnier),
+│     │            progress.py (Tageswerte, Trends), levels.py (Level, Sterne, Abzeichen),
+│     │            training.py (Tagesplan, Turniere),
 │     │            backup.py (tägliche Sicherung), startup.py (Stand finden/reparieren)
 │     ├─ analysis/ coach.py (Auswertung & Tipps)
 │     ├─ vision/   camera.py (3 Kamera-Threads, DirectShow), devices.py (Kameranamen),
 │     │            calibration.py (Homographie), autocalib.py (Auto-Kalibrierung), synthetic.py (Testbilder),
 │     │            detector.py (Änderung & Dart-Achse pro Kamera), fusion.py (Achsen-Schnitt), engine.py (Ablauf)
-│     ├─ ui/       main_window, today_page, progress_page, qschool_page, hub, charts, tiles,
+│     ├─ ui/       main_window, today_page, progress_page, level_page, banner, hub, charts, tiles,
 │     │            live_page, training_page, x01_page, drills_page,
 │     │            analysis_page, auto_calibration_page,
 │     │            calibration_page, settings_page, video_view, board_widget, heatmap, coach_widgets
@@ -195,5 +201,6 @@ Windows-Rechner aus und stellt die fertige `DartTrainer.exe` als Artifact bereit
       Ziehen-Erkennung, Korrektur per Klick aufs virtuelle Board)
 - [ ] **Schritt 2b:** Feintuning mit echten Kameras (Log-Datei auswerten, Schwellen anpassen)
 - [x] **Schritt 3:** X01 mit Checkout-Vorschlägen, Bot und Match-Statistik
-- [x] **Schritt 3b:** Trainingsspiele: Bob's 27, Around the Clock, Catch 40, JDC Challenge
-- [x] **Schritt 4:** Tägliche Fortschrittswerte mit Kurven, Tagesplan, Q-School-Ziel, Turnier-Simulation, Sicherungen
+- [x] **Schritt 3b:** Trainingsspiele: Finish-Leiter, Bob's 27, Around the Clock, Catch 40, JDC Challenge
+- [x] **Schritt 4:** Tägliche Fortschrittswerte mit Kurven, Tagesplan, Turniere, Sicherungen
+- [x] **Schritt 5:** Level, Sterne, Abzeichen und Gegner auf deinem Niveau

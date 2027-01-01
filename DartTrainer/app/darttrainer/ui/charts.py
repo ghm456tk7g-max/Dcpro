@@ -1,4 +1,4 @@
-"""Diagramme (QPainter): Verlaufskurve mit Soll-Linie, Mini-Kurve, Trainingskalender, Phasenleiste, Messbalken.
+"""Diagramme (QPainter): Verlaufskurve mit Ziellinie, Mini-Kurve, Trainingskalender, Level-Leiter, Messbalken.
 
 Farben: eine Serie = ein Blau; Einzeltage treten zurück, der gleitende Durchschnitt trägt die Aussage.
 Beschriftungen stehen immer in Textfarben, Statusfarben nur zusammen mit Symbol und Text.
@@ -40,7 +40,7 @@ def nice_ticks(lo: float, hi: float, n: int = 5) -> list[float]:
 
 
 class LineChart(QWidget):
-    """Tageswerte (Punkte), gleitender Durchschnitt (Linie) und Soll-Kurve (gestrichelt), mit Ablesehilfe."""
+    """Tageswerte (Punkte), gleitender Durchschnitt (Linie) und nächstes Ziel (gestrichelt), mit Ablesehilfe."""
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -52,7 +52,7 @@ class LineChart(QWidget):
         self.target: list[tuple[date, float]] = []
         self.start = self.end = date.today()
         self.fmt = str
-        self.target_name = "Soll"
+        self.target_name = "Nächstes Ziel"
         self.empty_text = ""
         self._hover: int | None = None
 
@@ -343,54 +343,67 @@ class CalendarHeat(QWidget):
             self.dayClicked.emit(d)
 
 
-class PhaseBar(QWidget):
-    """Jahresplan als Leiste: Phasen maßstäblich, „Heute“ markiert."""
+class LevelLadder(QWidget):
+    """Alle Level von links nach rechts: erreichte gefüllt, das nächste mit deinem Fortschritt, Ränge beschriftet."""
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
-        self.phases: list = []
-        self.today = date.today()
-        self.target: date | None = None
+        self.levels: list[tuple[int, str]] = []
+        self.reached, self.fraction = -1, 0.0
+        self.dates: dict[int, str] = {}
         self.setFixedHeight(66)
+        self.setMouseTracking(True)
 
-    def set_data(self, phases, target: date, today: date) -> None:
-        self.phases, self.target, self.today = phases, target, today
+    def set_data(self, levels, reached: int | None, fraction: float, dates: dict[int, str]) -> None:
+        self.levels, self.reached = levels, -1 if reached is None else reached
+        self.fraction, self.dates = fraction, dates
         self.update()
 
+    def _cell(self, i: int) -> QRectF:
+        w = (self.width() - 2) / max(1, len(self.levels))
+        return QRectF(1 + i * w + 1, 22, w - 2, 22)
+
     def paintEvent(self, _e) -> None:
-        if not self.phases or self.target is None:
-            return
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        start = self.phases[0].start
-        total = max(1, (self.target - start).days)
-        w = self.width() - 2
-
-        def x(d: date) -> float:
-            return 1 + w * min(1.0, max(0.0, (d - start).days / total))
-
-        for ph in self.phases:
-            x0, x1 = x(ph.start), x(ph.end + timedelta(days=1))
-            if x1 - x0 < 3:
-                continue
-            now = ph.start <= self.today <= ph.end
+        last = ""
+        for i, (limit, name) in enumerate(self.levels):
+            r = self._cell(i)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor("#1b64be") if now else QColor("#2f3944"))
-            p.drawRoundedRect(QRectF(x0, 20, x1 - x0 - 2, 26), 4, 4)
-            p.setFont(_font(12, now))
-            p.setPen(QColor("#ffffff") if now else TEXT2)
-            if p.fontMetrics().horizontalAdvance(ph.name) + 14 < x1 - x0:
-                p.drawText(QRectF(x0 + 7, 20, x1 - x0 - 12, 26), Qt.AlignmentFlag.AlignVCenter, ph.name)
-            p.setFont(_font(11))
-            p.setPen(TEXT2)
-            if x1 - x0 > 60:
-                p.drawText(QRectF(x0, 48, 80, 16), Qt.AlignmentFlag.AlignLeft, ph.start.strftime("%d.%m.%y"))
-        if start <= self.today < self.target:
-            xt = x(self.today)
-            p.setPen(QPen(TEXT, 2))
-            p.drawLine(QPointF(xt, 16), QPointF(xt, 48))
-            p.setFont(_font(11, True))
-            p.drawText(QRectF(min(max(0.0, xt - 20), self.width() - 42), 0, 42, 15), Qt.AlignmentFlag.AlignCenter, "Heute")
+            p.setBrush(SERIES if i <= self.reached else QColor("#2b323b"))
+            p.drawRoundedRect(r, 3, 3)
+            if i == self.reached + 1 and self.reached >= 0:
+                if self.fraction > 0.02:
+                    p.setBrush(QColor("#1b64be"))
+                    p.drawRoundedRect(QRectF(r.left(), r.top(), max(4.0, r.width() * self.fraction), r.height()), 3, 3)
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.setPen(QPen(TEXT, 1.4))
+                p.drawRoundedRect(r, 3, 3)
+            rank = name.split(" ")[0]
+            p.setFont(_font(11, i == self.reached))
+            p.setPen(TEXT if i <= self.reached else TEXT2)
+            if limit:
+                p.drawText(QRectF(r.left() - 6, 47, r.width() + 12, 15), Qt.AlignmentFlag.AlignCenter, str(limit))
+            if rank != last:
+                here = self.reached >= 0 and rank == self.levels[self.reached][1].split(" ")[0]
+                text = "Q School" if i == len(self.levels) - 1 else rank
+                p.setFont(_font(11, here))
+                p.setPen(TEXT if here else TEXT2)
+                box = QRectF(r.left(), 2, r.width() * 3 + 4, 17)
+                if i == len(self.levels) - 1:
+                    box = QRectF(r.right() - 90, 2, 90, 17)
+                    p.drawText(box, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, text)
+                elif i:
+                    p.drawText(box, Qt.AlignmentFlag.AlignVCenter, text)
+                last = rank
+
+    def mouseMoveEvent(self, e) -> None:
+        for i, (limit, name) in enumerate(self.levels):
+            if self._cell(i).adjusted(-1, -20, 1, 20).contains(e.position()):
+                state = f"erreicht am {self.dates[i]}" if i in self.dates else "erreicht" if i <= self.reached else "noch offen"
+                QToolTip.showText(e.globalPosition().toPoint(), f"<b>{name}</b><br>" + (f"ab Ø {limit}, " if limit else "")
+                                  + state, self)
+                return
 
 
 class Meter(QWidget):

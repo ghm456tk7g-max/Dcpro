@@ -15,8 +15,10 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGroupBox, QHB
 from ..analysis import coach
 from ..core import board, targets
 from ..core.throws import ThrowStore
+from ..core.training import Block
 from .board_widget import BoardWidget
 from .coach_widgets import TipList
+from .tiles import SideColumn
 
 
 class TrainingPage(QWidget):
@@ -29,6 +31,8 @@ class TrainingPage(QWidget):
         self.store = ThrowStore(db)
         self.engine = engine
         self.session_id: int | None = None
+        self.beat_hint = lambda block: ""      # setzt das Hauptfenster: „Zu schlagen: …“
+        self.goal_text = ""
         self.target = "T20"
         self.total = 99
         self.darts: list[list] = []      # [id, x, y, Treffer, Aufnahme, unsicher]; x/y = None: neben dem Board
@@ -102,13 +106,10 @@ class TrainingPage(QWidget):
         side.addWidget(self.tips, 1)
         side.addWidget(self.analysis_btn)
         side.addWidget(hint)
-        side_w = QWidget()
-        side_w.setLayout(side)
-        side_w.setFixedWidth(420)
 
         root = QHBoxLayout(self)
         root.addWidget(self.board, 1)
-        root.addWidget(side_w)
+        root.addWidget(SideColumn(side, 420))
         self._refresh()
 
     # --- Ablauf -------------------------------------------------------------
@@ -137,6 +138,7 @@ class TrainingPage(QWidget):
         self.target = self.target_box.currentData()
         self.total = self.count_box.currentData()
         self.started.emit()
+        self.goal_text = self.beat_hint(Block("sector", "", "", self.total, 0, self.target))
         self.session_id = self.store.start_session("sector", {"target": self.target, "darts": self.total})
         self.darts = []
         self.visit_no = 1
@@ -279,7 +281,8 @@ class TrainingPage(QWidget):
         state = f"Dart {min(n + 1, self.total)} / {self.total}" if running else f"Beendet nach {n} Darts"
         self.progress.setText(
             f"<span style='font-size:34px'><b>{targets.label(self.target)}</b></span><br>"
-            f"<span style='font-size:20px'>{state} · Treffer <b>{hits}</b> ({rate})</span><br>richtige Zahl: {sector}")
+            f"<span style='font-size:20px'>{state} · Treffer <b>{hits}</b> ({rate})</span><br>"
+            + (self.goal_text if running and self.goal_text else f"richtige Zahl: {sector}"))
         idx = self._shown_visit()
         visit = self.darts[idx[0]][4] if idx else self.visit_no
         self.visit.setText(f"Aufnahme {visit}" + ("  –  <span style='color:#ffcc00'>Korrektur: richtige Stelle "

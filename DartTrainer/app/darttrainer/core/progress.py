@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from . import x01
 from .drills import DRILLS
 
-VERSION = 1                  # erhöhen, wenn sich die Berechnung ändert -> alle Tage werden neu berechnet
+VERSION = 2                  # erhöhen, wenn sich die Berechnung ändert -> alle Tage werden neu berechnet
 GAP_MAX_S = 120              # längere Pausen zählen nicht als Trainingszeit
 TRAINED_MIN = 30             # ab so vielen Darts gilt ein Tag als Trainingstag
 
@@ -39,7 +39,7 @@ def compute_day(rows) -> dict:
     for r in rows:
         sessions.setdefault(r[0], []).append(r)
     day: dict = {"darts": len(rows), "minutes": 0.0, "modes": {}, "targets": {}, "drills": {}, "sector": {},
-                 "dbl": [0, 0], "t20": [0, 0], "trp": [0, 0], "legs_played": 0, "matches": [], "qs_matches": 0}
+                 "sector_runs": {}, "dbl": [0, 0], "t20": [0, 0], "trp": [0, 0], "n20": [0, 0], "legs_played": 0, "matches": [], "qs_matches": 0}
     official, every = x01.X01Stats(), x01.X01Stats()
     seconds = 0.0
     for lst in sessions.values():
@@ -52,6 +52,9 @@ def compute_day(rows) -> dict:
         seconds += sum(min(GAP_MAX_S, max(0.0, _seconds(a, b))) for a, b in zip(times, times[1:]))
         for r in lst:
             seg, tgt = r[5], r[6]
+            if tgt in ("T20", "20"):                 # Scoring auf die 20: zählt die Zahl, egal welcher Ring
+                day["n20"][0] += hit_by_code("20", seg)
+                day["n20"][1] += 1
             if not tgt or tgt[0] not in "DTB" and tgt != "SB":
                 continue
             hit = hit_by_code(tgt, seg)
@@ -66,6 +69,7 @@ def compute_day(rows) -> dict:
             tgt = opts.get("target") or lst[0][6]
             if tgt:
                 day["sector"][tgt] = day["sector"].get(tgt, 0) + len(lst)
+                day["sector_runs"].setdefault(tgt, []).append([sum(hit_by_code(tgt, r[5]) for r in lst), len(lst)])
         elif mode == "x01":
             s = x01.X01Settings(int(opts.get("start", 501)), opts.get("out", "double"), bool(opts.get("double_in")))
             st = x01.compute_stats(x01.rebuild_visits([(r[3], r[4], r[5], r[6]) for r in lst], s), s)
@@ -152,6 +156,7 @@ class Metric:
     unit: str = ""                 # "" | "%" | "min"
     decimals: int = 1
     info: str = ""
+    lower: bool = False            # kleiner ist besser
     min_weight: float = 1          # so viele Darts/Spiele braucht ein Tag, um als Punkt zu zählen
 
     def parts(self, d: dict) -> tuple[float, float]:
@@ -163,7 +168,7 @@ class Metric:
             return 3 * x.get("first9_points", 0), x.get("first9_darts", 0)
         if self.key == "checkout":
             return 100 * x.get("checkouts", 0), x.get("checkout_attempts", 0)
-        if self.key in ("dbl", "t20"):
+        if self.key in ("dbl", "t20", "n20"):
             return 100 * d.get(self.key, [0, 0])[0], d.get(self.key, [0, 0])[1]
         if self.key in DRILLS:
             lst = d.get("drills", {}).get(self.key, [])
@@ -188,12 +193,16 @@ class Metric:
 METRICS: dict[str, Metric] = {m.key: m for m in (
     Metric("avg", "X01-Average", info="3-Dart-Average in 501/701 Double Out, alle Legs des Tages", min_weight=45),
     Metric("first9", "First 9", info="Average der ersten 9 Darts je Leg – dein Scoring", min_weight=18),
-    Metric("checkout", "Checkout-Quote", "%", 0, "Treffer pro Dart aufs Finish-Doppel im X01", 5),
-    Metric("dbl", "Doppelquote", "%", 0, "Treffer pro Dart auf Doppel, alle Spiele zusammen", 15),
-    Metric("t20", "Triple-20-Quote", "%", 0, "Treffer pro Dart auf T20, Sektor-Training und X01", 30),
+    Metric("n20", "20er-Feld", "%", 0, "So oft triffst du die 20, wenn du auf sie zielst (egal ob Single oder Triple)",
+           min_weight=30),
+    Metric("t20", "Triple 20", "%", 0, "Treffer pro Dart auf T20, Sektor-Training und X01", min_weight=30),
+    Metric("dbl", "Doppelquote", "%", 0, "Treffer pro Dart auf Doppel, alle Spiele zusammen", min_weight=15),
+    Metric("checkout", "Checkout-Quote", "%", 0, "Treffer pro Dart aufs Finish-Doppel im X01", min_weight=5),
+    Metric("atc", "Around the Clock", "", 0, "Darts von der 1 bis zum Bull, Tagesschnitt – weniger ist besser", True),
+    Metric("ladder", "Finish-Leiter", "", 0, "Höchstes Finish auf der Leiter, Tagesschnitt"),
+    Metric("jdc", "JDC Challenge", "", 0, "Tagesschnitt aller vollständigen Spiele"),
     Metric("bobs27", "Bob's 27", "", 0, "Tagesschnitt aller Spiele"),
     Metric("catch40", "Catch 40", "", 0, "Tagesschnitt aller vollständigen Spiele"),
-    Metric("jdc", "JDC Challenge", "", 0, "Tagesschnitt aller vollständigen Spiele"),
     Metric("darts", "Darts pro Trainingstag", "", 0, "Umfang"),
     Metric("minutes", "Trainingszeit", "min", 0, "Reine Wurfzeit ohne lange Pausen"),
 )}
@@ -300,7 +309,7 @@ def personal_bests(days: list[Day]) -> list[Best]:
     names = [("match", "Bester Match-Average", "{:.1f}"), ("avg", "Bester Tages-Average (ab 3 Legs)", "{:.1f}"),
              ("leg", "Bestes Leg (501)", "{:.0f} Darts"), ("finish", "Höchstes Finish", "{:.0f}"),
              ("180", "Meiste 180er an einem Tag", "{:.0f}"), ("bobs27", "Bob's 27", "{:.0f} Punkte"),
-             ("catch40", "Catch 40", "{:.0f} Punkte"), ("jdc", "JDC Challenge", "{:.0f} Punkte"),
+             ("ladder", "Finish-Leiter", "{:.0f}"), ("catch40", "Catch 40", "{:.0f} Punkte"), ("jdc", "JDC Challenge", "{:.0f} Punkte"),
              ("atc", "Around the Clock", "{:.0f} Darts"), ("darts", "Meiste Darts an einem Tag", "{:.0f}")]
     return [Best(n, fmt.format(best[k][0]).replace(".", ",") if k in best else "–", best[k][1] if k in best else None)
             for k, n, fmt in names]

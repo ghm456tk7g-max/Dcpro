@@ -15,11 +15,24 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridL
 
 from ..core import board, targets, x01
 from ..core.throws import ThrowStore
+from ..core.training import Block
 from .board_widget import BoardWidget
+from .tiles import SideColumn
 
 BOT_DART_MS = 650
 COMMIT_DELAY_MS = 1200
 BOT_SPEEDS = [("Bot wirft normal", 1.0), ("Bot wirft schnell", 0.35), ("Bot wirft langsam (echtes Tempo)", 3.0)]
+
+
+def praise(score: int) -> str:
+    """Punkte der Aufnahme, ab 60 mit Anerkennung."""
+    if score >= 180:
+        return "<span style='font-size:30px'>👑 <b>ONE HUNDRED AND EIGHTY!</b></span>"
+    if score >= 100:
+        return f"<span style='font-size:28px'>{'🔥' if score >= 140 else '💯'} <b>{score}!</b></span>"
+    if score >= 60:
+        return f"<span style='font-size:22px'>👍 <b>{score}</b></span>"
+    return f"<span style='font-size:18px'><b>{score}</b></span>"
 
 
 class PlayerCard(QFrame):
@@ -49,8 +62,8 @@ class PlayerCard(QFrame):
 class X01Page(QWidget):
     saved = Signal()                 # Spiel gespeichert oder abgebrochen -> Tageswerte auffrischen
     started = Signal()
-    eventFinished = Signal(dict)     # Q-School-Match beendet: Ergebnis
-    eventUndone = Signal()           # letztes Q-School-Match wieder geöffnet
+    eventFinished = Signal(dict)     # Turnier-Match beendet: Ergebnis
+    eventUndone = Signal()           # letztes Turnier-Match wieder geöffnet
 
     def __init__(self, db, engine=None) -> None:
         super().__init__()
@@ -58,11 +71,13 @@ class X01Page(QWidget):
         self.engine = engine
         self.game: x01.X01Game | None = None
         self.session_id: int | None = None
+        self.beat_hint = lambda block: ""      # setzt das Hauptfenster: „Zu schlagen: …“
+        self.goal_text = ""
         self.human = 0
         self.selected = -1
         self.status_text = ""
         self.visit_counter: dict[int, int] = {}       # Leg -> Anzahl eigener Aufnahmen
-        self.match_event: str | None = None                 # "qschool" bei einem Match der Simulation
+        self.match_event: str | None = None                 # "qschool" bei einem Turnier-Match
         self.finished_id: int | None = None           # zuletzt beendetes Spiel (für „Rückgängig“ danach)
         self._pending: list[tuple] = []               # Darts, die während der Bot-Aufnahme geworfen wurden
         self._unsure: set[int] = set()                # unsicher erkannte Darts der laufenden Aufnahme
@@ -89,8 +104,7 @@ class X01Page(QWidget):
         self.din_cb = QCheckBox("Double In")
         self.legs_box = QComboBox()
         for n in (1, 2, 3, 4, 5, 6, 7):
-            hint = {5: " – First Stage", 6: " – Final Stage"}.get(n, "")
-            self.legs_box.addItem(f"Best of {2 * n - 1}{hint}" if n > 1 else "1 Leg", n)
+            self.legs_box.addItem(f"Best of {2 * n - 1}" if n > 1 else "1 Leg", n)
         self.opp_box = QComboBox()
         self.opp_box.addItem("Solo (ohne Gegner)", 0)
         for lvl in x01.BOT_LEVELS:
@@ -176,13 +190,10 @@ class X01Page(QWidget):
         side.addWidget(self.status)
         side.addLayout(btns)
         side.addWidget(self.stats, 1)
-        side_w = QWidget()
-        side_w.setLayout(side)
-        side_w.setFixedWidth(460)
 
         root = QHBoxLayout(self)
         root.addWidget(self.board, 1)
-        root.addWidget(side_w)
+        root.addWidget(SideColumn(side, 460))
         self._refresh()
 
     # --- Spielablauf ---------------------------------------------------------
@@ -190,6 +201,11 @@ class X01Page(QWidget):
         self._begin(x01.X01Settings(self.start_box.currentData(), self.out_box.currentData(),
                                     self.din_cb.isChecked(), self.legs_box.currentData()),
                     self.opp_box.currentData(), self.first_box.currentData() == 1)
+
+    def suggest_bot(self, average: float) -> None:
+        """Gegner vorauswählen, der zu dir passt."""
+        lvl = min(x01.BOT_LEVELS, key=lambda v: abs(v - average))
+        self.opp_box.setCurrentIndex(self.opp_box.findData(lvl))
 
     def is_running(self) -> bool:
         return self.session_id is not None
@@ -199,7 +215,7 @@ class X01Page(QWidget):
 
     def start_match(self, bot: float, legs_to_win: int, event: str | None = None, name: str = "",
                     bot_first: bool | None = None) -> None:
-        """501 Double Out gegen einen Bot – aus dem Trainingsplan oder der Q-School-Simulation.
+        """501 Double Out gegen einen Bot – aus dem Trainingsplan oder einem Turnier.
         Ohne Angabe wird der Anwurf gelost (statt Ausbullen)."""
         if bot_first is None:
             bot_first = random.random() < 0.5
@@ -220,6 +236,8 @@ class X01Page(QWidget):
         self.human = next(i for i, p in enumerate(players) if p.bot is None)
         self.game = x01.X01Game(settings, players)
         self.started.emit()
+        rated = settings.start >= 501 and settings.out == "double" and not settings.double_in
+        self.goal_text = self.beat_hint(Block("x01", "", "", 1, 0)) if rated else ""
         self.session_id = self.store.start_session("x01", {
             "start": settings.start, "out": settings.out, "double_in": settings.double_in,
             "legs": settings.legs_to_win, "bot": level or None, "event": event})
@@ -256,7 +274,7 @@ class X01Page(QWidget):
         elif r.finished:
             self.status_text = "<span style='color:#2ecc71'><b>CHECK!</b></span> – " + self._pull_hint()
         elif r.complete:
-            self.status_text = f"<b>{r.scored}</b> – " + self._pull_hint()
+            self.status_text = praise(r.scored) + " – " + self._pull_hint()
         else:
             self.status_text = ""
         if r.complete and not self._auto():
@@ -303,7 +321,7 @@ class X01Page(QWidget):
         elif r.bust:
             self.status_text = f"{name}: Bust"
         else:
-            self.status_text = f"{name}: {r.scored}"
+            self.status_text = (praise(r.scored) if info["player"] == self.human else f"{name}: {r.scored}")
         self._refresh()
         self._maybe_bot()
 
@@ -576,7 +594,8 @@ class X01Page(QWidget):
         body = "".join("<tr><td style='color:#9aa'>" + r + "</td>"
                        + "".join(f"<td align='right'>&nbsp;&nbsp;{c[k]}</td>" for c in cols) + "</tr>"
                        for k, r in enumerate(rows))
-        self.stats.setText(f"<table width='100%'><tr><th></th>{head}</tr>{body}</table>")
+        self.stats.setText(f"<table width='100%'><tr><th></th>{head}</tr>{body}</table>"
+                           + (f"<br>{self.goal_text} (Tagesschnitt)" if self.goal_text and not g.over else ""))
 
     def tick(self) -> None:
         pass

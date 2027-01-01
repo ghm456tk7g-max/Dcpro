@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QListWidget, QListWidgetItem
                                QMessageBox, QStackedWidget, QTabWidget, QVBoxLayout, QWidget)
 
 from .. import __version__
-from ..core import backup
+from ..core import backup, levels, training
 from ..core.paths import db_path
 from ..vision.engine import STATE_TEXT, DetectionEngine
 from .analysis_page import AnalysisPage
@@ -20,7 +20,8 @@ from .training_page import TrainingPage
 from .drills_page import DrillsPage
 from .hub import Hub
 from .progress_page import ProgressPage
-from .qschool_page import QSchoolPage
+from .banner import Banner
+from .level_page import LevelPage
 from .today_page import TodayPage
 from .x01_page import X01Page
 
@@ -83,7 +84,7 @@ class CalibrationTabs(QTabWidget):
         self.currentWidget().activate()
 
 
-PAGES = ["Heute", "Training", "Trainingsspiele", "X01", "Q School", "Fortschritt", "Analyse & Coach", "Live-Kameras",
+PAGES = ["Heute", "Training", "Trainingsspiele", "X01", "Level & Erfolge", "Fortschritt", "Analyse & Coach", "Live-Kameras",
          "Kalibrierung", "Einstellungen"]
 
 
@@ -107,19 +108,19 @@ class MainWindow(QMainWindow):
         self.hub = Hub(cameras.db)
         self.today = TodayPage(self.hub, cameras)
         self.progress = ProgressPage(self.hub)
-        self.qschool = QSchoolPage(self.hub)
+        self.level = LevelPage(self.hub)
         self.training.showAnalysis.connect(self.open_analysis)
         self.today.startBlock.connect(self.start_block)
         self.today.openPage.connect(lambda name: self.show_page(getattr(self, name)))
-        self.qschool.playMatch.connect(self.play_qschool)
-        self.x01.eventFinished.connect(self._qschool_result)
-        self.x01.eventUndone.connect(self.qschool.match_undone)
+        self.level.playMatch.connect(self.play_cup)
+        self.x01.eventFinished.connect(self._cup_result)
+        self.x01.eventUndone.connect(self.level.match_undone)
         self.settings.restore.connect(self.restore_backup)
         for page in (self.training, self.x01, self.drills):
             page.saved.connect(self.hub.refresh)
             page.started.connect(lambda p=page: self._game_started(p))
         self.active_game = self.training       # nur diese Seite bekommt die erkannten Darts
-        self.pages = [self.today, self.training, self.drills, self.x01, self.qschool, self.progress, self.analysis,
+        self.pages = [self.today, self.training, self.drills, self.x01, self.level, self.progress, self.analysis,
                       self.live, self.calibration, self.settings]
 
         self.stack = QStackedWidget()
@@ -152,6 +153,11 @@ class MainWindow(QMainWindow):
         lay.addWidget(left_w)
         lay.addWidget(self.stack, 1)
         self.setCentralWidget(central)
+        self.banner = Banner(self.stack)
+        self.hub.celebrate.connect(self.banner.show_news)
+        self.x01.suggest_bot(self.hub.average)
+        for page in (self.training, self.drills, self.x01):
+            page.beat_hint = self._beat_hint
         self.statusBar().showMessage(f"Datenbank: {db_path()}")
         self.engine_label = QLabel()
         self.statusBar().addPermanentWidget(self.engine_label)
@@ -164,6 +170,11 @@ class MainWindow(QMainWindow):
         self.show_page(self.today)
         if self.hub.days:                 # Stand vor dem heutigen Training sichern
             self.hub.save_async()
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        if self.banner.isVisible():
+            self.banner.place()
 
     def show_page(self, page) -> None:
         self.nav.setCurrentRow(self.pages.index(page))
@@ -191,15 +202,24 @@ class MainWindow(QMainWindow):
             self.show_page(self.x01)
             self.x01.start_match(block.bot, block.legs_to_win)
         else:
-            self.show_page(self.qschool)
+            self.show_page(self.level)
+            if self.level.tournament is None or self.level.tournament.over:
+                self.level.start("level")
 
-    def play_qschool(self, average: float, legs_to_win: int, name: str) -> None:
+    def _beat_hint(self, block) -> str:
+        """Was es in diesem Training zu schlagen gibt – steht beim Werfen auf dem Bildschirm."""
+        if block.kind == "x01" and self.hub.snap.standing.now is None:
+            return ""
+        return training.live_text(block, levels.challenge(block.discipline, self.hub.days, self.hub.today))
+
+    def play_cup(self, average: float, legs_to_win: int, name: str) -> None:
         self.show_page(self.x01)
         self.x01.start_match(average, legs_to_win, "qschool", name)
 
-    def _qschool_result(self, result: dict) -> None:
-        self.qschool.match_finished(result)
-        self.statusBar().showMessage("Ergebnis eingetragen – weiter auf der Seite „Q School“.", 15000)
+    def _cup_result(self, result: dict) -> None:
+        self.level.match_finished(result)
+        self.hub.refresh()                 # ein Turniersieg zählt als Abzeichen
+        self.statusBar().showMessage("Ergebnis eingetragen – weiter auf der Seite „Level & Erfolge“.", 15000)
 
     def _switch(self, row: int) -> None:
         if 0 <= row < len(self.pages):
