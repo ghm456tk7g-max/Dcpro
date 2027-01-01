@@ -1,7 +1,30 @@
 # 🎯 DartTrainer – lokales 3-Kamera Dart-Tracking & Training
 
-Reine Trainings-, Analyse- und Statistik-Software für zu Hause. Kein Online-Portal, keine Cloud,
-alle Daten bleiben in `DartTrainer.db` neben der `.exe`.
+Reine Trainings-, Analyse- und Statistik-Software für zu Hause, ausgerichtet auf **ein Ziel: die PDC Q School**.
+Kein Online-Portal, keine Cloud: Alle Daten bleiben auf deinem PC.
+
+## Dein Tag mit DartTrainer
+
+1. **Heute** öffnen: Countdown, Plan für heute, Trainingskalender, Schwerpunkt des Coaches.
+2. Beim ersten Block auf **Starten** klicken und werfen. Erledigtes hakt das Programm selbst ab.
+3. Fertig. Speichern musst du nichts.
+
+### So wird dein Fortschritt gesichert
+
+| Was | Wann | Wo |
+|---|---|---|
+| Jeder Dart | im Training und in den Trainingsspielen sofort, im X01 nach jeder Aufnahme | `DartTrainer.db` neben der `.exe` |
+| Tageswerte (Average, First 9, Checkout-Quote, Doppel, T20, Spielergebnisse, Zeit) | nach jeder Einheit, aus den Rohdaten neu berechnet | `DartTrainer.db` |
+| Sicherung des Tages | beim Start, nach jeder Einheit, alle 10 Minuten bei neuen Darts und beim Beenden | `Dokumente\DartTrainer\Backups` |
+| Tabelle für Excel | zusammen mit der Sicherung | `Dokumente\DartTrainer\Fortschritt.csv` |
+
+- Aufbewahrt werden alle Sicherungen der letzten 60 Tage, danach die letzte jedes Monats.
+- Eine volle Sicherung wird nie durch eine leere oder beschädigte ersetzt.
+- **Neue Version in einem neuen Ordner?** Das Programm findet den bisherigen Stand und fragt, ob es ihn übernehmen soll.
+- **Datenbank beschädigt?** Die beste Sicherung wird automatisch eingespielt, die defekte Datei bleibt liegen.
+- **Älteren Stand zurückholen:** Einstellungen → „Sicherung einspielen …“.
+- Die Sicherungen liegen auf demselben PC. Gegen einen Plattendefekt hilft nur eine Kopie des Ordners
+  `Dokumente\DartTrainer` auf einem USB-Stick oder in einem Cloud-Ordner.
 
 ## Bauen – ein Doppelklick
 
@@ -16,7 +39,7 @@ alle Daten bleiben in `DartTrainer.db` neben der `.exe`.
    5. führt einen Selbsttest der neuen EXE aus,
    6. räumt alle temporären Build-Dateien wieder weg.
 4. Übrig bleibt im Ordner: `Build_DartTrainer.bat` und **`DartTrainer.exe`**.
-   Beim ersten Start entsteht `DartTrainer.db` (Einstellungen, Kalibrierung, später alle Würfe)
+   Beim ersten Start entsteht `DartTrainer.db` (Einstellungen, Kalibrierung, alle Würfe)
    und `DartTrainer.log` (Fehlerprotokoll).
 
 Der erste Build dauert ca. 5–10 Minuten (Downloads ~250 MB), weitere Builds 1–3 Minuten.
@@ -43,9 +66,11 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
    Miss). Ohne Kameras funktioniert die Eingabe komplett per Klick. Nach je 33 Darts und am Ende gibt der
    Coach eine Bilanz.
 4. **X01:** 301/501/701, Double/Single/Master Out, optional Double In, 1 Leg bis „First to 7“, solo oder
-   gegen einen **Bot** mit wählbarem Average (≈ 25 … 95). Rechts stehen Rest, Legs und Schnitt, darunter der
+   gegen einen **Bot** mit wählbarem Average (≈ 25 … 100). Rechts stehen Rest, Legs und Schnitt, darunter der
    **Checkout-Weg** (z. B. 100 → T20 · D20) bzw. das beste Ziel ohne Finish (kein Bust, Bogey-Reste vermeiden).
-   Mit Kameras: werfen, ziehen – fertig; bei Bust/Checkout reicht es, die Darts zu ziehen. Ohne Erkennung per
+   Mit Kameras: werfen, ziehen – fertig; bei Bust/Checkout reicht es, die Darts zu ziehen. Wirfst du, während der
+   Bot noch dran ist, merkt sich das Programm deine Darts. **Rückgängig** geht über Aufnahmen und Legs hinweg, auch
+   nach dem Spielende. Ohne Erkennung per
    Klick aufs Board, „Miss“ für Darts neben das Board, ⏎ schließt eine Aufnahme ab. Korrektur wie im Training.
    Statistik je Spiel: Average, First 9, Checkout-Quote, höchstes Finish, bestes Leg, 100+/140+/180.
    Deine Darts landen mit Position und angepeiltem Feld in der Datenbank (fließen in Heatmap und Coach ein).
@@ -54,8 +79,10 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
      (Variante „bis zum Ende“ spielt auch im Minus weiter).
    - **Around the Clock** – 1 bis 20 und Bull, gezählt werden die Darts (jedes Feld, nur Doppel, nur Triple,
      oder Doppel/Triple springen 2/3 Zahlen weiter).
-   - **Catch 40** – Finishes 61 bis 100 mit je 6 Darts; Check mit 2 Darts = 3, mit 3 = 2, mit 4–6 = 1 Punkt.
-   - **JDC Challenge** – Shanghai 10–15, je 1 Dart auf alle Doppel + Bull (50 je Treffer), Shanghai 15–20.
+   - **Catch 40** – Finishes 61 bis 100 mit je 6 Darts; Check mit 2 Darts = 3, mit 3 = 2, mit 4–6 = 1 Punkt
+     (Ausnahme 99: geht nicht mit 2 Darts, deshalb 3 Punkte mit 3 Darts). Höchstwert 120.
+   - **JDC Challenge** – Shanghai 10–15, je 1 Dart auf alle Doppel (50 je Treffer) und Bull (100), Shanghai 15–20.
+     Höchstwert 3380. Das Ergebnis nennt auch die Stufe (Weiß bis Schwarz).
    Das nächste Ziel wird groß angezeigt und auf dem Board markiert, bei Catch 40 inkl. Checkout-Weg. Bestwert,
    Schnitt und letzte Ergebnisse je Spiel stehen unten. Eingabe/Korrektur wie im Training.
 6. **Analyse & Coach:** Heatmap aller Darts (filterbar nach Zeitraum und Ziel), Zielpunkt, Mittelpunkt
@@ -66,6 +93,38 @@ Das portable Python wird dafür unter `%LOCALAPPDATA%\DartTrainerBuild` zwischen
    Ins Bild einer Kamera klicken → das Segment wird angezeigt und derselbe Board-Punkt
    in den anderen Kameras markiert. Liegen die türkisen Markierungen überall an derselben Stelle,
    ist die Kalibrierung gut.
+
+8. **Fortschritt:** Zehn Kennzahlen mit Verlauf. Kachel anklicken → großer Verlauf mit Tageswerten, 14-Tage-Schnitt und
+   **Soll-Linie** bis zur Q School, dazu ein Ausblick aus dem Trend der letzten 8 Wochen. Darunter Tagestabelle und
+   Bestleistungen.
+9. **Q School:** Termin, Ziel-Average, Trainingstage und Minuten einstellen; Jahresphasen, Soll-Ist-Vergleich und die
+   Turnier-Simulation.
+
+## Der Weg zur Q School
+
+- **Phasen**, vom Termin rückwärts gerechnet: Grundlagen → Aufbau → Wettkampf (10 Wochen) → Zuspitzen (2 Wochen, halber
+  Umfang).
+- **Tagesplan:** aus Phase, Wochentag im Plan, verfügbarer Zeit und deinen schwächsten wichtigen Doppeln. Mindestens ein
+  Drittel der Zeit wird gespielt. Ist das Wochenziel erreicht, steht „Erholungstag“ da.
+- **Startwert:** Der Average deiner ersten Trainingstage (ab 300 Darts im X01). Von dort läuft die Soll-Linie gerade zum
+  Ziel, das zwei Wochen vor dem Turnier erreicht sein soll.
+- **Simulation:** ganzer Turniertag im K.-o.-Modus. First Stage Best of 9 über 5 Runden, Final Stage Best of 11 über
+  6 Runden. Zwischen den Matches kannst du das Programm beenden.
+
+### Was gesichert ist und was Annahme
+
+| Angabe | Grundlage |
+|---|---|
+| Format 2027: First Stage 3 Tage, Best of 9, letzte 16 jedes Tages kommen weiter; Final Stage 4 Tage, 128 Spieler, Best of 11, beide Finalisten eines Tages bekommen die Tour Card, weitere über die Order of Merit | [PDC Europe](https://www.pdc-europe.tv/news/startschuss-fur-die-q-school-2027-anmeldung-ab-sofort-moglich), [Dartsnews](https://dartsnews.com/pdc/pdc-uk-and-european-q-school-2027-format-tv-guide-and-participants) |
+| Q School 2027: 4.–10. Januar in Kalkar, Startgeld 475 £, Anmeldeschluss 28.12.2026, Mindestalter 16 | wie oben |
+| Ø 78,1 aller Spieler der European Q-School 2022 | [Dartsnews](https://dartsnews.com/pdc/2022-q-school-in-numbers-top-statistics-from-the-race-to-a-tour-card) |
+| **Termin 03.01.2028** | **Annahme** nach dem Muster der letzten Jahre. Bitte eintragen, sobald die PDC ihn nennt |
+| **Ziel-Average 90** | **Annahme:** Es gibt keine offizielle Grenze. Berichtet wurden Tour Cards mit Schnitt 85 bis über 90 |
+| Zielwerte für First 9, Checkout, Doppel, T20 und Trainingsspiele | **simuliert** für einen gleichmäßig streuenden Spieler mit deinem Ziel-Average |
+| Stärke der Gegner in der Simulation (Ø 73–84 bzw. 81–91, von Runde zu Runde steigend) | **Annahme** |
+
+Die Quellen wurden über die Zusammenfassungen einer Websuche ausgewertet (Stand 1. Januar 2027). Regeln und Fristen vor
+der Anmeldung bitte auf der PDC-Seite prüfen.
 
 ## So funktioniert die automatische Erkennung
 
@@ -91,6 +150,7 @@ Alles lokal, auf Basis der exakten X/Y-Position jedes Darts:
 - **Form der Streuung:** vor allem in der Höhe (Timing/Tempo) oder seitlich (Richtung/Ellbogen)
 - **Dart 1 vs. Dart 3** und **Ermüdung** im Verlauf einer Session (F-Test, keine Zufallsmeldungen)
 - **Doppel:** Anteil der Darts außerhalb des Boards → Zielpunkt nach innen legen
+- **Größter Hebel:** bringt dir gerade mehr Scoring oder mehr Checkout-Quote den größeren Sprung zum Ziel-Average?
 - **Häufigstes Nachbarfeld**, **Trend über Sessions**, passende **Übungsvorschläge**
 
 ## Projektstruktur (für Entwicklung)
@@ -105,15 +165,18 @@ DartTrainer/
 │  └─ darttrainer/
 │     ├─ core/     board.py (Geometrie & Segment-Zuordnung), targets.py (Zielfelder), throws.py (Würfe),
 │     │            x01.py (Regeln, Checkout-Wege, Bot, Statistik), drills.py (Trainingsspiele),
-│     │            database.py (SQLite), paths.py
+│     │            database.py (SQLite), paths.py,
+│     │            progress.py (Tageswerte, Trends), qschool.py (Plan, Zielwerte, Turnier),
+│     │            backup.py (tägliche Sicherung), startup.py (Stand finden/reparieren)
 │     ├─ analysis/ coach.py (Auswertung & Tipps)
 │     ├─ vision/   camera.py (3 Kamera-Threads, DirectShow), devices.py (Kameranamen),
 │     │            calibration.py (Homographie), autocalib.py (Auto-Kalibrierung), synthetic.py (Testbilder),
 │     │            detector.py (Änderung & Dart-Achse pro Kamera), fusion.py (Achsen-Schnitt), engine.py (Ablauf)
-│     ├─ ui/       main_window, live_page, training_page, x01_page, drills_page,
+│     ├─ ui/       main_window, today_page, progress_page, qschool_page, hub, charts, tiles,
+│     │            live_page, training_page, x01_page, drills_page,
 │     │            analysis_page, auto_calibration_page,
 │     │            calibration_page, settings_page, video_view, board_widget, heatmap, coach_widgets
-│     └─ selftest.py
+│     └─ selftest.py, selftest_progress.py, sample_data.py (künstliche Tage, nur für den Test)
 └─ tools/
    ├─ build_template.bat        Vorlage des Build-Skripts
    └─ make_build_bat.py         erzeugt Build_DartTrainer.bat aus app/ + Vorlage
@@ -133,4 +196,4 @@ Windows-Rechner aus und stellt die fertige `DartTrainer.exe` als Artifact bereit
 - [ ] **Schritt 2b:** Feintuning mit echten Kameras (Log-Datei auswerten, Schwellen anpassen)
 - [x] **Schritt 3:** X01 mit Checkout-Vorschlägen, Bot und Match-Statistik
 - [x] **Schritt 3b:** Trainingsspiele: Bob's 27, Around the Clock, Catch 40, JDC Challenge
-- [ ] **Schritt 4:** Statistik: Heatmaps, Averages, Doppelquote, Fortschrittskurven
+- [x] **Schritt 4:** Tägliche Fortschrittswerte mit Kurven, Tagesplan, Q-School-Ziel, Turnier-Simulation, Sicherungen

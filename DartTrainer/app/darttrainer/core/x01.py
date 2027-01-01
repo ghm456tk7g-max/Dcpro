@@ -63,10 +63,6 @@ def _setup_cost(code: str) -> float:
         return 1.0 if code in ("S20", "S19", "S18", "S16") else 1.5
     if code.startswith("T"):
         return {"T20": 2.6, "T19": 2.7, "T18": 3.0, "T17": 3.0, "T16": 2.95}.get(code, 3.6)
-    if code == "SB":
-        return 5.0
-    if code == "DB":
-        return 5.5
     return 4.5  # Doppel als Vorbereitung
 
 
@@ -77,8 +73,6 @@ def _finish_cost(code: str) -> float:
         return 3.0
     if code.startswith("S"):
         return 1.0
-    if code == "SB":
-        return 4.0
     return _DOUBLE_PREF.get(code, 2.5)
 
 
@@ -118,6 +112,8 @@ def checkout(remaining: int, darts_left: int = 3, out: str = "double") -> list[s
         return None
     if out == "double" and remaining in _STANDARD and len(_STANDARD[remaining]) <= darts_left:
         return list(_STANDARD[remaining])
+    if out == "double" and remaining == 50 and darts_left >= 2:
+        return ["S10", "D20"]          # Bull nur mit dem letzten Dart
     tables = _tables(out)
     for n in range(1, darts_left + 1):
         if remaining in tables[n]:
@@ -163,6 +159,18 @@ def suggest_target(remaining: int, darts_left: int, out: str = "double", opened:
     return best
 
 
+def effective_target(target: str, x: float | None, y: float | None) -> str:
+    """Beim Punkten wechseln Spieler oft auf T19/T17. Liegt ein „T20“-Dart klar dort, gilt dieses Feld als Ziel –
+    sonst würden solche Darts die T20-Quote und die Tendenz im Coach verfälschen."""
+    if target != "T20" or x is None or y is None:
+        return target
+    for other in ("T19", "T17"):
+        ax, ay = targets.aim_point(other)
+        if (x - ax) ** 2 + (y - ay) ** 2 < 55 ** 2:
+            return other
+    return target
+
+
 # --- Regeln einer Aufnahme ------------------------------------------------------
 @dataclass
 class VisitResult:
@@ -196,9 +204,10 @@ def evaluate_visit(start: int, codes: list[str], out: str = "double", double_in:
 
 # --- Bot ------------------------------------------------------------------------
 # Streuung (mm, je Achse) -> erreichter 3-Dart-Average in ganzen 501-Legs (simuliert mit der Board-Geometrie)
-_SIGMA_AVG = [(6, 104), (7, 97), (8, 92), (9, 86), (10, 80), (11, 73), (12, 67), (14, 59), (16, 52), (18, 46),
-              (20, 42), (23, 38), (26, 34), (30, 29), (35, 26), (42, 22), (50, 18)]
-BOT_LEVELS = (25, 35, 45, 55, 65, 75, 85, 95)
+_SIGMA_AVG = [(5.5, 108), (6, 103.3), (6.5, 99), (7, 95.2), (7.5, 92), (8, 87.9), (8.5, 84.7), (9, 81.4), (9.5, 78.3),
+              (10, 75.6), (11, 70.3), (12, 65.1), (13, 61), (14, 57.1), (16, 49.5), (18, 44.4), (20, 40.4), (23, 35.2),
+              (26, 30.7), (30, 26.7), (35, 21.9), (42, 16.5)]
+BOT_LEVELS = (25, 35, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100)
 
 
 def sigma_for_average(avg: float) -> float:
@@ -325,14 +334,42 @@ class X01Game:
         return self.current.result(self.s.out, self.s.double_in)
 
     def replace_dart(self, index: int, code: str, x: float | None = None, y: float | None = None) -> VisitResult:
-        d = self.current.darts[index]
+        v = self.current
+        d = v.darts[index]
         d.code, d.x, d.y = code, x, y
         # spätere Darts, die nach Korrektur gar nicht mehr geworfen worden wären, bleiben erhalten –
-        # die Auswertung ignoriert sie (used)
-        return self.current.result(self.s.out, self.s.double_in)
+        # die Auswertung ignoriert sie (used). Ihre Ziele ergeben sich aus dem neuen Rest.
+        for i in range(index + 1, len(v.darts)):
+            r = evaluate_visit(v.start, [x_.code for x_ in v.darts[:i]], self.s.out, self.s.double_in,
+                               v.opened_before)
+            if r.complete:
+                break
+            v.darts[i].target = suggest_target(r.remaining, 3 - i, self.s.out, r.opened)
+        return v.result(self.s.out, self.s.double_in)
 
     def undo_dart(self) -> Dart | None:
         return self.current.darts.pop() if self.current.darts else None
+
+    def undo_visit(self, player: int) -> Visit | None:
+        """Letzte abgeschlossene Aufnahme von `player` wieder öffnen (spätere Aufnahmen des Gegners verfallen).
+        Auch über Leg- und Matchende hinweg – Legstand und Anwurf werden aus dem Verlauf neu berechnet."""
+        idx = next((i for i in range(len(self.history) - 1, -1, -1) if self.history[i].player == player), None)
+        if idx is None:
+            return None
+        visit = self.history[idx]
+        del self.history[idx:]
+        for p in self.players:
+            p.legs = 0
+        self.leg_winners = []
+        for v in self.history:
+            if v.result(self.s.out, self.s.double_in).finished:
+                self.players[v.player].legs += 1
+                self.leg_winners.append(v.player)
+        self.leg = len(self.leg_winners) + 1
+        self.leg_starter = len(self.leg_winners) % len(self.players)
+        self.winner = None
+        self.current = visit
+        return visit
 
     def commit(self) -> dict:
         """Aufnahme abschließen (auch mit < 3 Darts, z. B. Fehlwürfe neben das Board). Gibt Ereignisse zurück."""
@@ -390,6 +427,16 @@ class X01Stats:
     ton40: int = 0                 # 140+
     max180: int = 0
 
+    legs: int = 0                  # gewonnene Legs
+
+    def add(self, o: "X01Stats") -> None:
+        """Andere Statistik dazurechnen (mehrere Spiele eines Tages)."""
+        for f in ("darts", "points", "first9_points", "first9_darts", "checkout_attempts", "checkouts",
+                  "tons", "ton40", "max180", "legs"):
+            setattr(self, f, getattr(self, f) + getattr(o, f))
+        self.highest_finish = max(self.highest_finish, o.highest_finish)
+        self.best_leg = min(x for x in (self.best_leg, o.best_leg) if x) if self.best_leg or o.best_leg else 0
+
     @property
     def average(self) -> float:
         return 3 * self.points / self.darts if self.darts else 0.0
@@ -403,9 +450,10 @@ class X01Stats:
         return self.checkouts / self.checkout_attempts if self.checkout_attempts else 0.0
 
 
-def _is_attempt(remaining: int, out: str) -> bool:
-    """Dart auf ein Finish (mit einem Dart checkbar)."""
-    return checkout(remaining, 1, out) is not None
+def _is_attempt(remaining: int, darts_left: int, out: str) -> bool:
+    """Dart aufs Finish: der empfohlene Weg ist genau dieser eine Dart (z. B. Rest 40, oder 50 mit dem letzten)."""
+    route = checkout(remaining, darts_left, out)
+    return route is not None and len(route) == 1
 
 
 def compute_stats(visits: list[Visit], s: X01Settings) -> X01Stats:
@@ -433,8 +481,10 @@ def compute_stats(visits: list[Visit], s: X01Settings) -> X01Stats:
                 st.tons += 1
             # Checkout-Versuche: jeder Dart, der bei einem 1-Dart-Finish geworfen wurde
             rem, op = v.start, v.opened_before or not s.double_in
-            for d in v.darts[:r.used if r.complete else len(v.darts)]:
-                if op and _is_attempt(rem, s.out):
+            thrown = v.darts[:r.used if r.complete else len(v.darts)]
+            for k, d in enumerate(thrown):
+                finishing = r.finished and k == len(thrown) - 1
+                if op and (finishing or _is_attempt(rem, 3 - k, s.out)):
                     st.checkout_attempts += 1
                 val, _ = code_value(d.code)
                 if not op:
@@ -447,6 +497,7 @@ def compute_stats(visits: list[Visit], s: X01Settings) -> X01Stats:
                     break
             if r.finished:
                 st.checkouts += 1
+                st.legs += 1
                 st.highest_finish = max(st.highest_finish, v.start)
                 st.best_leg = leg_darts if not st.best_leg else min(st.best_leg, leg_darts)
     return st
@@ -455,3 +506,21 @@ def compute_stats(visits: list[Visit], s: X01Settings) -> X01Stats:
 def bogey(remaining: int, out: str = "double") -> bool:
     """Kein 3-Dart-Finish möglich (z. B. 169, 168, 166, 165, 163, 162, 159)."""
     return remaining <= 170 and checkout(remaining, 3, out) is None
+
+
+def rebuild_visits(rows, s: X01Settings) -> list[Visit]:
+    """Gespeicherte Darts [(Leg, Aufnahme, Feld, Ziel), …] wieder in Aufnahmen mit Restständen verwandeln."""
+    visits: list[Visit] = []
+    key, rem, opened, leg = None, s.start, not s.double_in, None
+    for leg_no, visit_no, code, target in rows:
+        if (leg_no, visit_no) != key:
+            if visits and leg_no == leg:
+                r = visits[-1].result(s.out, s.double_in)
+                rem, opened = r.remaining, r.opened
+            else:
+                rem, opened = s.start, not s.double_in
+            leg = leg_no
+            visits.append(Visit(0, leg_no, rem, [], opened))
+            key = (leg_no, visit_no)
+        visits[-1].darts.append(Dart(code, target=target or ""))
+    return visits

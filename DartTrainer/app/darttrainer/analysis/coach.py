@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from ..core import board, targets
+from ..core.progress import hit_by_code
 
 MIN_DARTS = 15          # ab so vielen Darts auf ein Ziel gibt es Tendenz-Tipps
 OUTLIER_MM = 90.0       # Ausreißer (Abpraller, falsches Ziel) für Tendenzen ignorieren
@@ -94,6 +95,8 @@ def clearly_larger(var_a: float, n_a: int, var_b: float, n_b: int) -> bool:
     if n_a < 10 or n_b < 10 or var_b <= 0:
         return False
     df_a, df_b = 2 * (n_a - 1), 2 * (n_b - 1)
+    if var_a <= 0 or var_b <= 0:          # lauter identische Punkte (z. B. per Klick eingetragen)
+        return var_a > 0 and var_b <= 0 and var_a > 25
     return math.log(var_a / var_b) > 2.4 * math.sqrt(2 / df_a + 2 / df_b) and var_a > 1.2 * var_b
 
 
@@ -105,10 +108,18 @@ def _spread(pts: np.ndarray) -> float:
 
 def target_stats(target: str, throws) -> TargetStats:
     ax, ay = targets.aim_point(target)
+    throws = list(throws)
     pts_all = np.array([(t.x, t.y) for t in throws if t.x is not None], np.float64).reshape(-1, 2)
-    hits = [targets.is_hit(target, t.x, t.y) for t in throws if t.x is not None]
-    st = TargetStats(target, len(pts_all), int(sum(hits)),
-                     sum(targets.is_sector_hit(target, t.x, t.y) for t in throws if t.x is not None))
+    # Quoten zählen alle Darts – auch Fehlwürfe ohne Position (neben dem Board, per Taste eingegeben)
+    hits = [targets.is_hit(target, t.x, t.y) if t.x is not None else hit_by_code(target, t.segment) for t in throws]
+    number_ = targets.parse(target)[1]
+    near = [targets.is_sector_hit(target, t.x, t.y) if t.x is not None
+            else t.segment in ("SB", "DB") if number_ == 25 else t.segment[1:] == str(number_) for t in throws]
+    st = TargetStats(target, len(throws), int(sum(hits)), sum(near))
+    per_session: dict[int, list[bool]] = defaultdict(list)
+    for t, h in zip(throws, hits):
+        per_session[t.session_id].append(h)
+    st.session_rates = [float(np.mean(v)) for _, v in sorted(per_session.items()) if len(v) >= 10]
     if not len(pts_all):
         return st
     rel = pts_all - (ax, ay)
@@ -136,7 +147,8 @@ def target_stats(target: str, throws) -> TargetStats:
 
     ring, number = targets.parse(target)
     if ring == "D":
-        st.outside_board = sum(1 for t in valid if math.hypot(t.x, t.y) > board.R_DOUBLE_OUT)
+        st.outside_board = sum(1 for t in throws if (math.hypot(t.x, t.y) > board.R_DOUBLE_OUT if t.x is not None
+                                                     else t.segment == "M"))
     if ring in ("T", "D", "S", ""):
         counts: dict[str, int] = defaultdict(int)
         for t in valid:
@@ -144,11 +156,6 @@ def target_stats(target: str, throws) -> TargetStats:
             if hit.number not in (number, 0, 25):
                 counts[str(hit.number)] += 1
         st.neighbours = dict(sorted(counts.items(), key=lambda kv: -kv[1])[:3])
-
-    per_session: dict[int, list[bool]] = defaultdict(list)
-    for t, h in zip(valid, hits):
-        per_session[t.session_id].append(h)
-    st.session_rates = [float(np.mean(v)) for _, v in sorted(per_session.items()) if len(v) >= 10]
     return st
 
 
@@ -241,7 +248,7 @@ def tips_for(st: TargetStats) -> list[Tip]:
     # 5) Doppel: außerhalb des Boards
     if ring == "D" and st.n:
         out = st.outside_board / st.n
-        if out > 0.25:
+        if out > 0.48:          # auch bei mittigem Zielen liegt etwa ein Drittel außerhalb
             tips.append(Tip(f"{name}: {out:.0%} landen außerhalb des Boards",
                             "Ein Dart außerhalb bringt 0 Punkte, ein Dart in der Single hält das Finish oft offen. "
                             "Ziele auf die <b>innere Hälfte</b> des Doppelfelds.", "übung", 25))
@@ -294,7 +301,7 @@ def drill_suggestions(stats: list[TargetStats]) -> list[Tip]:
 def analyze(throws, drills: bool = True) -> Report:
     by_target: dict[str, list] = defaultdict(list)
     for t in throws:
-        if t.target:
+        if t.target and t.target[0] in "TDB":      # Stell-Darts auf große Singles sagen nichts über die Präzision
             by_target[t.target].append(t)
     stats = [target_stats(tg, lst) for tg, lst in sorted(by_target.items(), key=lambda kv: -len(kv[1]))]
     tips: list[Tip] = []
@@ -305,3 +312,27 @@ def analyze(throws, drills: bool = True) -> Report:
     tips.sort(key=lambda t: t.priority)
     points = [(t.x, t.y) for t in throws if t.x is not None]
     return Report(len(throws), stats, tips, points)
+
+
+# --- Hebel Richtung Q School ------------------------------------------------------------------------
+def lever_tips(first9: float | None, checkout: float | None, goal_avg: float) -> list[Tip]:
+    """Was bringt im X01 am meisten: Scoring oder Doppel? (Modellrechnung aus First 9 und Checkout-Quote)"""
+    from ..core import qschool
+
+    if first9 is None or checkout is None:
+        return []
+    b = qschool.benchmark(goal_avg)
+    gain = qschool.levers(first9, checkout, goal_avg)
+    f9, co = f"{first9:.1f}".replace(".", ","), f"{checkout:.0f} %"
+    if max(gain.values()) < 1:
+        return [Tip("Scoring und Doppel sind auf Zielniveau", f"First 9 bei {f9}, Checkout-Quote {co}. Jetzt zählt "
+                    "Konstanz über lange Turniertage: viele Matches am Stück spielen.", "stark", 1)]
+    if gain["first9"] >= gain["checkout"]:
+        return [Tip(f"Größter Hebel: Scoring (rund +{gain['first9']:.0f} Punkte Average)",
+                    f"Deine First 9 liegen bei {f9}, das Ziel sind etwa {b['first9']:.0f}. Die Checkout-Quote ({co}, Ziel "
+                    f"{b['checkout']:.0f} %) brächte rund +{gain['checkout']:.0f}. Mehr Darts auf T20 und T19.",
+                    "übung", 1)]
+    return [Tip(f"Größter Hebel: Doppel (rund +{gain['checkout']:.0f} Punkte Average)",
+                f"Deine Checkout-Quote liegt bei {co}, das Ziel sind etwa {b['checkout']:.0f} %. Das Scoring (First 9 {f9}, "
+                f"Ziel {b['first9']:.0f}) brächte rund +{gain['first9']:.0f}. Täglich Bob's 27 und Catch 40.",
+                "übung", 1)]

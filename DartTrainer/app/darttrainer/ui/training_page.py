@@ -1,7 +1,9 @@
 """Sektor-Training (z. B. 99 Darts auf T20).
 
 Eingabe automatisch über die Kamera-Erkennung (eine Aufnahme endet mit dem Ziehen der Darts)
-oder per Klick aufs Board. Korrektur: Dart der Aufnahme anklicken, dann die richtige Stelle im Board."""
+oder per Klick aufs Board. Korrektur: Dart der Aufnahme anklicken, dann die richtige Stelle im Board.
+Werden nach weniger als 3 erkannten Darts die Darts gezogen, zählen die fehlenden als Fehlwurf (neben dem
+Board) – sonst wäre die Trefferquote geschönt."""
 from __future__ import annotations
 
 import math
@@ -19,6 +21,8 @@ from .coach_widgets import TipList
 
 class TrainingPage(QWidget):
     showAnalysis = Signal(str)
+    saved = Signal()                 # Session gespeichert -> Tageswerte auffrischen
+    started = Signal()
 
     def __init__(self, db, engine=None) -> None:
         super().__init__()
@@ -27,14 +31,14 @@ class TrainingPage(QWidget):
         self.session_id: int | None = None
         self.target = "T20"
         self.total = 99
-        self.darts: list[list] = []      # [id, x, y, Treffer, Aufnahme]
+        self.darts: list[list] = []      # [id, x, y, Treffer, Aufnahme, unsicher]; x/y = None: neben dem Board
         self.visit_no = 1
         self.selected = -1               # Index in darts, der korrigiert wird
 
         self.board = BoardWidget()
         self.board.clicked.connect(self._on_board)
 
-        setup = QGroupBox("Sektor-Training")
+        setup = self.setup_box = QGroupBox("Sektor-Training")
         form = QFormLayout()
         self.target_box = QComboBox()
         for code in targets.TRAINING_TARGETS:
@@ -50,7 +54,6 @@ class TrainingPage(QWidget):
         form.addRow("Umfang:", self.count_box)
         self.auto_cb = QCheckBox("Automatische Erkennung (Kameras)")
         self.auto_cb.setChecked(True)
-        form.addRow(self.auto_cb)
         form.addRow(self.start_btn)
         setup.setLayout(form)
 
@@ -69,13 +72,15 @@ class TrainingPage(QWidget):
             b.clicked.connect(lambda _c=False, i=i: self._select_chip(i))
             chip_row.addWidget(b)
             self.chips.append(b)
-        self.undo_btn = QPushButton("Letzten Dart rückgängig")
+        self.miss_btn = QPushButton("Miss (daneben)")
+        self.miss_btn.clicked.connect(self.miss)
+        self.undo_btn = QPushButton("Rückgängig")
         self.undo_btn.clicked.connect(self.undo)
-        self.end_btn = QPushButton("Training beenden")
+        self.end_btn = QPushButton("Beenden")
         self.end_btn.clicked.connect(self.finish)
         hint = QLabel("Automatisch: einfach werfen, nach 3 Darts ziehen – die nächste Aufnahme beginnt. "
                       "Falsch erkannt? Dart oben anklicken, dann die richtige Stelle im Board. "
-                      "Nicht erkannt? Direkt auf die Stelle im Board klicken (neben das Board = Miss).")
+                      "Fehlende Darts zählen beim Ziehen als Miss.")
         hint.setWordWrap(True)
         hint.setObjectName("hint")
         self.tips = TipList()
@@ -84,10 +89,12 @@ class TrainingPage(QWidget):
 
         side = QVBoxLayout()
         side.addWidget(setup)
+        side.addWidget(self.auto_cb)
         side.addWidget(self.progress)
         side.addWidget(self.visit)
         side.addLayout(chip_row)
         row = QHBoxLayout()
+        row.addWidget(self.miss_btn)
         row.addWidget(self.undo_btn)
         row.addWidget(self.end_btn)
         side.addLayout(row)
@@ -105,11 +112,31 @@ class TrainingPage(QWidget):
         self._refresh()
 
     # --- Ablauf -------------------------------------------------------------
+    def is_running(self) -> bool:
+        return self.session_id is not None
+
+    def stop_session(self) -> None:
+        self.finish()
+
+    def start_with(self, target: str, darts: int) -> None:
+        """Start aus dem Trainingsplan."""
+        self.finish()
+        idx = self.target_box.findData(target)
+        if idx < 0:
+            self.target_box.addItem(f"{target} – {targets.label(target)}", target)
+            idx = self.target_box.count() - 1
+        self.target_box.setCurrentIndex(idx)
+        if self.count_box.findData(darts) < 0:
+            self.count_box.addItem(f"{darts} Darts", darts)
+        self.count_box.setCurrentIndex(self.count_box.findData(darts))
+        self.start()
+
     def start(self) -> None:
         if self.session_id is not None:
             self.finish()
         self.target = self.target_box.currentData()
         self.total = self.count_box.currentData()
+        self.started.emit()
         self.session_id = self.store.start_session("sector", {"target": self.target, "darts": self.total})
         self.darts = []
         self.visit_no = 1
@@ -124,13 +151,17 @@ class TrainingPage(QWidget):
         if self.session_id is None or not self.auto_cb.isChecked():
             return
         if e.kind == "dart":
-            self._add(e.dart.x, e.dart.y, corrected=False)
+            self._add(e.dart.x, e.dart.y, corrected=False, unsure=not e.dart.confident)
         elif e.kind == "takeout_done":
-            # Aufnahme beendet (auch wenn ein Dart daneben ging und nicht erkannt wurde)
-            if self._visit_darts(self.visit_no):
-                self.visit_no += 1
-                self.selected = -1
-                self._refresh()
+            n = len(self._visit_darts(self.visit_no))
+            if not n:
+                return
+            for _ in range(3 - n):       # nicht erkannte Darts gingen neben das Board
+                if self.session_id is not None:
+                    self._add(None, None, corrected=False)
+            self.visit_no += 1
+            self.selected = -1
+            self._refresh()
 
     def _visit_darts(self, visit: int) -> list[int]:
         return [i for i, d in enumerate(self.darts) if d[4] == visit]
@@ -157,18 +188,31 @@ class TrainingPage(QWidget):
         if 0 <= self.selected < len(self.darts):
             d = self.darts[self.selected]
             self.store.update(d[0], x, y)
-            d[1], d[2], d[3] = x, y, targets.is_hit(self.target, x, y)
+            d[1], d[2], d[3], d[5] = x, y, targets.is_hit(self.target, x, y), False
             self.selected = -1
             self._refresh()
             return
         self._add(x, y, corrected=True)
 
-    def _add(self, x: float, y: float, corrected: bool) -> None:
+    def miss(self) -> None:
+        if self.session_id is None:
+            return
+        if 0 <= self.selected < len(self.darts):
+            d = self.darts[self.selected]
+            self.store.update_code(d[0], "M")
+            d[1:4], d[5] = [None, None, False], False
+            self.selected = -1
+            self._refresh()
+            return
+        self._add(None, None, corrected=True)
+
+    def _add(self, x: float | None, y: float | None, corrected: bool, unsure: bool = False) -> None:
         if len(self._visit_darts(self.visit_no)) >= 3:
             self.visit_no += 1
         dart_no = len(self._visit_darts(self.visit_no)) + 1
         tid = self.store.add(self.session_id, self.visit_no, dart_no, x, y, self.target, corrected)
-        self.darts.append([tid, x, y, targets.is_hit(self.target, x, y), self.visit_no])
+        hit = x is not None and targets.is_hit(self.target, x, y)
+        self.darts.append([tid, x, y, hit, self.visit_no, unsure])
         if not self.auto_cb.isChecked() and dart_no == 3:
             self.visit_no += 1
         if len(self.darts) % 33 == 0 or len(self.darts) >= self.total:
@@ -180,9 +224,9 @@ class TrainingPage(QWidget):
     def undo(self) -> None:
         if self.session_id is None or not self.darts:
             return
-        tid, *_rest, visit = self.darts.pop()
-        self.store.delete(tid)
-        self.visit_no = visit
+        last = self.darts.pop()
+        self.store.delete(last[0])
+        self.visit_no = last[4]
         self.selected = -1
         self._refresh()
 
@@ -192,27 +236,33 @@ class TrainingPage(QWidget):
         sid = self.session_id
         self.session_id = None
         if self.darts:
+            self.store.set_result(sid, {"target": self.target, "darts": len(self.darts),
+                                        "hits": sum(1 for d in self.darts if d[3]),
+                                        "finished": len(self.darts) >= self.total})
             self.store.end_session(sid)
             self._session_tips(sid)
+            self.saved.emit()
         else:
             self.store.delete_session_if_empty(sid)
         self._refresh()
 
     def _session_tips(self, sid: int | None = None) -> None:
         sid = sid if sid is not None else self.session_id
-        report = coach.analyze(self.store.query(session_id=sid), drills=False)
+        report = coach.analyze(self.store.query(session_id=sid, with_position=False), drills=False)
         # in der Session-Bilanz keine Langzeit-Trends
         self.tips.set_tips([t for t in report.tips if "besser" not in t.title and "Rückgang" not in t.title])
 
     # --- Anzeige -------------------------------------------------------------
     def _refresh(self) -> None:
         running = self.session_id is not None
-        self.start_btn.setText("Neu starten" if running else "Training starten")
+        self.setup_box.setVisible(not running)          # beim Werfen zählt die Lesbarkeit von der Abwurflinie
         self.undo_btn.setEnabled(running and bool(self.darts))
+        self.miss_btn.setEnabled(running)
         self.end_btn.setEnabled(running)
         self.board.aim = targets.aim_point(self.target) if (running or self.darts) else None
-        self.board.hits = [(d[1], d[2]) for d in self.darts]
-        self.board.selected = self.selected
+        shown = [i for i, d in enumerate(self.darts) if d[1] is not None]
+        self.board.hits = [(self.darts[i][1], self.darts[i][2]) for i in shown]
+        self.board.selected = shown.index(self.selected) if self.selected in shown else -1
         self.board.update()
         n = len(self.darts)
         hits = sum(1 for d in self.darts if d[3])
@@ -224,20 +274,20 @@ class TrainingPage(QWidget):
                 b.setChecked(False)
                 b.setEnabled(False)
             return
-        sector = sum(1 for d in self.darts if targets.is_sector_hit(self.target, d[1], d[2]))
+        sector = sum(1 for d in self.darts if d[1] is not None and targets.is_sector_hit(self.target, d[1], d[2]))
         rate = f"{hits / n:.0%}" if n else "–"
         state = f"Dart {min(n + 1, self.total)} / {self.total}" if running else f"Beendet nach {n} Darts"
         self.progress.setText(
-            f"<span style='font-size:20px'><b>{targets.label(self.target)}</b> – {state}</span><br>"
-            f"Treffer: <b>{hits}</b> ({rate})  ·  richtige Zahl: {sector}")
+            f"<span style='font-size:34px'><b>{targets.label(self.target)}</b></span><br>"
+            f"<span style='font-size:20px'>{state} · Treffer <b>{hits}</b> ({rate})</span><br>richtige Zahl: {sector}")
         idx = self._shown_visit()
         visit = self.darts[idx[0]][4] if idx else self.visit_no
         self.visit.setText(f"Aufnahme {visit}" + ("  –  <span style='color:#ffcc00'>Korrektur: richtige Stelle "
                                                   "im Board anklicken</span>" if self.selected >= 0 else ""))
         for i, b in enumerate(self.chips):
             if i < len(idx):
-                _, x, y, hit, _v = self.darts[idx[i]]
-                b.setText(board.score_point(x, y).code)
+                _, x, y, hit, _v, unsure = self.darts[idx[i]]
+                b.setText(("Miss" if x is None else board.score_point(x, y).code) + (" ?" if unsure else ""))
                 b.setStyleSheet("color: #2ecc71; font-size: 18px; font-weight: bold;" if hit
                                 else "font-size: 18px; font-weight: bold;")
                 b.setEnabled(running)

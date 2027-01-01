@@ -77,6 +77,15 @@ class ThrowStore:
             opts["result"] = result
             self.db.conn.execute("UPDATE sessions SET options=? WHERE id=?", (json.dumps(opts), session_id))
 
+    def reopen(self, session_id: int) -> None:
+        """Beendete Session wieder öffnen (letzte Aufnahme nach Spielende rückgängig gemacht)."""
+        with self.db._lock, self.db.conn:
+            row = self.db.conn.execute("SELECT options FROM sessions WHERE id=?", (session_id,)).fetchone()
+            opts = json.loads(row[0]) if row else {}
+            opts.pop("result", None)
+            self.db.conn.execute("UPDATE sessions SET options=?, ended_at=NULL WHERE id=?",
+                                 (json.dumps(opts), session_id))
+
     def results(self, mode: str) -> list[tuple[str, dict]]:
         """Abgeschlossene Sessions eines Modus mit gespeichertem Ergebnis: [(Startzeit, Ergebnis), …]."""
         with self.db._lock:

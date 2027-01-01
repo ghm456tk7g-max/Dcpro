@@ -182,7 +182,8 @@ class Catch40(Drill):
     key = "catch40"
     name = "Catch 40"
     description = ("Die Finishes 61 bis 100 auschecken (Double Out), je 6 Darts (2 Aufnahmen). Check mit 2 Darts = "
-                   "3 Punkte, mit 3 Darts = 2 Punkte, mit 4–6 Darts = 1 Punkt. Maximal 120 Punkte.")
+                   "3 Punkte, mit 3 Darts = 2 Punkte (die 99 zählt auch mit 3 Darts 3 Punkte), mit 4–6 Darts = 1 Punkt. "
+                   "Maximal 120 Punkte.")
     pad_visits = False
     FINISHES = list(range(61, 101))
 
@@ -205,7 +206,7 @@ class Catch40(Drill):
                                           info=f"Finish {fin}: Rest {r.remaining}, Dart {thrown + len(visit) + 1} "
                                           f"von 6{way}", log=log, hits=hits, attempts=f_i + 1)
                     if r.finished:
-                        pts = self._points(thrown + r.used)
+                        pts = self._points(thrown + r.used, fin)
                         score += pts
                         hits += 1
                         msg = f"Check mit {thrown + r.used} Darts: +{pts}! "
@@ -216,7 +217,7 @@ class Catch40(Drill):
                 vi += 1
                 if r.finished:
                     total = thrown + r.used
-                    pts = self._points(total)
+                    pts = self._points(total, fin)
                     score += pts
                     hits += 1
                     log.append(f"{fin}: Check mit {total} Darts → +{pts}")
@@ -229,8 +230,10 @@ class Catch40(Drill):
                           attempts=rounds)
 
     @staticmethod
-    def _points(darts: int) -> int:
-        return 3 if darts <= 2 else 2 if darts == 3 else 1
+    def _points(darts: int, finish: int = 0) -> int:
+        if darts <= 2 or (darts == 3 and finish == 99):     # 99 ist mit 2 Darts nicht checkbar
+            return 3
+        return 2 if darts == 3 else 1
 
 
 # --- JDC Challenge ------------------------------------------------------------------
@@ -238,8 +241,14 @@ class JDCChallenge(Drill):
     key = "jdc"
     name = "JDC Challenge"
     description = ("Teil 1: Shanghai 10–15 (3 Darts je Zahl, Punkte = Feldwert, Single+Double+Triple in einer "
-                   "Aufnahme = +100). Teil 2: je 1 Dart auf D1 … D20 und Bull (Treffer = 50). "
-                   "Teil 3: Shanghai 15–20.")
+                   "Aufnahme = +100). Teil 2: je 1 Dart auf D1 … D20 (Treffer = 50) und aufs Bullseye (50 + 50 Bonus). "
+                   "Teil 3: Shanghai 15–20. Maximum 3.380 Punkte.")
+    GRADES = [(850, "Schwarz"), (700, "Rot"), (600, "Blau"), (450, "Grün"), (300, "Gelb"), (150, "Lila"),
+              (0, "Weiß")]
+
+    @classmethod
+    def grade(cls, score: int) -> str:
+        return next(name for limit, name in cls.GRADES if score >= limit)
 
     def _slots(self) -> list[tuple[str, int]]:
         slots = []
@@ -277,14 +286,16 @@ class JDCChallenge(Drill):
                 c = darts[i]
                 code = "DB" if n == 25 else f"D{n}"
                 hit = c == code
-                score += 50 if hit else 0
+                pts = 100 if n == 25 else 50
+                score += pts if hit else 0
                 hits += hit
                 att += 1
                 if hit:
-                    log.append(f"{x01.code_label(code)}: Treffer +50")
+                    log.append(f"{x01.code_label(code)}: Treffer +{pts}")
                 i += 1
         if i >= len(slots):
-            return DrillState("T20", "Fertig", score, "Punkte", 3, 3, True, log=log, hits=hits, attempts=att)
+            return DrillState("T20", "Fertig", score, "Punkte", 3, 3, True, info=f"Stufe {self.grade(score)}",
+                              log=log, hits=hits, attempts=att)
         kind, n = slots[i]
         part = 1 if i < 18 else 2 if i < 39 else 3
         if kind == "shanghai":

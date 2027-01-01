@@ -28,6 +28,14 @@ def run() -> int:
         return 1
 
 
+def _restore_docs(value: str | None) -> None:
+    """Der Selbsttest schreibt nie in den echten Dokumente-Ordner; danach gilt wieder der vorige Wert."""
+    if value is None:
+        os.environ.pop("DARTTRAINER_DOCS", None)
+    else:
+        os.environ["DARTTRAINER_DOCS"] = value
+
+
 def _run() -> None:
     from .core import board
     from .core.database import Database
@@ -164,6 +172,19 @@ def _run() -> None:
             n += 1
         _check(f"Trainingsspiel {cls.name} spielbar", d.state().over, f"{d.state().score} {d.state().score_label}")
 
+    # 2f) Regeln im Detail, Tageswerte, Trainingsplan, Turnier, Sicherung
+    from . import selftest_progress
+    from .core import paths
+
+    log.info("Dokumente-Ordner: %s, Datenbank im Normalbetrieb: %s", paths.documents_dir(), paths.data_location())
+    selftest_progress.rules(_check)
+    docs_before = os.environ.get("DARTTRAINER_DOCS")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        try:
+            selftest_progress.data(_check, tmp)
+        finally:
+            _restore_docs(docs_before)
+
     # 3) Datenbank
     with tempfile.TemporaryDirectory() as tmp:
         db = Database(os.path.join(tmp, "t.db"))
@@ -186,7 +207,8 @@ def _run() -> None:
     from .vision.camera import SYNTHETIC_BASE, CameraManager
 
     app = QApplication.instance() or QApplication([])
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        os.environ["DARTTRAINER_DOCS"] = os.path.join(tmp, "Dokumente")
         db = Database(os.path.join(tmp, "ui.db"))
         cams = CameraManager(db)
         for s, cfg in enumerate(cams.configs):
@@ -268,6 +290,15 @@ def _run() -> None:
                win.drills.best.text())
         win.drills.auto_cb.setChecked(True)
 
+        def pump(seconds: float) -> None:
+            t_end = time.monotonic() + seconds
+            while True:
+                app.processEvents()
+                if time.monotonic() >= t_end:
+                    break
+                time.sleep(0.002)
+        selftest_progress.ui(_check, win, db, pump)
+
         # Automatische Erkennung live: 3 Demo-Würfe, dann Darts ziehen
         from .vision import engine as eng
 
@@ -305,3 +336,4 @@ def _run() -> None:
         win.close()
         cams.stop_all()
         db.close()
+        _restore_docs(docs_before)

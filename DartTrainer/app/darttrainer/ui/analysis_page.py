@@ -95,7 +95,7 @@ class AnalysisPage(QWidget):
     def refresh(self) -> None:
         days = self.period.currentData()
         code = self.target.currentData()
-        throws = self.store.query(days=days, target=code)
+        throws = self.store.query(days=days, target=code, with_position=False)
         report = coach.analyze(throws, drills=code is None)
 
         self.board.heat = heat_image(report.points)

@@ -32,6 +32,8 @@ def main() -> int:
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from darttrainer.core.database import Database
+    from darttrainer.core.paths import data_location, db_path
+    from darttrainer.core.startup import prepare_database
     from darttrainer.ui.main_window import MainWindow
     from darttrainer.vision.camera import CameraManager
     from darttrainer.vision.devices import list_cameras
@@ -56,7 +58,27 @@ def main() -> int:
 
     sys.excepthook = excepthook
 
+    # Zwei Fenster gleichzeitig würden sich um Kameras und Datenbank streiten
+    from PySide6.QtCore import QLockFile
+    lock = QLockFile(db_path() + ".lock")
+    lock.setStaleLockTime(0)
+    if not lock.tryLock(200):
+        QMessageBox.information(None, "DartTrainer", "DartTrainer läuft bereits.")
+        return 0
+
+    def ask(text: str) -> bool:
+        box = QMessageBox(QMessageBox.Icon.Question, "DartTrainer", text)
+        yes = box.addButton("Übernehmen", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Neu beginnen", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(yes)
+        box.exec()
+        return box.clickedButton() is yes
+
+    prepare_database(ask, lambda text: QMessageBox.warning(None, "DartTrainer", text))
+    folder, reason = data_location()
     db = Database()
+    db.close_open_sessions()
+    log.info("Datenbank: %s", db.path)
     cameras = CameraManager(db)
     devices = list_cameras()
     log.info("Gefundene Kameras: %s", [str(d) for d in devices])
@@ -67,9 +89,15 @@ def main() -> int:
     win = MainWindow(cameras)
     win.settings.set_devices(devices)
     win.show()
+    if reason:
+        QMessageBox.information(win, "DartTrainer", (
+            "DartTrainer.exe läuft gerade aus einer ZIP-Datei oder einem temporären Ordner." if reason == "temp" else
+            "Der Ordner der DartTrainer.exe ist schreibgeschützt.")
+            + f"\n\nDamit nichts verloren geht, liegt dein Trainingsstand hier:\n{folder}")
     code = app.exec()
     cameras.stop_all()
     db.close()
+    lock.unlock()
     return code
 
 

@@ -1,10 +1,13 @@
 """Einstellungen: Zuordnung der 3 Kameras (z. B. Laptop-Webcam ausschließen), Auflösung, FPS, MJPG."""
 from __future__ import annotations
 
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
-                               QPushButton, QSpinBox, QVBoxLayout, QWidget)
+from PySide6.QtCore import QUrl, Signal
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel,
+                               QMessageBox, QPushButton, QSpinBox, QVBoxLayout, QWidget)
 
-from ..core.paths import db_path
+from ..core import backup
+from ..core.paths import db_path, user_dir
 from ..vision.camera import RESOLUTIONS, SYNTHETIC_BASE
 from ..vision.devices import list_cameras
 from .video_view import VideoView
@@ -13,6 +16,8 @@ TEST_IMAGES = [(SYNTHETIC_BASE + i, f"Testbild {chr(65 + i)} (ohne Kamera)") for
 
 
 class SettingsPage(QWidget):
+    restore = Signal(str)            # Sicherung einspielen (Pfad); das Hauptfenster beendet danach das Programm
+
     def __init__(self, cameras) -> None:
         super().__init__()
         self.cameras = cameras
@@ -74,12 +79,44 @@ class SettingsPage(QWidget):
         hint.setWordWrap(True)
         hint.setObjectName("hint")
 
+        data = QGroupBox("Trainingsdaten")
+        dl = QHBoxLayout(data)
+        info = QLabel(f"Tägliche Sicherung und Fortschritts-Tabelle: {user_dir()}")
+        info.setWordWrap(True)
+        info.setObjectName("hint")
+        open_btn = QPushButton("Ordner öffnen")
+        open_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(user_dir())))
+        restore_btn = QPushButton("Sicherung einspielen …")
+        restore_btn.clicked.connect(self._choose_backup)
+        dl.addWidget(info, 1)
+        dl.addWidget(open_btn)
+        dl.addWidget(restore_btn)
+
         root = QVBoxLayout(self)
         root.addLayout(top)
         root.addLayout(slots, 1)
         root.addWidget(self.msg)
+        root.addWidget(data)
         root.addWidget(hint)
         self.load_from_config()
+
+    def _choose_backup(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Sicherung oder Datenbank wählen", backup.backup_dir(),
+                                              "DartTrainer-Datenbank (*.db)")
+        if not path:
+            return
+        info = backup.inspect(path)
+        if info is None:
+            QMessageBox.warning(self, "DartTrainer", "Diese Datei ist keine lesbare DartTrainer-Datenbank.")
+            return
+        box = QMessageBox(QMessageBox.Icon.Question, "DartTrainer",
+                          f"Diesen Stand einspielen?\n\n{info.text}\n{path}\n\nDer jetzige Stand wird vorher als eigene "
+                          "Datei aufgehoben. Danach beendet sich das Programm, bitte einmal neu starten.")
+        yes = box.addButton("Einspielen", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Abbrechen", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is yes:
+            self.restore.emit(path)
 
     def scan(self) -> None:
         self.set_devices(list_cameras())

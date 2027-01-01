@@ -6,8 +6,9 @@ aufs Board. Korrektur: Dart der Aufnahme anklicken, dann die richtige Stelle im 
 from __future__ import annotations
 
 import math
+import random
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
                                QLabel, QPushButton, QVBoxLayout, QWidget)
@@ -18,6 +19,7 @@ from .board_widget import BoardWidget
 
 BOT_DART_MS = 650
 COMMIT_DELAY_MS = 1200
+BOT_SPEEDS = [("Bot wirft normal", 1.0), ("Bot wirft schnell", 0.35), ("Bot wirft langsam (echtes Tempo)", 3.0)]
 
 
 class PlayerCard(QFrame):
@@ -39,12 +41,17 @@ class PlayerCard(QFrame):
         self.setStyleSheet("QFrame#playerCard { background: %s; border: 2px solid %s; border-radius: 8px; }"
                            " QLabel { background: transparent; }"
                            % ("#1f3d2b" if active else "#232931", "#2ecc71" if active else "#333b45"))
-        self.name.setText(f"<b style='font-size:15px'>{'▶ ' if active else ''}{name}</b>")
-        self.rest.setText(f"<span style='font-size:44px; font-weight:bold'>{rest}</span>")
-        self.info.setText(info)
+        self.name.setText(f"<b style='font-size:17px'>{'▶ ' if active else ''}{name}</b>")
+        self.rest.setText(f"<span style='font-size:76px; font-weight:bold'>{rest}</span>")
+        self.info.setText(f"<span style='font-size:15px'>{info}</span>")
 
 
 class X01Page(QWidget):
+    saved = Signal()                 # Spiel gespeichert oder abgebrochen -> Tageswerte auffrischen
+    started = Signal()
+    eventFinished = Signal(dict)     # Q-School-Match beendet: Ergebnis
+    eventUndone = Signal()           # letztes Q-School-Match wieder geöffnet
+
     def __init__(self, db, engine=None) -> None:
         super().__init__()
         self.store = ThrowStore(db)
@@ -55,6 +62,10 @@ class X01Page(QWidget):
         self.selected = -1
         self.status_text = ""
         self.visit_counter: dict[int, int] = {}       # Leg -> Anzahl eigener Aufnahmen
+        self.match_event: str | None = None                 # "qschool" bei einem Match der Simulation
+        self.finished_id: int | None = None           # zuletzt beendetes Spiel (für „Rückgängig“ danach)
+        self._pending: list[tuple] = []               # Darts, die während der Bot-Aufnahme geworfen wurden
+        self._unsure: set[int] = set()                # unsicher erkannte Darts der laufenden Aufnahme
         self._bot_timer = QTimer(self)
         self._bot_timer.setSingleShot(True)
         self._bot_timer.timeout.connect(self._bot_step)
@@ -66,7 +77,7 @@ class X01Page(QWidget):
         self.board.clicked.connect(self._on_board)
 
         # --- Einstellungen ---
-        setup = QGroupBox("X01")
+        setup = self.setup_box = QGroupBox("X01")
         form = QFormLayout()
         self.start_box = QComboBox()
         for s in x01.START_SCORES:
@@ -78,12 +89,19 @@ class X01Page(QWidget):
         self.din_cb = QCheckBox("Double In")
         self.legs_box = QComboBox()
         for n in (1, 2, 3, 4, 5, 6, 7):
-            self.legs_box.addItem(f"First to {n}" if n > 1 else "1 Leg", n)
+            hint = {5: " – First Stage", 6: " – Final Stage"}.get(n, "")
+            self.legs_box.addItem(f"Best of {2 * n - 1}{hint}" if n > 1 else "1 Leg", n)
         self.opp_box = QComboBox()
         self.opp_box.addItem("Solo (ohne Gegner)", 0)
         for lvl in x01.BOT_LEVELS:
             self.opp_box.addItem(f"Bot – Average ≈ {lvl}", lvl)
         self.opp_box.setCurrentIndex(4)
+        self.speed_box = QComboBox()
+        for text, f in BOT_SPEEDS:
+            self.speed_box.addItem(text, f)
+        speed = db.get("bot_speed", 0)
+        self.speed_box.setCurrentIndex(speed if isinstance(speed, int) and 0 <= speed < len(BOT_SPEEDS) else 0)
+        self.speed_box.currentIndexChanged.connect(lambda i: db.set("bot_speed", i))
         self.first_box = QComboBox()
         self.first_box.addItem("Ich beginne", 0)
         self.first_box.addItem("Bot beginnt", 1)
@@ -100,7 +118,7 @@ class X01Page(QWidget):
         form.addRow("Legs:", self.legs_box)
         form.addRow("Gegner:", self.opp_box)
         form.addRow("Anwurf:", self.first_box)
-        form.addRow(self.auto_cb)
+        form.addRow("Tempo:", self.speed_box)
         form.addRow(self.start_btn)
         setup.setLayout(form)
 
@@ -130,6 +148,7 @@ class X01Page(QWidget):
         self.miss_btn = QPushButton("Miss (daneben)")
         self.miss_btn.clicked.connect(self.miss)
         self.undo_btn = QPushButton("Rückgängig")
+        self.undo_btn.setToolTip("Letzten Dart zurücknehmen – auch aus der vorherigen Aufnahme oder nach dem Spielende")
         self.undo_btn.clicked.connect(self.undo)
         self.next_btn = QPushButton("Weiter ⏎")
         self.next_btn.setToolTip("Aufnahme abschließen (z. B. wenn Darts danebengingen und nichts erkannt wurde)")
@@ -150,6 +169,7 @@ class X01Page(QWidget):
 
         side = QVBoxLayout()
         side.addWidget(setup)
+        side.addWidget(self.auto_cb)
         side.addLayout(cards)
         side.addWidget(self.checkout)
         side.addLayout(chip_row)
@@ -167,20 +187,42 @@ class X01Page(QWidget):
 
     # --- Spielablauf ---------------------------------------------------------
     def start(self) -> None:
+        self._begin(x01.X01Settings(self.start_box.currentData(), self.out_box.currentData(),
+                                    self.din_cb.isChecked(), self.legs_box.currentData()),
+                    self.opp_box.currentData(), self.first_box.currentData() == 1)
+
+    def is_running(self) -> bool:
+        return self.session_id is not None
+
+    def stop_session(self) -> None:
         self.abort()
-        settings = x01.X01Settings(self.start_box.currentData(), self.out_box.currentData(),
-                                   self.din_cb.isChecked(), self.legs_box.currentData())
-        level = self.opp_box.currentData()
+
+    def start_match(self, bot: float, legs_to_win: int, event: str | None = None, name: str = "",
+                    bot_first: bool | None = None) -> None:
+        """501 Double Out gegen einen Bot – aus dem Trainingsplan oder der Q-School-Simulation.
+        Ohne Angabe wird der Anwurf gelost (statt Ausbullen)."""
+        if bot_first is None:
+            bot_first = random.random() < 0.5
+        self._begin(x01.X01Settings(501, "double", False, legs_to_win), bot, bot_first, event, name)
+        self.status_text = "Game on! " + ("Der Gegner hat den Anwurf." if bot_first else "Du hast den Anwurf.")
+        self._refresh()
+
+    def _begin(self, settings: x01.X01Settings, level: float, bot_first: bool, event: str | None = None,
+               name: str = "") -> None:
+        self.abort()
+        self.match_event, self.finished_id = event, None
+        self._pending, self._unsure = [], set()
         players = [x01.Player("Du")]
         if level:
-            players.append(x01.Player(f"Bot ≈ {level}", x01.Bot(level)))
-            if self.first_box.currentData() == 1:
+            players.append(x01.Player(name or f"Bot ≈ {level:.0f}", x01.Bot(level)))
+            if bot_first:
                 players.reverse()
         self.human = next(i for i, p in enumerate(players) if p.bot is None)
         self.game = x01.X01Game(settings, players)
+        self.started.emit()
         self.session_id = self.store.start_session("x01", {
             "start": settings.start, "out": settings.out, "double_in": settings.double_in,
-            "legs": settings.legs_to_win, "bot": level or None})
+            "legs": settings.legs_to_win, "bot": level or None, "event": event})
         self.visit_counter = {}
         self.selected = -1
         self.status_text = "Game on!"
@@ -189,6 +231,10 @@ class X01Page(QWidget):
         self._refresh()
         self._maybe_bot()
 
+    def _order(self) -> list[int]:
+        """Reihenfolge der Anzeige: du zuerst, egal wer anwirft."""
+        return [self.human] + [i for i in range(len(self.game.players)) if i != self.human]
+
     def _human_turn(self) -> bool:
         return self.game is not None and not self.game.over and self.game.current.player == self.human
 
@@ -196,10 +242,15 @@ class X01Page(QWidget):
         g = self.game
         return g is not None and g.current.result(g.s.out, g.s.double_in).complete
 
-    def add_dart(self, code: str, x: float | None, y: float | None) -> None:
+    def add_dart(self, code: str, x: float | None, y: float | None, unsure: bool = False) -> None:
         if not self._human_turn() or self._visit_complete():
             return
-        r = self.game.add_dart(x01.Dart(code, x, y))
+        target = self.game.next_target()
+        if self.game.suggestion() is None:
+            target = x01.effective_target(target, x, y)
+        r = self.game.add_dart(x01.Dart(code, x, y, target))
+        if unsure:
+            self._unsure.add(len(self.game.current.darts) - 1)
         if r.bust:
             self.status_text = "<span style='color:#e74c3c'><b>BUST</b></span> – " + self._pull_hint()
         elif r.finished:
@@ -234,9 +285,13 @@ class X01Page(QWidget):
             return
         visit = g.current
         if visit.player == self.human:
+            # nicht erkannte Darts gingen neben das Board – auch ein daneben geworfenes Doppel ist ein Versuch
+            while not self._visit_complete():
+                g.add_dart(x01.Dart("M"))
             self._store_visit(visit)
         info = g.commit()
         self.selected = -1
+        self._unsure = set()
         r = info["result"]
         name = g.players[info["player"]].name
         if info["game_won"]:
@@ -258,14 +313,29 @@ class X01Page(QWidget):
         n = self.visit_counter.get(visit.leg, 0) + 1
         self.visit_counter[visit.leg] = n
         for i, d in enumerate(visit.darts):
-            self.store.add(self.session_id, n, i + 1, d.x, d.y, d.target or None,
-                           corrected=d.x is None, leg=visit.leg, code=d.code)
+            d.db_id = self.store.add(self.session_id, n, i + 1, d.x, d.y, d.target or None,
+                                     corrected=d.x is None, leg=visit.leg, code=d.code)
 
     def _maybe_bot(self) -> None:
         g = self.game
-        if g is None or g.over or self._human_turn():
+        if g is None or g.over:
             return
-        self._bot_timer.start(BOT_DART_MS)
+        if self._human_turn():
+            self._replay_pending()
+            return
+        self._bot_timer.start(self._bot_ms(BOT_DART_MS))
+
+    def _bot_ms(self, ms: int) -> int:
+        return int(ms * self.speed_box.currentData())
+
+    def _replay_pending(self) -> None:
+        """Darts, die schon während der Bot-Aufnahme erkannt wurden, jetzt werten."""
+        while self._pending and self._human_turn():
+            kind, *args = self._pending.pop(0)
+            if kind == "dart":
+                self.add_dart(*args)
+            elif self.game.current.darts:
+                self.commit()
 
     def _bot_step(self) -> None:
         g = self.game
@@ -280,21 +350,28 @@ class X01Page(QWidget):
         g.current.darts.append(x01.Dart(code, x, y, target))
         self._refresh()
         done = self._visit_complete()
-        self._bot_timer.start(COMMIT_DELAY_MS if done else BOT_DART_MS)
+        self._bot_timer.start(self._bot_ms(COMMIT_DELAY_MS if done else BOT_DART_MS))
 
     def _finish_session(self) -> None:
         g = self.game
         if self.session_id is None or g is None:
             return
         st = g.stats(self.human)
+        order = self._order()
         self.store.set_result(self.session_id, {
-            "won": g.winner == self.human, "legs": [p.legs for p in g.players],
+            "won": g.winner == self.human, "legs": [g.players[i].legs for i in order],
             "average": round(st.average, 2), "first9": round(st.first9, 2), "darts": st.darts,
             "checkout_attempts": st.checkout_attempts, "checkouts": st.checkouts,
             "highest_finish": st.highest_finish, "best_leg": st.best_leg,
             "tons": st.tons, "ton40": st.ton40, "max180": st.max180})
         self.store.end_session(self.session_id)
-        self.session_id = None
+        self.finished_id, self.session_id = self.session_id, None
+        self.saved.emit()
+        if self.match_event:
+            opp = g.stats(order[1]) if len(order) > 1 else None
+            self.eventFinished.emit({"won": g.winner == self.human, "legs": [g.players[i].legs for i in order],
+                                     "average": round(st.average, 1),
+                                     "opp_average": round(opp.average, 1) if opp else 0.0})
 
     def abort(self) -> None:
         self._bot_timer.stop()
@@ -303,6 +380,8 @@ class X01Page(QWidget):
             self.store.end_session(self.session_id)
             self.store.delete_session_if_empty(self.session_id)
             self.session_id = None
+            self.saved.emit()
+        self._pending = []
         if self.game is not None and not self.game.over:
             self.game = None
             self.status_text = "Spiel abgebrochen."
@@ -310,11 +389,17 @@ class X01Page(QWidget):
 
     # --- Eingaben ------------------------------------------------------------
     def on_event(self, e) -> None:
-        if not self._auto() or not self._human_turn():
+        if not self._auto() or self.game is None or self.game.over:
+            return
+        if not self._human_turn():
+            # schneller als der Bot: merken und werten, sobald du an der Reihe bist
+            if e.kind == "dart":
+                self._pending.append(("dart", e.hit.code, e.dart.x, e.dart.y, not e.dart.confident))
+            elif e.kind == "takeout_done" and self._pending:
+                self._pending.append(("takeout",))
             return
         if e.kind == "dart":
-            hit = e.hit
-            self.add_dart(hit.code, e.dart.x, e.dart.y)
+            self.add_dart(e.hit.code, e.dart.x, e.dart.y, not e.dart.confident)
         elif e.kind == "takeout_done" and self.game.current.darts:
             self.commit()
 
@@ -338,6 +423,7 @@ class X01Page(QWidget):
         self.add_dart("M", None, None)
 
     def _after_correction(self) -> None:
+        self._unsure.discard(self.selected)
         self.selected = -1
         r = self.game.current.result(self.game.s.out, self.game.s.double_in)
         self.status_text = "Korrigiert." + (" Bust!" if r.bust else " Check!" if r.finished else "")
@@ -348,13 +434,42 @@ class X01Page(QWidget):
         self._refresh()
 
     def undo(self) -> None:
-        if not self._human_turn():
+        g = self.game
+        if g is None:
             return
         self._commit_timer.stop()
-        self.game.undo_dart()
+        if self._human_turn() and g.current.darts:
+            self._unsure.discard(len(g.current.darts) - 1)
+            g.undo_dart()
+            self.status_text = ""
+        else:
+            self._undo_visit()
         self.selected = -1
-        self.status_text = ""
         self._refresh()
+
+    def _undo_visit(self) -> None:
+        """Deine letzte Aufnahme wieder öffnen (eine Aufnahme des Bots danach verfällt)."""
+        g = self.game
+        if not any(v.player == self.human for v in g.history):
+            return
+        if g.over:
+            if self.finished_id is None:
+                return
+            self.started.emit()                 # anderes laufendes Training beenden
+            self.store.reopen(self.finished_id)
+            self.session_id, self.finished_id = self.finished_id, None
+            if self.match_event:
+                self.eventUndone.emit()
+        self._bot_timer.stop()
+        self._pending = []
+        visit = g.undo_visit(self.human)
+        for d in visit.darts:
+            if d.db_id is not None:
+                self.store.delete(d.db_id)
+                d.db_id = None
+        self.visit_counter[visit.leg] = max(0, self.visit_counter.get(visit.leg, 1) - 1)
+        self.status_text = ("Letzte Aufnahme wieder offen: Dart anklicken und korrigieren oder nochmal „Rückgängig“, "
+                            "dann „Weiter“.")
 
     def _select_chip(self, i: int) -> None:
         if self._human_turn() and i < len(self.game.current.darts) and self.selected != i:
@@ -368,8 +483,11 @@ class X01Page(QWidget):
     def _refresh(self) -> None:
         g = self.game
         running = g is not None and not g.over
+        self.setup_box.setVisible(not running)          # beim Spielen zählt die Lesbarkeit von der Abwurflinie
         for w in (self.miss_btn, self.undo_btn, self.next_btn, self.end_btn):
             w.setEnabled(running and self._human_turn())
+        self.undo_btn.setEnabled(g is not None and (running or self.finished_id is not None)
+                                 and (bool(g.current.darts) or bool(g.history)))
         self.end_btn.setEnabled(running)
         if g is None:
             for c in self.cards:
@@ -386,8 +504,8 @@ class X01Page(QWidget):
             return
         cur = g.current
         live = g.live_remaining()
-        for i, card in enumerate(self.cards):
-            if i >= len(g.players):
+        for card, i in zip(self.cards, self._order() + [-1]):
+            if i < 0:
                 card.hide()
                 continue
             card.show()
@@ -395,7 +513,7 @@ class X01Page(QWidget):
             st = g.stats(i)
             rest = live if (i == cur.player and running) else g.remaining(i)
             legs = f"Legs {p.legs}" + (f" / {g.s.legs_to_win}" if g.s.legs_to_win > 1 else "")
-            card.show_state(p.name, rest, f"{legs} · Ø {st.average:.1f}", running and i == cur.player)
+            card.show_state(p.name, rest, f"{legs} · Ø {st.average:.1f}".replace(".", ","), running and i == cur.player)
         # Checkout / Ziel
         if not running:
             self.checkout.setText("Spiel beendet")
@@ -405,21 +523,22 @@ class X01Page(QWidget):
             if r.complete:
                 self.checkout.setText("Aufnahme beendet")
             elif route:
-                self.checkout.setText("<span style='font-size:13px; color:#9aa'>Checkout</span><br>"
-                                      f"<span style='font-size:26px; color:#2ecc71'><b>"
+                self.checkout.setText("<span style='font-size:14px; color:#9aa'>Checkout</span><br>"
+                                      f"<span style='font-size:40px; color:#2ecc71'><b>"
                                       f"{' · '.join(x01.code_label(c) for c in route)}</b></span>")
             elif not r.opened:
                 self.checkout.setText("<span style='font-size:22px'>Double In: <b>ein Doppel treffen</b></span>")
             else:
                 tgt = g.next_target()
                 bogey = " (kein Finish möglich)" if x01.bogey(r.remaining, g.s.out) else ""
-                self.checkout.setText(f"<span style='font-size:22px'>Ziel: <b>{x01.code_label(tgt)}</b></span>"
+                self.checkout.setText(f"<span style='font-size:36px'>Ziel: <b>{x01.code_label(tgt)}</b></span>"
                                       f"<span style='color:#9aa'>{bogey}</span>")
         # Aufnahme
         darts = cur.darts
         for i, b in enumerate(self.chips):
             if i < len(darts):
-                b.setText(x01.code_label(darts[i].code))
+                b.setText(x01.code_label(darts[i].code)
+                          + (" ?" if i in self._unsure and cur.player == self.human else ""))
                 b.setStyleSheet("font-size: 18px; font-weight: bold;")
                 b.setEnabled(self._human_turn())
                 b.setChecked(i == self.selected)
@@ -445,13 +564,15 @@ class X01Page(QWidget):
         g = self.game
         rows = ["Average", "First 9", "Checkout", "Höchstes Finish", "Bestes Leg", "100+ / 140+ / 180"]
         cols = []
-        for i, p in enumerate(g.players):
+        players = [g.players[i] for i in self._order()]
+        for i in self._order():
             st = g.stats(i)
             co = f"{st.checkout_rate:.0%} ({st.checkouts}/{st.checkout_attempts})" if st.checkout_attempts else "–"
-            cols.append([f"{st.average:.1f}", f"{st.first9:.1f}" if st.first9_darts else "–", co,
+            cols.append([f"{st.average:.1f}".replace(".", ","),
+                         f"{st.first9:.1f}".replace(".", ",") if st.first9_darts else "–", co,
                          str(st.highest_finish or "–"), f"{st.best_leg} Darts" if st.best_leg else "–",
                          f"{st.tons} / {st.ton40} / {st.max180}"])
-        head = "".join(f"<th align='right'>&nbsp;{p.name}</th>" for p in g.players)
+        head = "".join(f"<th align='right'>&nbsp;{p.name}</th>" for p in players)
         body = "".join("<tr><td style='color:#9aa'>" + r + "</td>"
                        + "".join(f"<td align='right'>&nbsp;&nbsp;{c[k]}</td>" for c in cols) + "</tr>"
                        for k, r in enumerate(rows))

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
                                QListWidget, QPushButton, QVBoxLayout, QWidget)
@@ -21,6 +21,9 @@ COMMIT_DELAY_MS = 900
 
 
 class DrillsPage(QWidget):
+    saved = Signal()                 # Session gespeichert -> Tageswerte auffrischen
+    started = Signal()
+
     def __init__(self, db, engine=None) -> None:
         super().__init__()
         self.store = ThrowStore(db)
@@ -31,6 +34,8 @@ class DrillsPage(QWidget):
         self.status_text = ""
         self.ids: list[list[int | None]] = [[]]          # DB-IDs je Aufnahme/Dart
         self.coords: list[list[tuple[float, float] | None]] = [[]]
+        self.finished_id: int | None = None              # zuletzt fertiges Spiel (für „Rückgängig“ danach)
+        self.unsure: set[int] = set()                    # unsicher erkannte Darts der laufenden Aufnahme
         self._close_timer = QTimer(self)
         self._close_timer.setSingleShot(True)
         self._close_timer.timeout.connect(self.close_visit)
@@ -38,13 +43,14 @@ class DrillsPage(QWidget):
         self.board = BoardWidget()
         self.board.clicked.connect(self._on_board)
 
-        setup = QGroupBox("Trainingsspiel")
+        setup = self.setup_box = QGroupBox("Trainingsspiel")
         form = QFormLayout()
         self.game_box = QComboBox()
         for key, cls in drills.DRILLS.items():
             self.game_box.addItem(cls.name, key)
         self.game_box.currentIndexChanged.connect(self._game_changed)
         self.variant_box = QComboBox()
+        self.variant_box.currentIndexChanged.connect(lambda _i: self._show_best())
         self.desc = QLabel()
         self.desc.setWordWrap(True)
         self.desc.setObjectName("hint")
@@ -56,7 +62,6 @@ class DrillsPage(QWidget):
         form.addRow("Spiel:", self.game_box)
         form.addRow("Variante:", self.variant_box)
         form.addRow(self.desc)
-        form.addRow(self.auto_cb)
         form.addRow(self.start_btn)
         setup.setLayout(form)
 
@@ -100,6 +105,7 @@ class DrillsPage(QWidget):
 
         side = QVBoxLayout()
         side.addWidget(setup)
+        side.addWidget(self.auto_cb)
         side.addWidget(self.headline)
         side.addLayout(chip_row)
         side.addWidget(self.status)
@@ -121,16 +127,20 @@ class DrillsPage(QWidget):
 
     def _game_changed(self) -> None:
         cls = self._cls()
+        self.variant_box.blockSignals(True)
         self.variant_box.clear()
         for k, v in cls.variants.items():
             self.variant_box.addItem(v, k)
+        self.variant_box.blockSignals(False)
         self.variant_box.setEnabled(len(cls.variants) > 1)
         self.desc.setText(cls.description)
         self._show_best()
 
     def _show_best(self) -> None:
         cls = self._cls()
-        res = [r for _, r in self.store.results(cls.key) if r.get("finished")]
+        variant = self.variant_box.currentData() or next(iter(cls.variants))
+        res = [r for _, r in self.store.results(cls.key)
+               if r.get("finished") and r.get("variant", next(iter(cls.variants))) == variant]
         if not res:
             self.best.setText(f"Noch keine Ergebnisse für {cls.name}.")
             return
@@ -139,16 +149,33 @@ class DrillsPage(QWidget):
         unit = "Punkte" if cls.higher_is_better else "Darts"
         last = ", ".join(str(s) for s in scores[-5:])
         avg = sum(scores) / len(scores)
-        self.best.setText(f"<b>{cls.name}</b> – Bestwert: <b>{best} {unit}</b> · Schnitt {avg:.0f} · "
+        grade = f" (Stufe {cls.grade(best)})" if cls is drills.JDCChallenge else ""
+        self.best.setText(f"<b>{cls.name}</b> – Bestwert: <b>{best} {unit}</b>{grade} · Schnitt {avg:.0f} · "
                           f"{len(scores)} Spiele · zuletzt: {last}")
 
     # --- Ablauf -------------------------------------------------------------------
+    def is_running(self) -> bool:
+        return self.session_id is not None
+
+    def stop_session(self) -> None:
+        self.finish()
+
+    def start_with(self, key: str) -> None:
+        """Start aus dem Trainingsplan."""
+        self.finish()
+        self.game_box.setCurrentIndex(self.game_box.findData(key))
+        self.variant_box.setCurrentIndex(0)
+        self.start()
+
     def start(self) -> None:
         self.finish()
         cls = self._cls()
         self.drill = cls(self.variant_box.currentData() or "")
+        self.finished_id = None
+        self.started.emit()
         self.session_id = self.store.start_session(cls.key, {"variant": self.drill.variant})
         self.ids, self.coords = [[]], [[]]
+        self.unsure = set()
         self.selected = -1
         self.status_text = ""
         if self._auto():
@@ -161,7 +188,7 @@ class DrillsPage(QWidget):
     def _auto(self) -> bool:
         return self.engine is not None and self.auto_cb.isChecked()
 
-    def add_dart(self, x: float | None, y: float | None, code: str | None = None) -> None:
+    def add_dart(self, x: float | None, y: float | None, code: str | None = None, unsure: bool = False) -> None:
         if not self._running():
             return
         st = self.drill.state()
@@ -174,6 +201,8 @@ class DrillsPage(QWidget):
                              corrected=x is None, code=code)
         self.ids[-1].append(tid)
         self.coords[-1].append((x, y) if x is not None else None)
+        if unsure:
+            self.unsure.add(len(self.drill.current) - 1)
         self._after_change()
 
     def _after_change(self) -> None:
@@ -194,21 +223,27 @@ class DrillsPage(QWidget):
         self._close_timer.stop()
         if not self._running() or not self.drill.current:
             return
-        before = len(self.drill.current)
-        self.drill.close_visit()
-        # aufgefüllte Fehlwürfe ebenfalls speichern (zählen als geworfene Darts)
-        padded = self.drill.visits[-2][before:]
-        for i, code in enumerate(padded):
-            tid = self.store.add(self.session_id, len(self.drill.visits) - 1, before + i + 1, None, None,
-                                 None, code=code)
-            self.ids[-1].append(tid)
-            self.coords[-1].append(None)
-        self.ids.append([])
-        self.coords.append([])
-        self.selected = -1
+        if self.drill.pad_visits:
+            # nicht erkannte Darts gingen daneben: als Fehlwurf auf das jeweilige Ziel speichern
+            while len(self.drill.current) < 3:
+                aim = self.drill.state().target
+                if not self.drill.add("M"):
+                    break
+                self.ids[-1].append(self.store.add(self.session_id, len(self.drill.visits), len(self.drill.current),
+                                                   None, None, aim, code="M"))
+                self.coords[-1].append(None)
         if self.drill.state().over:
             self._complete()
+            self._refresh()
+            return
+        self.drill.close_visit()
+        self.ids.append([])
+        self.coords.append([])
+        self.unsure = set()
+        self.selected = -1
         self.status_text = ""
+        if self.drill.state().over:
+            self._complete()
         self._refresh()
 
     def next_pressed(self) -> None:
@@ -224,11 +259,12 @@ class DrillsPage(QWidget):
         res = self.drill.result()
         self.store.set_result(self.session_id, res)
         self.store.end_session(self.session_id)
-        self.session_id = None
+        self.finished_id, self.session_id = self.session_id, None
         st = self.drill.state()
         self.status_text = (f"<span style='color:#2ecc71; font-size:18px'><b>Fertig: {st.score} "
-                            f"{st.score_label}</b></span>")
+                            f"{st.score_label}</b></span>" + (f" – {st.info}" if st.info else ""))
         self._show_best()
+        self.saved.emit()
 
     def finish(self) -> None:
         """Abbrechen/Beenden: angefangenes Spiel speichern (ohne Bestwert-Wertung, wenn unvollständig)."""
@@ -240,6 +276,7 @@ class DrillsPage(QWidget):
             self.store.delete_session_if_empty(self.session_id)
             self.session_id = None
             self.status_text = "Beendet."
+            self.saved.emit()
         self._show_best()
         self._refresh()
 
@@ -248,7 +285,7 @@ class DrillsPage(QWidget):
         if not self._auto() or not self._running():
             return
         if e.kind == "dart":
-            self.add_dart(e.dart.x, e.dart.y)
+            self.add_dart(e.dart.x, e.dart.y, unsure=not e.dart.confident)
         elif e.kind == "takeout_done" and self.drill.current:
             self.close_visit()
 
@@ -277,17 +314,24 @@ class DrillsPage(QWidget):
             else:
                 self.store.update(tid, x, y)
         self.coords[-1][i] = (x, y) if x is not None else None
+        self.unsure.discard(i)
         self.selected = -1
         self._after_change()
 
     def undo(self) -> None:
-        if not self._running():
+        if self.session_id is None and self.finished_id is not None and self.drill is not None:
+            # letzter Dart falsch erkannt und Spiel dadurch beendet: wieder öffnen
+            self.started.emit()                 # anderes laufendes Training beenden
+            self.store.reopen(self.finished_id)
+            self.session_id, self.finished_id = self.finished_id, None
+        elif not self._running():
             return
         self._close_timer.stop()
         if not self.drill.current and len(self.drill.visits) > 1:
             self.ids.pop()
             self.coords.pop()
         if self.drill.undo() is not None:
+            self.unsure.discard(len(self.drill.current))
             tid = self.ids[-1].pop()
             self.coords[-1].pop()
             if tid is not None:
@@ -309,7 +353,8 @@ class DrillsPage(QWidget):
         running = self._running()
         for w in (self.miss_btn, self.undo_btn, self.next_btn, self.end_btn):
             w.setEnabled(running)
-        self.start_btn.setText("Neu starten" if running else "Starten")
+        self.undo_btn.setEnabled(running or self.finished_id is not None)
+        self.setup_box.setVisible(not running)          # beim Spielen zählt die Lesbarkeit von der Abwurflinie
         if self.drill is None:
             self.headline.setText("Spiel wählen und auf <b>Starten</b> klicken.")
             self.status.setText("")
@@ -324,14 +369,14 @@ class DrillsPage(QWidget):
         if self.drill.key == "atc":
             progress = f"Ziel {st.round_no} / {st.rounds}"
         tgt = (f"<span style='font-size:13px; color:#9aa'>{self.drill.name} · {progress}</span><br>"
-               f"<span style='font-size:28px; color:#2ecc71'><b>{st.target_text}</b></span>"
+               f"<span style='font-size:44px; color:#2ecc71'><b>{st.target_text}</b></span>"
                if not st.over else f"<span style='font-size:22px'><b>{self.drill.name} beendet</b></span>")
-        self.headline.setText(f"{tgt}<br><span style='font-size:20px'>{st.score} {st.score_label}</span>"
+        self.headline.setText(f"{tgt}<br><span style='font-size:30px'>{st.score} {st.score_label}</span>"
                               f"<span style='color:#9aa'> · Treffer {st.hits}</span>")
         cur = self.drill.current
         for i, b in enumerate(self.chips):
             if i < len(cur):
-                b.setText(x01.code_label(cur[i]))
+                b.setText(x01.code_label(cur[i]) + (" ?" if i in self.unsure else ""))
                 b.setStyleSheet("font-size: 18px; font-weight: bold;")
                 b.setEnabled(running)
                 b.setChecked(i == self.selected)
